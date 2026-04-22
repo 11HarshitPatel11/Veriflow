@@ -1,0 +1,122 @@
+const nodemailer = require('nodemailer');
+const jwt = require('jsonwebtoken');
+const logger = require('../utils/logger');
+const templates = require('./emailTemplates');
+
+let transporter;
+
+const initTransporter = async () => {
+    // Determine if we should use ethereal (demo) or a real SMTP provider
+    if (process.env.SMTP_HOST?.includes('ethereal') && process.env.SMTP_USER === 'demo_user@ethereal.email') {
+        const testAccount = await nodemailer.createTestAccount();
+        transporter = nodemailer.createTransport({
+            host: "smtp.ethereal.email",
+            port: 587,
+            secure: false, // true for 465, false for other ports
+            auth: {
+                user: testAccount.user,
+                pass: testAccount.pass,
+            },
+        });
+        logger.info('✉️ Ethereal Test Account Auto-Created!');
+    } else {
+        // PRODUCTION SETUP
+        transporter = nodemailer.createTransport({
+            host: process.env.SMTP_HOST || 'smtp.sendgrid.net', // Default to SendGrid or similar
+            port: process.env.SMTP_PORT || 587,
+            secure: process.env.SMTP_SECURE === 'true', // true for 465
+            auth: {
+                user: process.env.SMTP_USER,
+                pass: process.env.SMTP_PASS
+            }
+        });
+        logger.info('✉️ Production SMTP Transport Initialized');
+    }
+};
+
+initTransporter();
+
+const generateApprovalToken = (workflowId, level, action, userId) => {
+    // Token is single-use by checking in the backend logic, expires in 7 days
+    return jwt.sign(
+        { workflowId, level, action, userId },
+        process.env.JWT_SECRET,
+        { expiresIn: '7d' }
+    );
+};
+
+const sendEmail = async (to, subject, html) => {
+    try {
+        if (!transporter) await initTransporter();
+        
+        const mailOptions = {
+            from: `"ORBIT" <${process.env.EMAIL_FROM || process.env.SMTP_USER || 'noreply@orbit.com'}>`,
+            to,
+            subject,
+            html
+        };
+
+        const info = await transporter.sendMail(mailOptions);
+        
+        if (process.env.SMTP_HOST?.includes('ethereal')) {
+            logger.info(`✉️ Demo Email Sent to ${to}. Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
+        } else {
+            logger.info(`✉️ Email Delivered to ${to}. Message ID: ${info.messageId}`);
+        }
+        
+    } catch (error) {
+        logger.error(`Failed to send email to ${to}: ${error.message}`);
+        // In a real robust system, we would put this failure onto a retry queue via BullMQ
+        throw error; // Throw so caller can handle or queue it
+    }
+};
+
+const sendApprovalRequestEmail = async (to, user, workflow, level) => {
+    const approveToken = generateApprovalToken(workflow._id, level, 'APPROVE', user._id);
+    const rejectToken = generateApprovalToken(workflow._id, level, 'REJECT', user._id);
+
+    const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const apiUrl = process.env.API_BASE_URL || (process.env.PORT ? `http://localhost:${process.env.PORT}` : 'http://localhost:5000');
+    
+    const approveUrl = `${apiUrl}/api/workflows/${workflow._id}/email-action?token=${approveToken}`;
+    const rejectUrl = `${apiUrl}/api/workflows/${workflow._id}/email-action?token=${rejectToken}`;
+
+    const html = templates.getApprovalRequestTemplate(user, workflow, approveUrl, rejectUrl, appUrl);
+
+    return sendEmail(to, `Action Required: ${workflow.title}`, html);
+};
+
+const sendApprovalConfirmedEmail = async (to, user, workflow, action) => {
+    const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const html = templates.getApprovalConfirmedTemplate(user, workflow, appUrl, action);
+    return sendEmail(to, `Workflow ${action === 'APPROVE' ? 'Approved' : 'Rejected'}: ${workflow.title}`, html);
+};
+
+const sendReminderEmail = async (to, user, workflow) => {
+    const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const html = templates.getReminderTemplate(user, workflow, appUrl);
+    return sendEmail(to, `Reminder: Pending Action Required for ${workflow.title}`, html);
+};
+
+const sendPasswordResetEmail = async (to, user, token) => {
+    const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const resetUrl = `${appUrl}/reset-password?token=${token}`;
+    const html = templates.getPasswordResetTemplate(user, resetUrl);
+    return sendEmail(to, 'Password Reset Request', html);
+};
+
+const sendInvitationEmail = async (to, orgName, token) => {
+    const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const inviteUrl = `${appUrl}/join?token=${token}`;
+    const html = templates.getInvitationTemplate(to, orgName, inviteUrl);
+    return sendEmail(to, `You are invited to join ${orgName}`, html);
+};
+
+module.exports = {
+    sendEmail,
+    sendApprovalRequestEmail,
+    sendApprovalConfirmedEmail,
+    sendReminderEmail,
+    sendPasswordResetEmail,
+    sendInvitationEmail
+};

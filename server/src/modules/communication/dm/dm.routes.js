@@ -1,0 +1,13 @@
+const express = require('express');
+const router = express.Router();
+const dmController = require('./dm.controller');
+const { protect } = require('../../../middlewares/auth.middleware');
+
+router.use(protect);
+
+router.get('/', dmController.getConversations);
+router.post('/user/:userId', dmController.getOrCreateConversation);
+router.get('/:conversationId/messages', dmController.getDirectMessages);
+router.post('/:conversationId/messages', dmController.sendDirectMessage);
+
+module.exports = router;

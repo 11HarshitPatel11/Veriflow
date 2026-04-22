@@ -1,0 +1,191 @@
+{
+    "info": {
+        "name": "WorkOS API",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "Auth",
+            "item": [
+                {
+                    "name": "Register User",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"John Doe\",\n    \"email\": \"john@example.com\",\n    \"password\": \"password123\",\n    \"orgName\": \"TechSpark\",\n    \"role\": \"ADMIN\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{BASE_URL}}/auth/register",
+                            "host": ["{{BASE_URL}}"],
+                            "path": ["auth", "register"]
+                        }
+                    }
+                },
+                {
+                    "name": "Login User",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"john@example.com\",\n    \"password\": \"password123\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{BASE_URL}}/auth/login",
+                            "host": ["{{BASE_URL}}"],
+                            "path": ["auth", "login"]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Workflows",
+            "item": [
+                {
+                    "name": "Create Workflow",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{TOKEN}}"
+                            },
+                            {
+                                "key": "x-org-id",
+                                "value": "{{ORG_ID}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"type\": \"APPROVAL\",\n    \"title\": \"Laptop Request\",\n    \"description\": \"Need Mac M3\",\n    \"orgId\": \"{{ORG_ID}}\",\n    \"metadata\": {\"price\": \"1200\"},\n    \"approvalSteps\": [\n        {\"level\": 1, \"role\": \"MANAGER\"},\n        {\"level\": 2, \"role\": \"FINANCE\"}\n    ]\n}"
+                        },
+                        "url": {
+                            "raw": "{{BASE_URL}}/workflows",
+                            "host": ["{{BASE_URL}}"],
+                            "path": ["workflows"]
+                        }
+                    }
+                },
+                {
+                    "name": "Approve Step",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{TOKEN}}"
+                            },
+                            {
+                                "key": "x-org-id",
+                                "value": "{{ORG_ID}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"level\": 1,\n    \"action\": \"APPROVE\",\n    \"comment\": \"Looks good\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{BASE_URL}}/workflows/{{WORKFLOW_ID}}/approve",
+                            "host": ["{{BASE_URL}}"],
+                            "path": ["workflows", "{{WORKFLOW_ID}}", "approve"]
+                        }
+                    }
+                },
+                {
+                    "name": "Update Status",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{TOKEN}}"
+                            },
+                            {
+                                "key": "x-org-id",
+                                "value": "{{ORG_ID}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"status\": \"SUBMITTED\",\n    \"comment\": \"Submitting for review\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{BASE_URL}}/workflows/{{WORKFLOW_ID}}/status",
+                            "host": ["{{BASE_URL}}"],
+                            "path": ["workflows", "{{WORKFLOW_ID}}", "status"]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Audit",
+            "item": [
+                {
+                    "name": "Get Audit Logs",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{TOKEN}}"
+                            },
+                            {
+                                "key": "x-org-id",
+                                "value": "{{ORG_ID}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{BASE_URL}}/audit",
+                            "host": ["{{BASE_URL}}"],
+                            "path": ["audit"]
+                        }
+                    }
+                }
+            ]
+        }
+    ],
+    "variable": [
+        {
+            "key": "BASE_URL",
+            "value": "http://localhost:5000/api"
+        },
+        {
+            "key": "TOKEN",
+            "value": "your_jwt_token_here"
+        },
+        {
+            "key": "ORG_ID",
+            "value": "your_org_id_here"
+        },
+        {
+            "key": "WORKFLOW_ID",
+            "value": "workflow_id_here"
+        }
+    ]
+}
