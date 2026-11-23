@@ -51,7 +51,6 @@ const inviteSchema = new mongoose.Schema({
 });
 
 inviteSchema.index({ orgId: 1, email: 1 });
-inviteSchema.index({ token: 1 });
 inviteSchema.index({ expiresAt: 1 });
 
 module.exports = mongoose.model('Invite', inviteSchema);
