@@ -76,22 +76,39 @@ const approveStep = async (req, res) => {
 };
 
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const User = require('../auth/user.model');
+const WorkflowToken = require('./workflowToken.model');
 
 const emailAction = async (req, res) => {
     try {
         const { token } = req.query;
-        if (!token) return res.send('<h1>Invalid Link</h1><p>No token provided.</p>');
+        if (!token) return res.status(400).send('<h1>Invalid Link</h1><p>No token provided.</p>');
 
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         const { workflowId, level, action, userId } = decoded;
 
         if (workflowId !== req.params.id) {
-            return res.send('<h1>Invalid Link</h1><p>Workflow mismatch.</p>');
+            return res.status(400).send('<h1>Invalid Link</h1><p>Workflow mismatch.</p>');
+        }
+
+        const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+        const tokenDoc = await WorkflowToken.findOne({
+            tokenHash,
+            workflowId,
+            level,
+            action,
+            approverUserId: userId,
+            used: false,
+            expiresAt: { $gt: new Date() }
+        });
+
+        if (!tokenDoc) {
+            return res.status(400).send('<h1>Invalid or Expired Link</h1><p>This action link has expired or has already been used.</p>');
         }
 
         const user = await User.findById(userId);
-        if (!user) return res.send('<h1>Error</h1><p>User not found.</p>');
+        if (!user) return res.status(404).send('<h1>Error</h1><p>User not found.</p>');
 
         res.send(`
             <div style="font-family: sans-serif; max-width: 600px; margin: 40px auto; text-align: center; border: 1px solid #eaeaea; padding: 40px; border-radius: 8px;">
@@ -113,21 +130,60 @@ const emailAction = async (req, res) => {
 const emailActionConfirm = async (req, res) => {
     try {
         const { token } = req.body;
-        if (!token) return res.send('<h1>Invalid Link</h1><p>No token provided.</p>');
+        if (!token) return res.status(400).send('<h1>Invalid Link</h1><p>No token provided.</p>');
 
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         const { workflowId, level, action, userId } = decoded;
 
+        if (workflowId !== req.params.id) {
+            return res.status(400).send('<h1>Invalid Link</h1><p>Workflow mismatch.</p>');
+        }
+
+        // Atomically consume token on first use
+        const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+        const tokenDoc = await WorkflowToken.findOneAndUpdate(
+            {
+                tokenHash,
+                workflowId,
+                level,
+                action,
+                approverUserId: userId,
+                used: false,
+                expiresAt: { $gt: new Date() }
+            },
+            {
+                $set: { used: true, usedAt: new Date() }
+            },
+            { new: true }
+        );
+
+        if (!tokenDoc) {
+            return res.status(400).send('<h1>Invalid or Expired Link</h1><p>This action link has expired or has already been used.</p>');
+        }
+
         const user = await User.findById(userId);
-        if (!user) return res.send('<h1>Error</h1><p>User not found.</p>');
+        if (!user) return res.status(404).send('<h1>Error</h1><p>User not found.</p>');
+
+        const workflow = await Workflow.findById(workflowId);
+        if (!workflow) return res.status(404).send('<h1>Error</h1><p>Workflow not found.</p>');
+
+        // Resolve REAL user role in the workflow's specific organization
+        const userOrg = user.organizations.find(o => {
+            const id = o.orgId?._id ? o.orgId._id.toString() : o.orgId?.toString();
+            return id === workflow.orgId.toString();
+        });
+
+        if (!userOrg) {
+            return res.status(403).send('<h1>Forbidden</h1><p>User does not belong to the organization of this workflow.</p>');
+        }
 
         const mockReq = {
             ip: req.ip,
             method: 'POST',
             originalUrl: req.originalUrl,
             headers: req.headers,
-            userRole: 'ADMIN',
-            orgId: user.organizations[0]?.orgId
+            userRole: userOrg.role,
+            orgId: workflow.orgId.toString()
         };
 
         await workflowService.approveStep(workflowId, level, action, `${action}d via Email by ${user.name}`, user, mockReq);
@@ -136,7 +192,7 @@ const emailActionConfirm = async (req, res) => {
             <div style="font-family: sans-serif; max-width: 600px; margin: 40px auto; text-align: center; border: 1px solid #eaeaea; padding: 40px; border-radius: 8px;">
                 <h1 style="color: ${action === 'APPROVE' ? '#22c55e' : '#ef4444'};">Workflow ${action === 'APPROVE' ? 'Approved' : 'Rejected'}!</h1>
                 <p>The workflow has been successfully processed.</p>
-                <p><a href="${process.env.APP_URL || 'http://localhost:5173'}/workflows/${workflowId}" style="color: #3b82f6; text-decoration: none;">Go to Dashboard</a></p>
+                <p><a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/workflows/${workflowId}" style="color: #3b82f6; text-decoration: none;">Go to Dashboard</a></p>
             </div>
         `);
     } catch (error) {

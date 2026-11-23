@@ -42,16 +42,36 @@ const initTransporter = async () => {
 
 initTransporter();
 
-const generateApprovalToken = (workflowId, level, action, userId) => {
-    // Token is single-use by checking in the backend logic, expires in 7 days
-    return jwt.sign(
-        { workflowId, level, action, userId },
+const crypto = require('crypto');
+const WorkflowToken = require('../modules/workflow/workflowToken.model');
+
+const generateApprovalToken = async (workflowId, level, action, userId, ttlMs = 7 * 24 * 60 * 60 * 1000) => {
+    const rawSecret = crypto.randomBytes(32).toString('hex');
+    const token = jwt.sign(
+        { workflowId, level, action, userId, nonce: rawSecret },
         process.env.JWT_SECRET,
         { expiresIn: '7d' }
     );
+
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const expiresAt = new Date(Date.now() + ttlMs);
+
+    await WorkflowToken.create({
+        tokenHash,
+        workflowId,
+        level,
+        action,
+        approverUserId: userId,
+        expiresAt
+    });
+
+    return token;
 };
 
 const sendEmail = async (to, subject, html) => {
+    if (process.env.NODE_ENV === 'test') {
+        return { messageId: 'test-mock-id' };
+    }
     try {
         const fromEmail = process.env.EMAIL_FROM || process.env.SMTP_USER || 'noreply@orbit.com';
         
@@ -90,8 +110,8 @@ const sendEmail = async (to, subject, html) => {
 };
 
 const sendApprovalRequestEmail = async (to, user, workflow, level) => {
-    const approveToken = generateApprovalToken(workflow._id, level, 'APPROVE', user._id);
-    const rejectToken = generateApprovalToken(workflow._id, level, 'REJECT', user._id);
+    const approveToken = await generateApprovalToken(workflow._id, level, 'APPROVE', user._id);
+    const rejectToken = await generateApprovalToken(workflow._id, level, 'REJECT', user._id);
 
     const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     const apiUrl = process.env.API_BASE_URL || (process.env.PORT ? `http://localhost:${process.env.PORT}` : 'http://localhost:5000');
@@ -139,6 +159,7 @@ const sendOrganizationInviteEmail = async (to, { orgName, adminName, role, token
 
 module.exports = {
     sendEmail,
+    generateApprovalToken,
     sendApprovalRequestEmail,
     sendApprovalConfirmedEmail,
     sendReminderEmail,
