@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
 import { toast } from 'react-hot-toast';
@@ -14,21 +14,21 @@ const Members = () => {
 
     const orgId = user?.organizations?.[0]?.orgId?._id || user?.organizations?.[0]?.orgId;
 
-    const fetchInvites = async () => {
+    const fetchInvites = useCallback(async () => {
         try {
             if (!orgId) return;
             const { data } = await api.get(`/orgs/${orgId}/invites`);
             setInvites(data.data);
-        } catch (error) {
+        } catch {
             toast.error('Failed to load invites');
         } finally {
             setLoading(false);
         }
-    };
+    }, [orgId]);
 
     useEffect(() => {
         fetchInvites();
-    }, [orgId]);
+    }, [fetchInvites]);
 
     const handleInvite = async (e) => {
         e.preventDefault();

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
@@ -20,7 +20,6 @@ import CommentsPanel from '../components/CommentsPanel';
 
 const WorkflowDetail = () => {
     const { id } = useParams();
-    const navigate = useNavigate();
     const queryClient = useQueryClient();
     const { user, orgId } = useAuthStore();
     const [comment, setComment] = useState('');
@@ -38,7 +37,7 @@ const WorkflowDetail = () => {
             await api.post(`/workflows/${id}/approve`, { level, action, comment });
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['workflow', id]);
+            queryClient.invalidateQueries({ queryKey: ['workflow', id] });
             toast.success('Action submitted successfully');
             setComment('');
         },
@@ -52,7 +51,7 @@ const WorkflowDetail = () => {
             await api.patch(`/workflows/${id}/status`, { status, comment });
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['workflow', id]);
+            queryClient.invalidateQueries({ queryKey: ['workflow', id] });
             toast.success('Status updated');
             setComment('');
         },

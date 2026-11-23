@@ -89,7 +89,7 @@ export default function Communication() {
             setNewChannelName('');
             setTab('channels');
             setActiveItem(channel._id);
-        } catch(e) {
+        } catch {
             alert('Error creating channel');
         }
     };
@@ -114,7 +114,7 @@ export default function Communication() {
             setShowNewAnnouncement(false);
             setAnnTitle('');
             setAnnContent('');
-        } catch(e) {
+        } catch {
             alert('Error posting announcement');
         }
     };

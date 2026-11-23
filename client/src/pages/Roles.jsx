@@ -24,7 +24,7 @@ const Roles = () => {
         try {
             const { data } = await api.get('/roles');
             setRoles(data);
-        } catch (error) {
+        } catch {
             toast.error('Failed to load roles');
         }
     };

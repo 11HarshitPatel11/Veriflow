@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import api from '../services/api';
 
-const useCalendarStore = create((set, get) => ({
+const useCalendarStore = create((set) => ({
     events: [],
     loading: false,
 

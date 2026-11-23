@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { 
     format, addMonths, subMonths, startOfWeek, endOfWeek, eachDayOfInterval, 
-    startOfMonth, endOfMonth, isSameMonth, isSameDay, addDays, isToday, parseISO
+    startOfMonth, endOfMonth, isSameMonth, isSameDay, isToday
 } from 'date-fns';
 import useCalendarStore from '../store/calendarStore';
 import useAuthStore from '../store/authStore';
@@ -69,7 +69,7 @@ export default function CalendarModule() {
             await createEvent(formData);
             setShowNewEventModal(false);
             setFormData({ title: '', type: 'Meeting', description: '', startTime: '', endTime: '', meetingLink: '', location: '', visibility: 'org' });
-        } catch(err) {
+        } catch {
             alert('Failed to create event');
         }
     };
@@ -179,7 +179,7 @@ export default function CalendarModule() {
 
                     {/* Month Cell Grid */}
                     <div className="flex-1 grid grid-cols-7 grid-rows-5 overflow-y-auto">
-                        {monthDays.map((day, i) => {
+                        {monthDays.map((day) => {
                             const dayEvents = filteredEvents.filter(e => isSameDay(new Date(e.startTime), day));
                             
                             return (

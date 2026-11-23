@@ -30,7 +30,7 @@ const Navbar = ({ onMenuClick }) => {
             await api.patch(`/notifications/${id}/read`);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['notifications']);
+            queryClient.invalidateQueries({ queryKey: ['notifications'] });
         }
     });
 
@@ -39,7 +39,7 @@ const Navbar = ({ onMenuClick }) => {
             await api.patch('/notifications/read-all');
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['notifications']);
+            queryClient.invalidateQueries({ queryKey: ['notifications'] });
         }
     });
 

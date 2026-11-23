@@ -52,7 +52,7 @@ const useAuthStore = create((set) => ({
             }
             const { data } = await api.get('/auth/me');
             set({ user: data, isLoading: false });
-        } catch (error) {
+        } catch {
             set({ user: null, token: null, isLoading: false });
         }
     },

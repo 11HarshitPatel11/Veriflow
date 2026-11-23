@@ -29,7 +29,7 @@ const CommentsPanel = ({ workflowId }) => {
             await api.post(`/workflows/${workflowId}/comments`, { message });
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['comments', workflowId]);
+            queryClient.invalidateQueries({ queryKey: ['comments', workflowId] });
             setNewMessage('');
             toast.success('Comment added');
         },
@@ -43,7 +43,7 @@ const CommentsPanel = ({ workflowId }) => {
             await api.put(`/workflows/${workflowId}/comments/${commentId}`, { message });
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['comments', workflowId]);
+            queryClient.invalidateQueries({ queryKey: ['comments', workflowId] });
             setEditingCommentId(null);
             setEditMessage('');
             toast.success('Comment updated');
@@ -58,7 +58,7 @@ const CommentsPanel = ({ workflowId }) => {
             await api.delete(`/workflows/${workflowId}/comments/${commentId}`);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['comments', workflowId]);
+            queryClient.invalidateQueries({ queryKey: ['comments', workflowId] });
             toast.success('Comment deleted');
         },
         onError: (error) => {

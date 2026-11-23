@@ -17,17 +17,20 @@ import {
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 
-const StatCard = ({ title, value, icon: Icon, color }) => (
-    <div className="glass-card flex items-center gap-5">
-        <div className={`w-14 h-14 rounded-2xl ${color} flex items-center justify-center`}>
-            <Icon className="text-white w-7 h-7" />
+const StatCard = ({ title, value, color, ...props }) => {
+    const Icon = props.icon;
+    return (
+        <div className="glass-card flex items-center gap-5">
+            <div className={`w-14 h-14 rounded-2xl ${color} flex items-center justify-center`}>
+                <Icon className="text-white w-7 h-7" />
+            </div>
+            <div>
+                <p className="text-slate-400 text-sm font-medium">{title}</p>
+                <p className="text-3xl font-bold text-white mt-1">{value}</p>
+            </div>
         </div>
-        <div>
-            <p className="text-slate-400 text-sm font-medium">{title}</p>
-            <p className="text-3xl font-bold text-white mt-1">{value}</p>
-        </div>
-    </div>
-);
+    );
+};
 
 const Dashboard = () => {
     const [isInviteOpen, setIsInviteOpen] = useState(false);
