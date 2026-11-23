@@ -61,7 +61,8 @@ const updateStatus = async (req, res) => {
         const workflow = await workflowService.updateWorkflowStatus(req.params.id, status, comment, req.user, req);
         res.json(workflow);
     } catch (error) {
-        res.status(400).json({ message: error.message });
+        const statusCode = error.statusCode || 400;
+        res.status(statusCode).json({ message: error.message });
     }
 };
 
@@ -71,7 +72,8 @@ const approveStep = async (req, res) => {
         const workflow = await workflowService.approveStep(req.params.id, level, action, comment, req.user, req);
         res.json(workflow);
     } catch (error) {
-        res.status(400).json({ message: error.message });
+        const statusCode = error.statusCode || 400;
+        res.status(statusCode).json({ message: error.message });
     }
 };
 

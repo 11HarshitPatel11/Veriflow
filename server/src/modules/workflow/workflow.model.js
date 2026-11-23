@@ -76,7 +76,8 @@ const workflowSchema = new mongoose.Schema({
     approvalSteps: [approvalStepSchema],
     history: [workflowHistorySchema]
 }, {
-    timestamps: true
+    timestamps: true,
+    optimisticConcurrency: true
 });
 
 module.exports = mongoose.model('Workflow', workflowSchema);
