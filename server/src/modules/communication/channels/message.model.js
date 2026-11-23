@@ -1,6 +1,12 @@
 const mongoose = require('mongoose');
 
 const messageSchema = new mongoose.Schema({
+    orgId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Organization',
+        required: true,
+        index: true
+    },
     channelId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Channel',

@@ -5,8 +5,7 @@ const { getIo } = require('../../../socket');
 exports.createChannel = async (req, res) => {
     try {
         const { name, description, type } = req.body;
-        const orgId = req.headers['x-org-id'] || req.user.organizations?.[0]?.orgId || req.user.organizations?.[0]?.orgId?._id;
-        if (!orgId) return res.status(400).json({ message: 'Organization ID missing' });
+        const orgId = req.orgId;
 
         // Check if channel exists
         const existingChannel = await Channel.findOne({ orgId, name: name.toLowerCase() });
@@ -34,8 +33,7 @@ exports.createChannel = async (req, res) => {
 
 exports.getChannels = async (req, res) => {
     try {
-        const orgId = req.headers['x-org-id'] || req.user.organizations?.[0]?.orgId || req.user.organizations?.[0]?.orgId?._id;
-        if (!orgId) return res.status(400).json({ message: 'Organization ID missing' });
+        const orgId = req.orgId;
         const channels = await Channel.find({
             orgId,
             $or: [
@@ -54,12 +52,11 @@ exports.getChannels = async (req, res) => {
 exports.joinChannel = async (req, res) => {
     try {
         const { channelId } = req.params;
-        const orgId = req.headers['x-org-id'] || req.user.organizations?.[0]?.orgId || req.user.organizations?.[0]?.orgId?._id;
+        const orgId = req.orgId;
         const channel = await Channel.findOne({ _id: channelId, orgId });
 
         if (!channel) return res.status(404).json({ message: 'Channel not found' });
         if (channel.type === 'private' && !channel.members.includes(req.user.id)) {
-            // Usually private channels require an invite, but for simplify:
             return res.status(403).json({ message: 'Cannot join private channel directly' });
         }
 
@@ -77,18 +74,18 @@ exports.joinChannel = async (req, res) => {
 exports.getMessages = async (req, res) => {
     try {
         const { channelId } = req.params;
-        const orgId = req.headers['x-org-id'] || req.user.organizations?.[0]?.orgId || req.user.organizations?.[0]?.orgId?._id;
+        const orgId = req.orgId;
         
         // Ensure access check
-        const channel = await Channel.findById(channelId);
-        if (!channel || channel.orgId.toString() !== orgId.toString()) {
+        const channel = await Channel.findOne({ _id: channelId, orgId });
+        if (!channel) {
             return res.status(404).json({ message: 'Channel not found' });
         }
         if (channel.type === 'private' && !channel.members.includes(req.user.id)) {
             return res.status(403).json({ message: 'Access denied' });
         }
 
-        const messages = await Message.find({ channelId })
+        const messages = await Message.find({ channelId, orgId })
             .populate('senderId', 'name avatar email')
             .sort({ createdAt: 1 });
             
@@ -102,15 +99,19 @@ exports.sendMessage = async (req, res) => {
     try {
         const { channelId } = req.params;
         const { content } = req.body;
-        const orgId = req.headers['x-org-id'] || req.user.organizations?.[0]?.orgId || req.user.organizations?.[0]?.orgId?._id;
+        const orgId = req.orgId;
 
-        const channel = await Channel.findById(channelId);
-        if (!channel || channel.orgId.toString() !== orgId.toString()) {
+        const channel = await Channel.findOne({ _id: channelId, orgId });
+        if (!channel) {
             return res.status(404).json({ message: 'Channel not found' });
+        }
+        if (channel.type === 'private' && !channel.members.includes(req.user.id)) {
+            return res.status(403).json({ message: 'Access denied' });
         }
 
         const message = new Message({
             channelId,
+            orgId,
             senderId: req.user.id,
             content
         });
@@ -119,8 +120,12 @@ exports.sendMessage = async (req, res) => {
         await message.populate('senderId', 'name avatar email');
 
         // Socket IO Realtime Broadcast
-        const io = getIo();
-        io.to(`channel_${channelId}`).emit('new_channel_message', message);
+        try {
+            const io = getIo();
+            io.to(`channel_${channelId}`).emit('new_channel_message', message);
+        } catch (socketErr) {
+            // Ignore if socket not initialized
+        }
 
         res.status(201).json(message);
     } catch (error) {

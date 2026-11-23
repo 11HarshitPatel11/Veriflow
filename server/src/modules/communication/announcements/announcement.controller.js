@@ -4,14 +4,7 @@ const { getIo } = require('../../../socket');
 exports.createAnnouncement = async (req, res) => {
     try {
         const { title, content, priority, isPinned } = req.body;
-        const orgId = req.headers['x-org-id'] || req.user.organizations?.[0]?.orgId || req.user.organizations?.[0]?.orgId?._id;
-
-        const userRole = req.user.role?.toLowerCase() || req.user.organizations?.[0]?.role?.toLowerCase();
-        
-        // Ensure user is an admin or has proper role to announce
-        if (userRole !== 'admin' && userRole !== 'owner') {
-            return res.status(403).json({ message: 'Only admins can post announcements' });
-        }
+        const orgId = req.orgId;
 
         const announcement = new Announcement({
             orgId,
@@ -25,8 +18,12 @@ exports.createAnnouncement = async (req, res) => {
         await announcement.save();
         await announcement.populate('createdBy', 'name avatar');
 
-        const io = getIo();
-        io.to(`org_${orgId}`).emit('new_announcement', announcement);
+        try {
+            const io = getIo();
+            io.to(`org_${orgId}`).emit('new_announcement', announcement);
+        } catch (socketErr) {
+            // Ignore socket broadcast error if socket not connected
+        }
 
         res.status(201).json(announcement);
     } catch (error) {
@@ -36,7 +33,7 @@ exports.createAnnouncement = async (req, res) => {
 
 exports.getAnnouncements = async (req, res) => {
     try {
-        const orgId = req.headers['x-org-id'] || req.user.organizations?.[0]?.orgId || req.user.organizations?.[0]?.orgId?._id;
+        const orgId = req.orgId;
         const announcements = await Announcement.find({ orgId })
             .populate('createdBy', 'name avatar')
             .sort({ isPinned: -1, createdAt: -1 });

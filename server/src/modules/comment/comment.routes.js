@@ -1,11 +1,11 @@
 const express = require('express');
 const { createComment, getComments, editComment, deleteComment } = require('./comment.controller');
 const { protect, restrictTo } = require('../../middlewares/auth.middleware');
+const { tenantGuard } = require('../../middlewares/tenant.middleware');
 
-// mergeParams: true allows access to :id from parent router
 const router = express.Router({ mergeParams: true });
 
-router.use(protect);
+router.use(protect, tenantGuard);
 router.use(restrictTo('ADMIN', 'MANAGER', 'EMPLOYEE', 'HR', 'FINANCE'));
 
 router.route('/')

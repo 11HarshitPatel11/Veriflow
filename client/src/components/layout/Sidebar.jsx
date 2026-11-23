@@ -25,7 +25,7 @@ function cn(...inputs) {
 
 const Sidebar = ({ onClose }) => {
     const location = useLocation();
-    const { logout, user } = useAuthStore();
+    const { logout, user, orgId } = useAuthStore();
 
     const menuItems = [
         { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard', path: '/' },
@@ -41,8 +41,11 @@ const Sidebar = ({ onClose }) => {
 
     const filteredMenuItems = menuItems.filter(item => {
         if (!item.roles) return true;
-        // For simplicity, just check the first org role
-        const currentRole = user?.organizations?.[0]?.role;
+        const currentOrg = user?.organizations?.find(o => {
+            const id = o.orgId?._id ? o.orgId._id.toString() : o.orgId?.toString();
+            return id === orgId;
+        }) || user?.organizations?.[0];
+        const currentRole = currentOrg?.role;
         return item.roles.includes(currentRole);
     });
 

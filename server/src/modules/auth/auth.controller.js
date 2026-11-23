@@ -142,11 +142,7 @@ const updateProfile = async (req, res) => {
 
 const getOrgUsers = async (req, res) => {
     try {
-        const orgId = req.headers['x-org-id'] || req.user.organizations[0]?.orgId;
-        if (!orgId) {
-            return res.status(400).json({ message: "Organization ID is missing" });
-        }
-        
+        const orgId = req.orgId;
         const users = await User.find({ "organizations.orgId": orgId })
             .select('name email _id')
             .sort({ name: 1 });

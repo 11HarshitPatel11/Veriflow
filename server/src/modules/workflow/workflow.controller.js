@@ -3,7 +3,7 @@ const Workflow = require('./workflow.model');
 
 const createWorkflow = async (req, res) => {
     try {
-        const workflow = await workflowService.createWorkflow(req.body, req.user, req);
+        const workflow = await workflowService.createWorkflow({ ...req.body, orgId: req.orgId }, req.user, req);
         res.status(201).json(workflow);
     } catch (error) {
         res.status(400).json({ message: error.message });

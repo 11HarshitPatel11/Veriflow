@@ -1,11 +1,11 @@
 const Conversation = require('./conversation.model');
 const DirectMessage = require('./directMessage.model');
-const User = require('../../auth/user.model'); // adjust path if needed
+const User = require('../../auth/user.model');
 const { getIo } = require('../../../socket');
 
 exports.getConversations = async (req, res) => {
     try {
-        const orgId = req.headers['x-org-id'] || req.user.organizations?.[0]?.orgId || req.user.organizations?.[0]?.orgId?._id;
+        const orgId = req.orgId;
         const conversations = await Conversation.find({
             orgId,
             participants: req.user.id
@@ -22,13 +22,15 @@ exports.getConversations = async (req, res) => {
 
 exports.getOrCreateConversation = async (req, res) => {
     try {
-        const { userId } = req.params; // Target user
-        const orgId = req.headers['x-org-id'] || req.user.organizations?.[0]?.orgId || req.user.organizations?.[0]?.orgId?._id;
+        const { userId } = req.params;
+        const orgId = req.orgId;
 
-        // Ensure both users are in same org
-        // In a real app, verify target user exists and is in `req.user.orgId`.
+        // Verify target user is in the same organization
+        const targetUser = await User.findOne({ _id: userId, 'organizations.orgId': orgId });
+        if (!targetUser) {
+            return res.status(404).json({ message: 'User not found in this organization' });
+        }
         
-        // Find existing conversation
         let conversation = await Conversation.findOne({
             orgId,
             participants: { $all: [req.user.id, userId] }
@@ -52,15 +54,17 @@ exports.getOrCreateConversation = async (req, res) => {
 exports.getDirectMessages = async (req, res) => {
     try {
         const { conversationId } = req.params;
+        const orgId = req.orgId;
         
         const conversation = await Conversation.findOne({
             _id: conversationId,
+            orgId,
             participants: req.user.id
         });
 
         if (!conversation) return res.status(404).json({ message: 'Conversation not found' });
 
-        const messages = await DirectMessage.find({ conversationId })
+        const messages = await DirectMessage.find({ conversationId, orgId })
             .populate('senderId', 'name avatar')
             .sort({ createdAt: 1 });
 
@@ -74,9 +78,11 @@ exports.sendDirectMessage = async (req, res) => {
     try {
         const { conversationId } = req.params;
         const { content } = req.body;
+        const orgId = req.orgId;
 
         const conversation = await Conversation.findOne({
             _id: conversationId,
+            orgId,
             participants: req.user.id
         });
 
@@ -84,6 +90,7 @@ exports.sendDirectMessage = async (req, res) => {
 
         const message = new DirectMessage({
             conversationId,
+            orgId,
             senderId: req.user.id,
             content
         });
@@ -94,15 +101,18 @@ exports.sendDirectMessage = async (req, res) => {
         conversation.lastMessage = message._id;
         await conversation.save();
 
-        const io = getIo();
-        io.to(`conversation_${conversationId}`).emit('new_direct_message', message);
-        
-        // Notify the specific participants for unread badges etc
-        conversation.participants.forEach(participant => {
-            if (participant.toString() !== req.user.id) {
-                io.to(`user_${participant}`).emit('direct_message_notification', message);
-            }
-        });
+        try {
+            const io = getIo();
+            io.to(`conversation_${conversationId}`).emit('new_direct_message', message);
+            
+            conversation.participants.forEach(participant => {
+                if (participant.toString() !== req.user.id) {
+                    io.to(`user_${participant}`).emit('direct_message_notification', message);
+                }
+            });
+        } catch (socketErr) {
+            // Ignore if socket not initialized
+        }
 
         res.status(201).json(message);
     } catch (error) {

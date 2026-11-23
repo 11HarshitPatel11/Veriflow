@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router({ mergeParams: true });
 const inviteController = require('./invite.controller');
 const { protect, restrictTo } = require('../../middlewares/auth.middleware');
+const { tenantGuard } = require('../../middlewares/tenant.middleware');
 
 // Public route for frontend to validate token on the join page
 router.get('/:token/validate', inviteController.validateToken);
@@ -14,7 +15,7 @@ router.post('/accept', inviteController.acceptInvite);
 
 // Organization specific routes (require ADMIN role)
 // Note: mergeParams allows us to access orgId from /api/orgs/:orgId/invites
-router.use(restrictTo('ADMIN'));
+router.use(tenantGuard, restrictTo('ADMIN'));
 
 router.post('/', inviteController.inviteMember);
 router.get('/', inviteController.getOrganizationInvites);

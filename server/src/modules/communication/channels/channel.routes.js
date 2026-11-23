@@ -2,8 +2,9 @@ const express = require('express');
 const router = express.Router();
 const channelController = require('./channel.controller');
 const { protect } = require('../../../middlewares/auth.middleware');
+const { tenantGuard } = require('../../../middlewares/tenant.middleware');
 
-router.use(protect); // Ensure user is logged in for all channel routes
+router.use(protect, tenantGuard);
 
 router.route('/')
     .post(channelController.createChannel)

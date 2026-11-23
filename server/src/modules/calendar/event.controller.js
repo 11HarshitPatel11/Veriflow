@@ -2,8 +2,7 @@ const Event = require('./event.model');
 
 exports.createEvent = async (req, res) => {
     try {
-        const orgId = req.headers['x-org-id'] || req.user.organizations?.[0]?.orgId || req.user.organizations?.[0]?.orgId?._id;
-        if (!orgId) return res.status(400).json({ message: 'Organization ID missing' });
+        const orgId = req.orgId;
 
         const {
             title, description, type, startTime, endTime, timezone,
@@ -58,7 +57,7 @@ exports.createEvent = async (req, res) => {
 
 exports.getEvents = async (req, res) => {
     try {
-        const orgId = req.headers['x-org-id'] || req.user.organizations?.[0]?.orgId || req.user.organizations?.[0]?.orgId?._id;
+        const orgId = req.orgId;
         const { start, end } = req.query; // optional date filters
 
         let query = { orgId };
@@ -91,8 +90,7 @@ exports.updateEventStatus = async (req, res) => {
     try {
         const { id } = req.params;
         const { status } = req.body; // pending, accepted, declined, tentative
-        
-        const orgId = req.headers['x-org-id'] || req.user.organizations?.[0]?.orgId || req.user.organizations?.[0]?.orgId?._id;
+        const orgId = req.orgId;
 
         const event = await Event.findOne({ _id: id, orgId });
         if (!event) return res.status(404).json({ message: 'Event not found' });
@@ -114,12 +112,12 @@ exports.updateEventStatus = async (req, res) => {
 exports.deleteEvent = async (req, res) => {
     try {
         const { id } = req.params;
-        const orgId = req.headers['x-org-id'] || req.user.organizations?.[0]?.orgId || req.user.organizations?.[0]?.orgId?._id;
+        const orgId = req.orgId;
 
         const event = await Event.findOne({ _id: id, orgId });
         if (!event) return res.status(404).json({ message: 'Event not found' });
 
-        if (event.createdBy.toString() !== req.user.id && req.user.role !== 'admin') {
+        if (event.createdBy.toString() !== req.user.id && req.userRole !== 'ADMIN') {
              return res.status(403).json({ message: 'Not authorized to delete this event' });
         }
 
