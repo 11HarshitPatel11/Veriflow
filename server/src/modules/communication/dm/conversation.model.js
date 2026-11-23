@@ -18,5 +18,6 @@ const conversationSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 conversationSchema.index({ participants: 1 });
+conversationSchema.index({ orgId: 1, participants: 1 });
 
 module.exports = mongoose.model('Conversation', conversationSchema);

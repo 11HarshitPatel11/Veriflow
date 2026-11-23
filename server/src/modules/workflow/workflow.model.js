@@ -80,4 +80,6 @@ const workflowSchema = new mongoose.Schema({
     optimisticConcurrency: true
 });
 
+workflowSchema.index({ orgId: 1, status: 1, createdAt: -1 });
+
 module.exports = mongoose.model('Workflow', workflowSchema);

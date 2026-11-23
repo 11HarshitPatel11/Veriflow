@@ -106,7 +106,10 @@ const getMe = async (req, res) => {
     }
 };
 
+const logger = require('../../utils/logger');
+
 const inviteUser = async (req, res) => {
+    logger.warn('DEPRECATED: /api/auth/invite is deprecated. Use /api/invites instead.');
     const { name, email, password, role } = req.body;
     const orgId = req.orgId; // provided by restrictTo middleware
 

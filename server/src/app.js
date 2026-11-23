@@ -20,6 +20,14 @@ const inviteRoutes = require('./modules/invite/invite.routes');
 
 const app = express();
 
+// Request ID middleware (must be first)
+app.use((req, res, next) => {
+    const requestId = req.headers['x-request-id'] || require('crypto').randomUUID();
+    req.id = requestId;
+    res.setHeader('x-request-id', requestId);
+    next();
+});
+
 // 1. Helmet
 app.use(helmet());
 
@@ -76,11 +84,9 @@ app.get('/', (req, res) => {
 });
 
 // 7. 404 handler
+const AppError = require('./utils/AppError');
 app.use((req, res, next) => {
-    res.status(404).json({
-        success: false,
-        message: `Route ${req.originalUrl} not found`
-    });
+    next(new AppError(`Route ${req.originalUrl} not found`, 404, 'NOT_FOUND'));
 });
 
 // 8. Global error handling middleware
