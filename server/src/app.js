@@ -6,7 +6,6 @@ const morgan = require('morgan');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const mongoSanitize = require('express-mongo-sanitize');
-const xss = require('xss-clean');
 const errorHandler = require('./middlewares/error.middleware');
 
 // Route imports
@@ -21,29 +20,46 @@ const inviteRoutes = require('./modules/invite/invite.routes');
 
 const app = express();
 
-// Security Middleware
-app.use(helmet()); // Set security HTTP headers
-app.use(mongoSanitize()); // Prevent NoSQL injection
-app.use(xss()); // Prevent XSS attacks
+// 1. Helmet
+app.use(helmet());
 
-const limiter = rateLimit({
-    windowMs: 10 * 60 * 1000, // 10 mins
-    max: 200, // limit each IP to 200 requests per window
-    message: 'Too many requests from this IP, please try again after 10 minutes'
-});
-app.use(limiter);
-
-// Middleware
+// 2. CORS
 app.use(cors({
     origin: process.env.FRONTEND_URL || 'http://localhost:5173',
     credentials: true
 }));
-app.use(express.json());
+
+// 3. Body parser with 100kb limit
+app.use(express.json({ limit: '100kb' }));
+
+// 4. Mongo Sanitize (must be AFTER express.json)
+app.use(mongoSanitize());
+
+// 5. Rate limiters
+const limiter = rateLimit({
+    windowMs: 10 * 60 * 1000, // 10 mins
+    max: 200, // limit each IP to 200 requests per window
+    message: { success: false, message: 'Too many requests from this IP, please try again after 10 minutes' }
+});
+app.use(limiter);
+
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 mins
+    max: 10,
+    message: { success: false, message: 'Too many authentication attempts, please try again after 15 minutes' },
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: (req) => process.env.NODE_ENV === 'test' && !req.headers['x-test-rate-limit']
+});
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
+app.use('/api/auth/forgot-password', authLimiter);
+
 if (process.env.NODE_ENV === 'development') {
     app.use(morgan('dev'));
 }
 
-// Routes
+// 6. Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/workflows', workflowRoutes);
 app.use('/api/audit', auditRoutes);
@@ -59,7 +75,15 @@ app.get('/', (req, res) => {
     res.send('ORBIT API is running securely...');
 });
 
-// Use global error handling middleware
+// 7. 404 handler
+app.use((req, res, next) => {
+    res.status(404).json({
+        success: false,
+        message: `Route ${req.originalUrl} not found`
+    });
+});
+
+// 8. Global error handling middleware
 app.use(errorHandler);
 
 module.exports = app;

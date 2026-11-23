@@ -62,6 +62,10 @@ const login = async (req, res) => {
     const { email, password } = req.body;
 
     try {
+        if (!email || typeof email !== 'string' || !password || typeof password !== 'string') {
+            return res.status(401).json({ message: 'Invalid email or password' });
+        }
+
         const user = await User.findOne({ email }).select('+password').populate('organizations.orgId');
         if (user && (await user.comparePassword(password))) {
             res.json({
