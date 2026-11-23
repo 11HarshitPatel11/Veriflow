@@ -10,7 +10,9 @@ const protect = async (req, res, next) => {
     }
 
     if (!token) {
-        return res.status(401).json({ message: 'Not authorized, no token' });
+        const err = new Error('Not authorized, no token');
+        err.statusCode = 401;
+        return next(err);
     }
 
     try {
@@ -18,12 +20,16 @@ const protect = async (req, res, next) => {
         req.user = await User.findById(decoded.id).select('-password');
 
         if (!req.user || !req.user.isActive) {
-            return res.status(401).json({ message: 'User not found or inactive' });
+            const err = new Error('User not found or inactive');
+            err.statusCode = 401;
+            return next(err);
         }
 
         next();
     } catch (error) {
-        res.status(401).json({ message: 'Not authorized, token failed' });
+        const err = new Error('Not authorized, token failed');
+        err.statusCode = 401;
+        return next(err);
     }
 };
 

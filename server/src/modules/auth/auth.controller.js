@@ -1,6 +1,10 @@
+const bcrypt = require('bcryptjs');
 const User = require('./user.model');
 const generateToken = require('../../utils/generateToken');
 const Organization = require('../organization/organization.model');
+
+// Precomputed hash to equalize timing against timing attacks on unknown email logins
+const DUMMY_HASH = bcrypt.hashSync('orbit_timing_attack_mitigation_token', 10);
 
 const register = async (req, res) => {
     const { name, email, password, orgName } = req.body;
@@ -63,11 +67,21 @@ const login = async (req, res) => {
 
     try {
         if (!email || typeof email !== 'string' || !password || typeof password !== 'string') {
+            await bcrypt.compare(password || 'dummy', DUMMY_HASH);
             return res.status(401).json({ message: 'Invalid email or password' });
         }
 
         const user = await User.findOne({ email }).select('+password').populate('organizations.orgId');
-        if (user && (await user.comparePassword(password))) {
+        
+        let isMatch = false;
+        if (user) {
+            isMatch = await user.comparePassword(password);
+        } else {
+            // Equalize timing for unknown users to prevent user enumeration
+            await bcrypt.compare(password, DUMMY_HASH);
+        }
+
+        if (isMatch) {
             res.json({
                 _id: user._id,
                 name: user.name,
