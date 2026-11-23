@@ -3,7 +3,7 @@ const generateToken = require('../../utils/generateToken');
 const Organization = require('../organization/organization.model');
 
 const register = async (req, res) => {
-    const { name, email, password, orgName, role } = req.body;
+    const { name, email, password, orgName } = req.body;
 
     try {
         const userExists = await User.findOne({ email });
@@ -11,13 +11,24 @@ const register = async (req, res) => {
             return res.status(400).json({ message: 'User already exists' });
         }
 
-        // Create or find organization if provided during registration
-        // (Usually ADMIN creates orgs, but for demo we can allow this)
-        let org;
-        if (orgName) {
-            org = await Organization.findOne({ name: { $regex: new RegExp("^" + orgName + "$", "i") } });
-            if (!org) {
-                org = await Organization.create({ name: orgName });
+        let org = null;
+        if (orgName && orgName.trim()) {
+            const cleanName = orgName.trim();
+            const lower = cleanName.toLowerCase();
+            const existingOrg = await Organization.findOne({ nameLower: lower });
+            if (existingOrg) {
+                return res.status(409).json({ message: 'Organization name taken' });
+            }
+            try {
+                org = await Organization.create({
+                    name: cleanName,
+                    nameLower: lower
+                });
+            } catch (orgErr) {
+                if (orgErr.code === 11000) {
+                    return res.status(409).json({ message: 'Organization name taken' });
+                }
+                throw orgErr;
             }
         }
 
@@ -25,7 +36,7 @@ const register = async (req, res) => {
             name,
             email,
             password,
-            organizations: org ? [{ orgId: org._id, role: role || 'ADMIN' }] : []
+            organizations: org ? [{ orgId: org._id, role: 'ADMIN' }] : []
         });
 
         const populatedUser = await User.findById(user._id).populate('organizations.orgId');
@@ -39,10 +50,12 @@ const register = async (req, res) => {
         });
 
     } catch (error) {
+        if (error.code === 11000) {
+            return res.status(409).json({ message: 'Organization name taken' });
+        }
         console.error('Registration Error:', error);
         res.status(500).json({ message: error.message });
     }
-
 };
 
 const login = async (req, res) => {
