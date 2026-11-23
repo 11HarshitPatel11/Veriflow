@@ -17,7 +17,13 @@ const Login = () => {
         try {
             await login(email, password);
             toast.success('Login successful');
-            navigate('/');
+            
+            const pendingInviteToken = localStorage.getItem('pendingInviteToken');
+            if (pendingInviteToken) {
+                navigate(`/join?token=${pendingInviteToken}`);
+            } else {
+                navigate('/');
+            }
         } catch (error) {
             toast.error(error.response?.data?.message || 'Login failed');
         } finally {

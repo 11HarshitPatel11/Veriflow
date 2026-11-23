@@ -1,4 +1,5 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const express = require('express');
 const cors = require('cors');
 const morgan = require('morgan');
@@ -18,6 +19,7 @@ const notificationRoutes = require('./modules/notification/notification.routes')
 const roleRoutes = require('./modules/role/role.routes');
 const communicationRoutes = require('./modules/communication/communication.routes');
 const calendarRoutes = require('./modules/calendar/event.routes');
+const inviteRoutes = require('./modules/invite/invite.routes');
 
 const app = express();
 
@@ -51,6 +53,9 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/roles', roleRoutes);
 app.use('/api/communication', communicationRoutes);
 app.use('/api/calendar', calendarRoutes);
+app.use('/api/invites', inviteRoutes);
+app.use('/api/orgs/:orgId/invites', inviteRoutes);
+app.use('/api/orgs/:orgId/invite', inviteRoutes);
 
 app.get('/', (req, res) => {
     res.send('ORBIT API is running securely...');

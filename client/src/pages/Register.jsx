@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
 import { toast } from 'react-hot-toast';
 import { User, Mail, Lock, Building, UserPlus, GitBranch } from 'lucide-react';
 
 const Register = () => {
+    const location = useLocation();
     const [formData, setFormData] = useState({
         name: '',
-        email: '',
+        email: location.state?.email || '',
         password: '',
-        orgName: '',
-        role: 'ADMIN'
+        orgName: location.state?.orgName || '',
+        role: 'EMPLOYEE' // Default to employee when invited
     });
     const [loading, setLoading] = useState(false);
     const { register } = useAuthStore();
@@ -21,8 +22,14 @@ const Register = () => {
         setLoading(true);
         try {
             await register(formData.name, formData.email, formData.password, formData.orgName, formData.role);
-            toast.success(`Registration successful. You are now the ${formData.role} of ` + formData.orgName);
-            navigate('/');
+            toast.success(`Registration successful.`);
+            
+            const pendingInviteToken = localStorage.getItem('pendingInviteToken');
+            if (pendingInviteToken) {
+                navigate(`/join?token=${pendingInviteToken}`);
+            } else {
+                navigate('/');
+            }
         } catch (error) {
             toast.error(error.response?.data?.message || 'Registration failed');
         } finally {

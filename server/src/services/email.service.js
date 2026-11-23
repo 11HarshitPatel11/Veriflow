@@ -2,8 +2,14 @@ const nodemailer = require('nodemailer');
 const jwt = require('jsonwebtoken');
 const logger = require('../utils/logger');
 const templates = require('./emailTemplates');
+const { Resend } = require('resend');
 
 let transporter;
+let resend;
+
+if (process.env.EMAIL_PROVIDER_API_KEY) {
+    resend = new Resend(process.env.EMAIL_PROVIDER_API_KEY);
+}
 
 const initTransporter = async () => {
     // Determine if we should use ethereal (demo) or a real SMTP provider
@@ -47,27 +53,39 @@ const generateApprovalToken = (workflowId, level, action, userId) => {
 
 const sendEmail = async (to, subject, html) => {
     try {
-        if (!transporter) await initTransporter();
+        const fromEmail = process.env.EMAIL_FROM || process.env.SMTP_USER || 'noreply@orbit.com';
         
-        const mailOptions = {
-            from: `"ORBIT" <${process.env.EMAIL_FROM || process.env.SMTP_USER || 'noreply@orbit.com'}>`,
-            to,
-            subject,
-            html
-        };
-
-        const info = await transporter.sendMail(mailOptions);
-        
-        if (process.env.SMTP_HOST?.includes('ethereal')) {
-            logger.info(`✉️ Demo Email Sent to ${to}. Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
+        if (resend) {
+            const data = await resend.emails.send({
+                from: `ORBIT <${fromEmail}>`,
+                to: [to],
+                subject: subject,
+                html: html,
+            });
+            logger.info(`✉️ Email Delivered to ${to} via Resend. ID: ${data.id}`);
+            return data;
         } else {
-            logger.info(`✉️ Email Delivered to ${to}. Message ID: ${info.messageId}`);
+            if (!transporter) await initTransporter();
+            
+            const mailOptions = {
+                from: `"ORBIT" <${fromEmail}>`,
+                to,
+                subject,
+                html
+            };
+
+            const info = await transporter.sendMail(mailOptions);
+            
+            if (process.env.SMTP_HOST?.includes('ethereal')) {
+                logger.info(`✉️ Demo Email Sent to ${to}. Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
+            } else {
+                logger.info(`✉️ Email Delivered to ${to}. Message ID: ${info.messageId}`);
+            }
+            return info;
         }
-        
     } catch (error) {
         logger.error(`Failed to send email to ${to}: ${error.message}`);
-        // In a real robust system, we would put this failure onto a retry queue via BullMQ
-        throw error; // Throw so caller can handle or queue it
+        throw error;
     }
 };
 
@@ -112,11 +130,19 @@ const sendInvitationEmail = async (to, orgName, token) => {
     return sendEmail(to, `You are invited to join ${orgName}`, html);
 };
 
+const sendOrganizationInviteEmail = async (to, { orgName, adminName, role, token }) => {
+    const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const inviteUrl = `${appUrl}/join?token=${token}`;
+    const html = templates.getRealInvitationTemplate(orgName, adminName, role, inviteUrl);
+    return sendEmail(to, `You are invited to join ${orgName}`, html);
+};
+
 module.exports = {
     sendEmail,
     sendApprovalRequestEmail,
     sendApprovalConfirmedEmail,
     sendReminderEmail,
     sendPasswordResetEmail,
-    sendInvitationEmail
+    sendInvitationEmail,
+    sendOrganizationInviteEmail
 };

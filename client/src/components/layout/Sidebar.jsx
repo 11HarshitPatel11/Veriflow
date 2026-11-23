@@ -9,7 +9,8 @@ import {
     LogOut,
     PlusCircle,
     MessageSquare,
-    Calendar as CalendarIcon
+    Calendar as CalendarIcon,
+    Users
 } from 'lucide-react';
 import useAuthStore from '../../store/authStore';
 import useCommunicationStore from '../../store/communicationStore';
@@ -32,6 +33,7 @@ const Sidebar = ({ onClose }) => {
         { id: 'create_workflow', icon: PlusCircle, label: 'Create workflow', path: '/workflows/create' },
         { id: 'communication', icon: MessageSquare, label: 'Communication', path: '/communication' },
         { id: 'calendar', icon: CalendarIcon, label: 'Calendar', path: '/calendar' },
+        { icon: Users, label: 'Members', path: '/members', roles: ['ADMIN', 'HR'] },
         { icon: History, label: 'Audit Logs', path: '/audit', roles: ['ADMIN', 'HR'] },
         { icon: Settings, label: 'Roles Matrix', path: '/roles', roles: ['ADMIN'] },
         { icon: Settings, label: 'Settings', path: '/settings' },
