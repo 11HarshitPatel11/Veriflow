@@ -1,73 +1,247 @@
 const socketIo = require('socket.io');
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
+const { z } = require('zod');
+const logger = require('./utils/logger');
+const User = require('./modules/auth/user.model');
+const Channel = require('./modules/communication/channels/channel.model');
+const Message = require('./modules/communication/channels/message.model');
+const Conversation = require('./modules/communication/dm/conversation.model');
+const DirectMessage = require('./modules/communication/dm/directMessage.model');
 
 let io;
+
+const socketMessageSchema = z.object({
+    channelId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid channel ID'),
+    content: z.string().trim().min(1, 'Message content cannot be empty').max(5000)
+}).strict();
+
+const socketDirectMessageSchema = z.object({
+    conversationId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid conversation ID'),
+    content: z.string().trim().min(1, 'Message content cannot be empty').max(5000)
+}).strict();
 
 const initSocket = (server) => {
     io = socketIo(server, {
         cors: {
-            origin: process.env.APP_URL || 'http://localhost:5173',
-            methods: ['GET', 'POST']
+            origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+            methods: ['GET', 'POST'],
+            credentials: true
         }
     });
 
-    // Authentication Middleware
-    io.use((socket, next) => {
-        const token = socket.handshake.auth.token;
+    // Authentication Middleware: verify JWT on connection handshake
+    io.use(async (socket, next) => {
+        const token = socket.handshake.auth?.token || socket.handshake.headers?.authorization?.replace(/^Bearer\s+/i, '');
         if (!token) {
-            return next(new Error('Authentication error'));
+            return next(new Error('Authentication error: No token provided'));
         }
         try {
             const decoded = jwt.verify(token, process.env.JWT_SECRET);
-            socket.user = decoded; // { id, role, orgId, ... }
+            const user = await User.findById(decoded.id).select('-password');
+            if (!user || !user.isActive) {
+                return next(new Error('Authentication error: User not found or inactive'));
+            }
+            socket.user = user;
             next();
         } catch (err) {
-            next(new Error('Authentication error'));
+            return next(new Error('Authentication error: Invalid or expired token'));
         }
     });
 
     io.on('connection', (socket) => {
-        console.log(`User connected: ${socket.user.id} in org: ${socket.user.orgId}`);
+        logger.info(`User connected via socket: ${socket.user._id}`);
 
-        // Join personal room for direct messages & notifications
-        socket.join(`user_${socket.user.id}`);
-        // Join org room for global announcements
-        socket.join(`org_${socket.user.orgId}`);
+        // Join personal room for notifications & DM alerts
+        socket.join(`user_${socket.user._id.toString()}`);
 
-        // Join specific channels
-        socket.on('join_channel', (channelId) => {
-            socket.join(`channel_${channelId}`);
-            console.log(`User ${socket.user.id} joined channel ${channelId}`);
+        // Join org room ONLY for orgs the user actually belongs to (verified from DB)
+        if (Array.isArray(socket.user.organizations)) {
+            for (const org of socket.user.organizations) {
+                if (org.orgId) {
+                    socket.join(`org_${org.orgId.toString()}`);
+                }
+            }
+        }
+
+        // join_channel: verify channel exists, belongs to user's org, and user has permission
+        socket.on('join_channel', async (channelId) => {
+            try {
+                if (!channelId || !mongoose.Types.ObjectId.isValid(channelId)) {
+                    return socket.emit('error', { message: 'Invalid channel ID' });
+                }
+
+                const userOrgIds = socket.user.organizations.map(o => o.orgId.toString());
+                const channel = await Channel.findById(channelId);
+
+                if (!channel || !userOrgIds.includes(channel.orgId.toString())) {
+                    return socket.emit('error', { message: 'Channel not found or cross-tenant access denied' });
+                }
+
+                if (channel.type === 'private' && !channel.members.some(m => m.toString() === socket.user._id.toString())) {
+                    return socket.emit('error', { message: 'Cannot join private channel without membership' });
+                }
+
+                socket.join(`channel_${channelId}`);
+                logger.info(`User ${socket.user._id} joined channel ${channelId}`);
+            } catch (err) {
+                logger.error(`Error in join_channel: ${err.message}`);
+                socket.emit('error', { message: 'Failed to join channel' });
+            }
         });
 
         socket.on('leave_channel', (channelId) => {
-            socket.leave(`channel_${channelId}`);
+            if (channelId) {
+                socket.leave(`channel_${channelId}`);
+            }
+        });
+
+        // join_conversation: verify user is a participant of the conversation
+        socket.on('join_conversation', async (conversationId) => {
+            try {
+                if (!conversationId || !mongoose.Types.ObjectId.isValid(conversationId)) {
+                    return socket.emit('error', { message: 'Invalid conversation ID' });
+                }
+
+                const userOrgIds = socket.user.organizations.map(o => o.orgId.toString());
+                const conversation = await Conversation.findById(conversationId);
+
+                if (!conversation || !userOrgIds.includes(conversation.orgId.toString())) {
+                    return socket.emit('error', { message: 'Conversation not found or access denied' });
+                }
+
+                const isParticipant = conversation.participants.some(p => p.toString() === socket.user._id.toString());
+                if (!isParticipant) {
+                    return socket.emit('error', { message: 'You are not a participant in this conversation' });
+                }
+
+                socket.join(`conversation_${conversationId}`);
+                logger.info(`User ${socket.user._id} joined conversation ${conversationId}`);
+            } catch (err) {
+                logger.error(`Error in join_conversation: ${err.message}`);
+                socket.emit('error', { message: 'Failed to join conversation' });
+            }
+        });
+
+        // send_message: validate payload with Zod, persist to DB with orgId, broadcast only after persisting
+        socket.on('send_message', async (data, ack) => {
+            try {
+                const parsed = socketMessageSchema.safeParse(data);
+                if (!parsed.success) {
+                    const errResponse = { message: 'Validation failed', errors: parsed.error.issues };
+                    if (typeof ack === 'function') ack({ success: false, ...errResponse });
+                    return socket.emit('error', errResponse);
+                }
+
+                const { channelId, content } = parsed.data;
+                const userOrgIds = socket.user.organizations.map(o => o.orgId.toString());
+                const channel = await Channel.findById(channelId);
+
+                if (!channel || !userOrgIds.includes(channel.orgId.toString())) {
+                    const err = { message: 'Channel not found or access denied' };
+                    if (typeof ack === 'function') ack({ success: false, ...err });
+                    return socket.emit('error', err);
+                }
+
+                if (channel.type === 'private' && !channel.members.some(m => m.toString() === socket.user._id.toString())) {
+                    const err = { message: 'Access denied: not a member of private channel' };
+                    if (typeof ack === 'function') ack({ success: false, ...err });
+                    return socket.emit('error', err);
+                }
+
+                // Persist message to DB with orgId
+                const message = await Message.create({
+                    orgId: channel.orgId,
+                    channelId,
+                    senderId: socket.user._id,
+                    content
+                });
+                await message.populate('senderId', 'name avatar email');
+
+                // Broadcast to channel room only AFTER persisting
+                io.to(`channel_${channelId}`).emit('new_channel_message', message);
+                if (typeof ack === 'function') ack({ success: true, message });
+            } catch (err) {
+                logger.error(`Error in send_message: ${err.message}`);
+                if (typeof ack === 'function') ack({ success: false, message: 'Failed to send message' });
+                socket.emit('error', { message: 'Failed to send message' });
+            }
+        });
+
+        // send_direct_message: validate with Zod, persist to DB with orgId, broadcast only after persisting
+        socket.on('send_direct_message', async (data, ack) => {
+            try {
+                const parsed = socketDirectMessageSchema.safeParse(data);
+                if (!parsed.success) {
+                    const errResponse = { message: 'Validation failed', errors: parsed.error.issues };
+                    if (typeof ack === 'function') ack({ success: false, ...errResponse });
+                    return socket.emit('error', errResponse);
+                }
+
+                const { conversationId, content } = parsed.data;
+                const userOrgIds = socket.user.organizations.map(o => o.orgId.toString());
+                const conversation = await Conversation.findById(conversationId);
+
+                if (!conversation || !userOrgIds.includes(conversation.orgId.toString())) {
+                    const err = { message: 'Conversation not found or access denied' };
+                    if (typeof ack === 'function') ack({ success: false, ...err });
+                    return socket.emit('error', err);
+                }
+
+                const isParticipant = conversation.participants.some(p => p.toString() === socket.user._id.toString());
+                if (!isParticipant) {
+                    const err = { message: 'Access denied: not a participant' };
+                    if (typeof ack === 'function') ack({ success: false, ...err });
+                    return socket.emit('error', err);
+                }
+
+                // Persist direct message to DB with orgId
+                const message = await DirectMessage.create({
+                    orgId: conversation.orgId,
+                    conversationId,
+                    senderId: socket.user._id,
+                    content
+                });
+                await message.populate('senderId', 'name avatar');
+
+                conversation.lastMessage = message._id;
+                await conversation.save();
+
+                // Broadcast to conversation and participant notification rooms only AFTER persisting
+                io.to(`conversation_${conversationId}`).emit('new_direct_message', message);
+                conversation.participants.forEach(participant => {
+                    if (participant.toString() !== socket.user._id.toString()) {
+                        io.to(`user_${participant}`).emit('direct_message_notification', message);
+                    }
+                });
+
+                if (typeof ack === 'function') ack({ success: true, message });
+            } catch (err) {
+                logger.error(`Error in send_direct_message: ${err.message}`);
+                if (typeof ack === 'function') ack({ success: false, message: 'Failed to send direct message' });
+                socket.emit('error', { message: 'Failed to send direct message' });
+            }
         });
 
         // Typing indicators
         socket.on('typing_start', ({ channelId, conversationId }) => {
             if (channelId) {
-                socket.to(`channel_${channelId}`).emit('user_typing', { userId: socket.user.id, channelId });
+                socket.to(`channel_${channelId}`).emit('user_typing', { userId: socket.user._id, channelId });
             } else if (conversationId) {
-                socket.to(`conversation_${conversationId}`).emit('user_typing', { userId: socket.user.id, conversationId });
+                socket.to(`conversation_${conversationId}`).emit('user_typing', { userId: socket.user._id, conversationId });
             }
         });
 
         socket.on('typing_end', ({ channelId, conversationId }) => {
             if (channelId) {
-                socket.to(`channel_${channelId}`).emit('user_stopped_typing', { userId: socket.user.id, channelId });
+                socket.to(`channel_${channelId}`).emit('user_stopped_typing', { userId: socket.user._id, channelId });
             } else if (conversationId) {
-                socket.to(`conversation_${conversationId}`).emit('user_stopped_typing', { userId: socket.user.id, conversationId });
+                socket.to(`conversation_${conversationId}`).emit('user_stopped_typing', { userId: socket.user._id, conversationId });
             }
         });
 
-        // Conversations room
-        socket.on('join_conversation', (conversationId) => {
-             socket.join(`conversation_${conversationId}`);
-        });
-
         socket.on('disconnect', () => {
-            console.log(`User disconnected: ${socket.user.id}`);
+            logger.info(`User disconnected from socket: ${socket.user._id}`);
         });
     });
 
