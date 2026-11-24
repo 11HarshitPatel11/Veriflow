@@ -5,9 +5,11 @@ exports.createEvent = async (req, res) => {
         const orgId = req.orgId;
 
         const {
-            title, description, type, startTime, endTime, timezone,
+            title, description, type, timezone,
             attendees, meetingLink, location, recurrence, reminders, visibility
         } = req.body;
+        const startTime = req.body.startTime || req.body.start;
+        const endTime = req.body.endTime || req.body.end;
 
         // Basic validation
         if (new Date(endTime) <= new Date(startTime)) {

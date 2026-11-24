@@ -6,11 +6,19 @@ exports.createAnnouncement = async (req, res) => {
         const { title, content, priority, isPinned } = req.body;
         const orgId = req.orgId;
 
+        let normalizedPriority = 'normal';
+        if (priority) {
+            const p = priority.toLowerCase();
+            if (p === 'urgent' || p === 'high') normalizedPriority = 'urgent';
+            else if (p === 'important' || p === 'medium') normalizedPriority = 'important';
+            else normalizedPriority = 'normal';
+        }
+
         const announcement = new Announcement({
             orgId,
             title,
             content,
-            priority,
+            priority: normalizedPriority,
             isPinned,
             createdBy: req.user.id
         });

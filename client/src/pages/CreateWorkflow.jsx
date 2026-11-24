@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
-import useAuthStore from '../store/authStore';
 import { toast } from 'react-hot-toast';
 import {
     Plus,
@@ -15,7 +14,6 @@ import {
 
 const CreateWorkflow = () => {
     const navigate = useNavigate();
-    const { orgId } = useAuthStore();
     const [type, setType] = useState('APPROVAL');
     const [formData, setFormData] = useState({
         title: '',
@@ -53,11 +51,19 @@ const CreateWorkflow = () => {
         e.preventDefault();
         setLoading(true);
         try {
-            await api.post('/workflows', {
-                ...formData,
+            const payload = {
+                title: formData.title,
+                description: formData.description,
                 type,
-                orgId
-            });
+                metadata: formData.metadata,
+                ...(type === 'APPROVAL' && formData.approvalSteps?.length > 0 ? {
+                    approvalSteps: formData.approvalSteps.map(step => ({
+                        level: Number(step.level),
+                        role: step.role
+                    }))
+                } : {})
+            };
+            await api.post('/workflows', payload);
             toast.success('Workflow created successfully');
             navigate('/workflows');
         } catch (error) {

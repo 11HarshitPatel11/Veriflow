@@ -36,7 +36,9 @@ const resetPasswordSchema = z.object({
 const updateProfileSchema = z.object({
     body: z.object({
         name: z.string().trim().min(1).max(100).optional(),
-        avatar: z.string().max(1024).optional()
+        avatar: z.string().max(1024).optional(),
+        delegatedTo: objectIdSchema.nullable().optional(),
+        delegationActive: z.boolean().optional()
     }).strict()
 });
 

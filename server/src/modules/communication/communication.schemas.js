@@ -6,7 +6,7 @@ const createAnnouncementSchema = z.object({
     body: z.object({
         title: z.string().trim().min(1, 'Title is required').max(200),
         content: z.string().trim().min(1, 'Content is required').max(10000),
-        priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).optional()
+        priority: z.enum(['normal', 'important', 'urgent', 'LOW', 'MEDIUM', 'HIGH', 'URGENT']).optional()
     }).strict()
 });
 
@@ -15,6 +15,7 @@ const createChannelSchema = z.object({
     body: z.object({
         name: z.string().trim().min(1, 'Channel name is required').max(100),
         description: z.string().trim().max(500).optional(),
+        type: z.enum(['public', 'private']).optional(),
         isPrivate: z.boolean().optional()
     }).strict()
 });

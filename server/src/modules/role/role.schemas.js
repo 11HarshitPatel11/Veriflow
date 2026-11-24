@@ -5,7 +5,7 @@ const createRoleSchema = z.object({
     body: z.object({
         name: z.string().trim().min(1, 'Role name is required').max(50),
         description: z.string().trim().max(500).optional(),
-        permissions: z.array(z.string().max(100)).min(1, 'At least one permission is required')
+        permissions: z.array(z.any()).optional().default([])
     }).strict()
 });
 
@@ -16,7 +16,7 @@ const updateRoleSchema = z.object({
     body: z.object({
         name: z.string().trim().min(1).max(50).optional(),
         description: z.string().trim().max(500).optional(),
-        permissions: z.array(z.string().max(100)).optional()
+        permissions: z.array(z.any()).optional()
     }).strict()
 });
 
