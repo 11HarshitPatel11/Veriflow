@@ -39,13 +39,15 @@ const Sidebar = ({ onClose }) => {
         { icon: Settings, label: 'Settings', path: '/settings' },
     ];
 
+    const activeOrgId = orgId || localStorage.getItem('orgId');
+    const currentOrg = user?.organizations?.find(o => {
+        const id = (o.orgId?._id || o.orgId)?.toString();
+        return id && activeOrgId && id === activeOrgId.toString();
+    });
+    const currentRole = currentOrg?.role;
+
     const filteredMenuItems = menuItems.filter(item => {
         if (!item.roles) return true;
-        const currentOrg = user?.organizations?.find(o => {
-            const id = o.orgId?._id ? o.orgId._id.toString() : o.orgId?.toString();
-            return id === orgId;
-        }) || user?.organizations?.[0];
-        const currentRole = currentOrg?.role;
         return item.roles.includes(currentRole);
     });
 

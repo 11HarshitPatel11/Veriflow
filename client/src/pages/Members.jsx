@@ -5,14 +5,14 @@ import { toast } from 'react-hot-toast';
 import { Users, Mail, RefreshCw, XCircle, CheckCircle, Clock } from 'lucide-react';
 
 const Members = () => {
-    const { user } = useAuthStore();
+    const { user, orgId: activeOrgId } = useAuthStore();
     const [invites, setInvites] = useState([]);
     const [loading, setLoading] = useState(true);
     const [inviteEmail, setInviteEmail] = useState('');
     const [inviteRole, setInviteRole] = useState('EMPLOYEE');
     const [inviting, setInviting] = useState(false);
 
-    const orgId = user?.organizations?.[0]?.orgId?._id || user?.organizations?.[0]?.orgId;
+    const orgId = activeOrgId || localStorage.getItem('orgId') || (user?.organizations?.[0]?.orgId?._id || user?.organizations?.[0]?.orgId)?.toString();
 
     const fetchInvites = useCallback(async () => {
         try {

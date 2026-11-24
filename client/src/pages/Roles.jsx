@@ -5,8 +5,13 @@ import { toast } from 'react-hot-toast';
 import { Shield, Plus, Trash2, ShieldCheck, Tag } from 'lucide-react';
 
 const Roles = () => {
-    const { user } = useAuthStore();
-    const isAdmin = user?.organizations?.[0]?.role === 'ADMIN';
+    const { user, orgId } = useAuthStore();
+    const activeOrgId = orgId || localStorage.getItem('orgId');
+    const currentOrg = user?.organizations?.find(o => {
+        const id = (o.orgId?._id || o.orgId)?.toString();
+        return id && activeOrgId && id === activeOrgId.toString();
+    });
+    const isAdmin = currentOrg?.role === 'ADMIN' || user?.role === 'ADMIN';
 
     const [roles, setRoles] = useState([]);
     const [loading, setLoading] = useState(false);

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
 import { toast } from 'react-hot-toast';
@@ -9,7 +10,8 @@ const Join = () => {
     const [searchParams] = useSearchParams();
     const token = searchParams.get('token');
     const navigate = useNavigate();
-    const { user, token: authToken, checkAuth } = useAuthStore();
+    const queryClient = useQueryClient();
+    const { user, token: authToken, checkAuth, setOrg } = useAuthStore();
     
     const [loading, setLoading] = useState(true);
     const [inviteData, setInviteData] = useState(null);
@@ -54,7 +56,12 @@ const Join = () => {
 
         setAccepting(true);
         try {
-            await api.post('/invites/accept', { token });
+            const { data } = await api.post('/invites/accept', { token });
+            const acceptedOrgId = data?.data?.orgId?._id || data?.data?.orgId || inviteData?.orgId?._id || inviteData?.orgId;
+            if (acceptedOrgId) {
+                setOrg(acceptedOrgId.toString());
+            }
+            queryClient.clear();
             toast.success('Successfully joined the organization!');
             localStorage.removeItem('pendingInviteToken');
             await checkAuth(); // refresh user data

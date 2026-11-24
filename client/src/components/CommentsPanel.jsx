@@ -13,7 +13,11 @@ const CommentsPanel = ({ workflowId }) => {
     const [editMessage, setEditMessage] = useState('');
     const commentsEndRef = useRef(null);
 
-    const currentOrg = user?.organizations?.find(o => o.orgId._id === orgId || o.orgId === orgId);
+    const activeOrgId = orgId || localStorage.getItem('orgId');
+    const currentOrg = user?.organizations?.find(o => {
+        const id = (o.orgId?._id || o.orgId)?.toString();
+        return id && activeOrgId && id === activeOrgId.toString();
+    });
     const userRole = currentOrg?.role;
 
     const { data: comments = [], isLoading } = useQuery({

@@ -68,7 +68,11 @@ const WorkflowDetail = () => {
         </div>
     </div>;
 
-    const currentOrg = user?.organizations?.find(o => o.orgId._id === orgId || o.orgId === orgId);
+    const activeOrgId = orgId || localStorage.getItem('orgId');
+    const currentOrg = user?.organizations?.find(o => {
+        const id = (o.orgId?._id || o.orgId)?.toString();
+        return id && activeOrgId && id === activeOrgId.toString();
+    });
     const userRole = currentOrg?.role;
 
     // Determine if user can approve

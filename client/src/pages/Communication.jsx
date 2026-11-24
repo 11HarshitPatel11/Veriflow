@@ -6,7 +6,14 @@ import { initSocket, getSocket, disconnectSocket } from '../lib/socket';
 import { format } from 'date-fns';
 
 export default function Communication() {
-    const { token, user } = useAuthStore();
+    const { token, user, orgId } = useAuthStore();
+    const activeOrgId = orgId || localStorage.getItem('orgId');
+    const currentOrg = user?.organizations?.find(o => {
+        const id = (o.orgId?._id || o.orgId)?.toString();
+        return id && activeOrgId && id === activeOrgId.toString();
+    });
+    const isAdmin = currentOrg?.role?.toUpperCase() === 'ADMIN' || user?.role?.toUpperCase() === 'ADMIN';
+
     const { 
         activeTab, setTab, activeItem, setActiveItem, 
         channels, conversations, announcements, messages,
@@ -159,7 +166,7 @@ export default function Communication() {
                                 <span className="ml-auto bg-primary-500/20 text-primary-400 py-0.5 px-2 rounded-full text-xs">{announcements.length}</span>
                             )}
                         </button>
-                        {((user?.organizations?.[0]?.role?.toLowerCase() === 'admin') || (user?.role?.toLowerCase() === 'admin')) && (
+                        {isAdmin && (
                             <button onClick={() => setShowNewAnnouncement(true)} className="w-full mt-2 text-xs font-bold text-slate-400 hover:text-white bg-slate-800/50 py-1.5 rounded-lg border border-slate-700/50 transition-colors">
                                 + Post Announcement
                             </button>

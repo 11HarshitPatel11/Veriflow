@@ -1,6 +1,23 @@
 import { create } from 'zustand';
 import api from '../services/api';
 
+const resolveActiveOrgId = (userData) => {
+    if (!userData || !Array.isArray(userData.organizations) || userData.organizations.length === 0) {
+        return null;
+    }
+    const storedOrgId = localStorage.getItem('orgId');
+    const matchingOrg = userData.organizations.find(o => {
+        const id = (o.orgId?._id || o.orgId)?.toString();
+        return id && storedOrgId && id === storedOrgId.toString();
+    });
+    if (matchingOrg) {
+        const matchedId = (matchingOrg.orgId?._id || matchingOrg.orgId).toString();
+        return matchedId;
+    }
+    const firstOrgId = (userData.organizations[0].orgId?._id || userData.organizations[0].orgId)?.toString();
+    return firstOrgId || null;
+};
+
 const useAuthStore = create((set) => ({
     user: null,
     orgId: localStorage.getItem('orgId') || null,
@@ -9,27 +26,30 @@ const useAuthStore = create((set) => ({
 
     login: async (email, password) => {
         const { data } = await api.post('/auth/login', { email, password });
-        set({ user: data, token: data.token });
         localStorage.setItem('token', data.token);
 
-        // Pick first organization by default if available
-        if (data.organizations?.length > 0) {
-            const defaultOrgId = data.organizations[0].orgId._id;
-            set({ orgId: defaultOrgId });
-            localStorage.setItem('orgId', defaultOrgId);
+        const activeOrgId = resolveActiveOrgId(data);
+        if (activeOrgId) {
+            localStorage.setItem('orgId', activeOrgId);
+        } else {
+            localStorage.removeItem('orgId');
         }
+
+        set({ user: data, token: data.token, orgId: activeOrgId });
     },
 
     register: async (name, email, password, orgName, role) => {
         const { data } = await api.post('/auth/register', { name, email, password, orgName, role });
-        set({ user: data, token: data.token });
         localStorage.setItem('token', data.token);
 
-        if (data.organizations?.length > 0) {
-            const defaultOrgId = data.organizations[0].orgId._id;
-            set({ orgId: defaultOrgId });
-            localStorage.setItem('orgId', defaultOrgId);
+        const activeOrgId = resolveActiveOrgId(data);
+        if (activeOrgId) {
+            localStorage.setItem('orgId', activeOrgId);
+        } else {
+            localStorage.removeItem('orgId');
         }
+
+        set({ user: data, token: data.token, orgId: activeOrgId });
     },
 
     logout: () => {
@@ -39,21 +59,34 @@ const useAuthStore = create((set) => ({
     },
 
     setOrg: (orgId) => {
-        set({ orgId });
-        localStorage.setItem('orgId', orgId);
+        if (orgId) {
+            localStorage.setItem('orgId', orgId.toString());
+            set({ orgId: orgId.toString() });
+        } else {
+            localStorage.removeItem('orgId');
+            set({ orgId: null });
+        }
     },
 
     checkAuth: async () => {
         try {
             const token = localStorage.getItem('token');
             if (!token) {
-                set({ isLoading: false });
+                set({ user: null, token: null, orgId: null, isLoading: false });
                 return;
             }
             const { data } = await api.get('/auth/me');
-            set({ user: data, isLoading: false });
+            const activeOrgId = resolveActiveOrgId(data);
+            if (activeOrgId) {
+                localStorage.setItem('orgId', activeOrgId);
+            } else {
+                localStorage.removeItem('orgId');
+            }
+            set({ user: data, orgId: activeOrgId, isLoading: false });
         } catch {
-            set({ user: null, token: null, isLoading: false });
+            localStorage.removeItem('token');
+            localStorage.removeItem('orgId');
+            set({ user: null, token: null, orgId: null, isLoading: false });
         }
     },
 }));

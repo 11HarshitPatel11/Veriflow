@@ -8,7 +8,10 @@ const AuditLogs = () => {
     
     // Safety check - find role in current organization
     const orgId = localStorage.getItem('orgId');
-    const currentOrg = user?.organizations?.find(o => o.orgId._id === orgId || o.orgId === orgId);
+    const currentOrg = user?.organizations?.find(o => {
+        const id = (o.orgId?._id || o.orgId)?.toString();
+        return id && orgId && id === orgId.toString();
+    });
     const role = currentOrg ? currentOrg.role : 'EMPLOYEE';
     
     const canViewLogs = role === 'ADMIN' || role === 'HR';
