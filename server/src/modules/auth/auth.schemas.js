@@ -42,15 +42,6 @@ const updateProfileSchema = z.object({
     }).strict()
 });
 
-const inviteUserSchema = z.object({
-    body: z.object({
-        name: z.string().trim().min(1).max(100),
-        email: z.string().trim().email().max(255),
-        password: z.string().min(6).max(128),
-        role: z.enum(['ADMIN', 'MANAGER', 'EMPLOYEE', 'HR', 'FINANCE'])
-    }).strict()
-});
-
 const getUsersSchema = z.object({
     query: z.object({
         search: z.string().max(100).optional(),
@@ -64,6 +55,5 @@ module.exports = {
     forgotPasswordSchema,
     resetPasswordSchema,
     updateProfileSchema,
-    inviteUserSchema,
     getUsersSchema
 };

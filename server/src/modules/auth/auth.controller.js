@@ -108,51 +108,6 @@ const getMe = async (req, res) => {
 
 const logger = require('../../utils/logger');
 
-const inviteUser = async (req, res) => {
-    logger.warn('DEPRECATED: /api/auth/invite is deprecated. Use /api/invites instead.');
-    const { name, email, password, role } = req.body;
-    const orgId = req.orgId; // provided by restrictTo middleware
-
-    try {
-        let user = await User.findOne({ email });
-
-        if (user) {
-            // Check if already in org
-            const inOrg = user.organizations.find(o => o.orgId.toString() === orgId.toString());
-            if (inOrg) {
-                return res.status(400).json({ message: 'User already in this organization' });
-            }
-            // Add to org
-            user.organizations.push({ orgId, role });
-            await user.save();
-        } else {
-            // Create user
-            user = await User.create({
-                name,
-                email,
-                password: password || 'Welcome123!', // default temp password
-                organizations: [{ orgId, role }]
-            });
-        }
-
-        const org = await Organization.findById(orgId);
-        if (org) {
-            // Generate a token or just send a direct login link depending on auth flow.
-            // A password reset token pattern could also be used here so they can set a password.
-            const resetToken = crypto.randomBytes(32).toString('hex');
-            user.resetPasswordToken = crypto.createHash('sha256').update(resetToken).digest('hex');
-            user.resetPasswordExpire = Date.now() + 7 * 24 * 60 * 60 * 1000; // 7 days
-            await user.save({ validateBeforeSave: false });
-            
-            await sendInvitationEmail(user.email, org.name, resetToken);
-        }
-
-        res.status(201).json({ message: 'User successfully added to organization' });
-    } catch (error) {
-        res.status(500).json({ message: error.message });
-    }
-};
-
 const updateProfile = async (req, res) => {
     try {
         const { name, delegatedTo, delegationActive } = req.body;
@@ -243,4 +198,4 @@ const resetPassword = async (req, res) => {
     }
 };
 
-module.exports = { register, login, getMe, inviteUser, updateProfile, getOrgUsers, forgotPassword, resetPassword };
+module.exports = { register, login, getMe, updateProfile, getOrgUsers, forgotPassword, resetPassword };

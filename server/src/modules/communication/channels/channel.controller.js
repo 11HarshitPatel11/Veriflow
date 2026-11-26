@@ -1,6 +1,6 @@
 const Channel = require('./channel.model');
 const Message = require('./message.model');
-const { getIo } = require('../../../socket');
+const messageService = require('./message.service');
 
 exports.createChannel = async (req, res) => {
     try {
@@ -95,40 +95,24 @@ exports.getMessages = async (req, res) => {
     }
 };
 
-exports.sendMessage = async (req, res) => {
+exports.sendMessage = async (req, res, next) => {
     try {
         const { channelId } = req.params;
         const { content } = req.body;
         const orgId = req.orgId;
 
-        const channel = await Channel.findOne({ _id: channelId, orgId });
-        if (!channel) {
-            return res.status(404).json({ message: 'Channel not found' });
-        }
-        if (channel.type === 'private' && !channel.members.includes(req.user.id)) {
-            return res.status(403).json({ message: 'Access denied' });
-        }
-
-        const message = new Message({
+        const message = await messageService.sendChannelMessage({
             channelId,
             orgId,
-            senderId: req.user.id,
+            userId: req.user.id,
             content
         });
 
-        await message.save();
-        await message.populate('senderId', 'name avatar email');
-
-        // Socket IO Realtime Broadcast
-        try {
-            const io = getIo();
-            io.to(`channel_${channelId}`).emit('new_channel_message', message);
-        } catch (socketErr) {
-            // Ignore if socket not initialized
-        }
-
         res.status(201).json(message);
     } catch (error) {
+        if (error.statusCode) {
+            return res.status(error.statusCode).json({ message: error.message });
+        }
         res.status(500).json({ message: 'Server error', error: error.message });
     }
 };

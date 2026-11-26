@@ -1,5 +1,5 @@
 const express = require('express');
-const { register, login, getMe, inviteUser, updateProfile, getOrgUsers, forgotPassword, resetPassword } = require('./auth.controller');
+const { register, login, getMe, updateProfile, getOrgUsers, forgotPassword, resetPassword } = require('./auth.controller');
 const { protect, restrictTo } = require('../../middlewares/auth.middleware');
 const { tenantGuard } = require('../../middlewares/tenant.middleware');
 const validate = require('../../middlewares/validate.middleware');
@@ -9,7 +9,6 @@ const {
     forgotPasswordSchema,
     resetPasswordSchema,
     updateProfileSchema,
-    inviteUserSchema,
     getUsersSchema
 } = require('./auth.schemas');
 
@@ -22,6 +21,5 @@ router.post('/reset-password/:token', validate(resetPasswordSchema), resetPasswo
 router.get('/me', protect, getMe);
 router.patch('/me', protect, validate(updateProfileSchema), updateProfile);
 router.get('/users', protect, tenantGuard, validate(getUsersSchema), getOrgUsers);
-router.post('/invite', protect, tenantGuard, restrictTo('ADMIN', 'MANAGER', 'HR'), validate(inviteUserSchema), inviteUser);
 
 module.exports = router;

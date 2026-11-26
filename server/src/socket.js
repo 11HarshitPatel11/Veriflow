@@ -8,6 +8,7 @@ const Channel = require('./modules/communication/channels/channel.model');
 const Message = require('./modules/communication/channels/message.model');
 const Conversation = require('./modules/communication/dm/conversation.model');
 const DirectMessage = require('./modules/communication/dm/directMessage.model');
+const messageService = require('./modules/communication/channels/message.service');
 
 let io;
 
@@ -20,6 +21,13 @@ const socketDirectMessageSchema = z.object({
     conversationId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid conversation ID'),
     content: z.string().trim().min(1, 'Message content cannot be empty').max(5000)
 }).strict();
+
+const socketTypingSchema = z.object({
+    channelId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid channel ID').optional(),
+    conversationId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid conversation ID').optional()
+}).strict().refine(data => data.channelId || data.conversationId, {
+    message: 'Either channelId or conversationId is required'
+});
 
 const initSocket = (server) => {
     io = socketIo(server, {
@@ -149,22 +157,21 @@ const initSocket = (server) => {
                     return socket.emit('error', err);
                 }
 
-                // Persist message to DB with orgId
-                const message = await Message.create({
-                    orgId: channel.orgId,
+                // Delegate to shared message service for persistence and broadcast
+                const message = await messageService.sendChannelMessage({
                     channelId,
-                    senderId: socket.user._id,
-                    content
+                    orgId: channel.orgId,
+                    userId: socket.user._id,
+                    content,
+                    io
                 });
-                await message.populate('senderId', 'name avatar email');
 
-                // Broadcast to channel room only AFTER persisting
-                io.to(`channel_${channelId}`).emit('new_channel_message', message);
                 if (typeof ack === 'function') ack({ success: true, message });
             } catch (err) {
                 logger.error(`Error in send_message: ${err.message}`);
-                if (typeof ack === 'function') ack({ success: false, message: 'Failed to send message' });
-                socket.emit('error', { message: 'Failed to send message' });
+                const errMsg = err.statusCode === 403 ? err.message : 'Failed to send message';
+                if (typeof ack === 'function') ack({ success: false, message: errMsg });
+                socket.emit('error', { message: errMsg });
             }
         });
 
@@ -223,19 +230,25 @@ const initSocket = (server) => {
             }
         });
 
-        // Typing indicators
-        socket.on('typing_start', ({ channelId, conversationId }) => {
-            if (channelId) {
+        // Typing indicators: validated with Zod, restricted to rooms the socket has joined
+        socket.on('typing_start', (data) => {
+            const parsed = socketTypingSchema.safeParse(data);
+            if (!parsed.success) return;
+            const { channelId, conversationId } = parsed.data;
+            if (channelId && socket.rooms.has(`channel_${channelId}`)) {
                 socket.to(`channel_${channelId}`).emit('user_typing', { userId: socket.user._id, channelId });
-            } else if (conversationId) {
+            } else if (conversationId && socket.rooms.has(`conversation_${conversationId}`)) {
                 socket.to(`conversation_${conversationId}`).emit('user_typing', { userId: socket.user._id, conversationId });
             }
         });
 
-        socket.on('typing_end', ({ channelId, conversationId }) => {
-            if (channelId) {
+        socket.on('typing_end', (data) => {
+            const parsed = socketTypingSchema.safeParse(data);
+            if (!parsed.success) return;
+            const { channelId, conversationId } = parsed.data;
+            if (channelId && socket.rooms.has(`channel_${channelId}`)) {
                 socket.to(`channel_${channelId}`).emit('user_stopped_typing', { userId: socket.user._id, channelId });
-            } else if (conversationId) {
+            } else if (conversationId && socket.rooms.has(`conversation_${conversationId}`)) {
                 socket.to(`conversation_${conversationId}`).emit('user_stopped_typing', { userId: socket.user._id, conversationId });
             }
         });
