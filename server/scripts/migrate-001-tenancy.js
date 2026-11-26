@@ -25,6 +25,20 @@ async function migrateTenancy({ dryRun = false, quiet = false } = {}) {
 
     info(`Starting Tenancy Migration (dryRun: ${dryRun})...`);
 
+    // Total documents in relevant collections before migration
+    const orgCount = await Organization.countDocuments({});
+    const convCount = await Conversation.countDocuments({});
+    const dmCount = await DirectMessage.countDocuments({});
+    const msgCount = await Message.countDocuments({});
+    const channelCount = await Channel.countDocuments({});
+
+    log(`Initial Collection Document Counts:`);
+    log(`  - organizations:    ${orgCount}`);
+    log(`  - channels:         ${channelCount}`);
+    log(`  - conversations:    ${convCount}`);
+    log(`  - directmessages:   ${dmCount}`);
+    log(`  - messages:         ${msgCount}\n`);
+
     const stats = {
         dryRun,
         organizationsScanned: 0,
@@ -236,18 +250,46 @@ async function migrateTenancy({ dryRun = false, quiet = false } = {}) {
     log('\n============================================================');
     log(` MIGRATION SUMMARY ${dryRun ? '(DRY RUN - NO CHANGES WRITTEN)' : '(APPLIED)'}`);
     log('============================================================');
-    log(`Organizations:     Scanned ${stats.organizationsScanned}, Migrated ${stats.organizationsMigrated}, Collisions: ${stats.orgNameConflicts.length}`);
-    log(`Conversations:     Scanned ${stats.conversationsScanned}, Migrated ${stats.conversationsMigrated}, Orphans: ${stats.orphanConversations.length}`);
-    log(`Direct Messages:   Scanned ${stats.directMessagesScanned}, Migrated ${stats.directMessagesMigrated}, Orphans: ${stats.orphanDirectMessages.length}`);
-    log(`Channel Messages:  Scanned ${stats.messagesScanned}, Migrated ${stats.messagesMigrated}, Orphans: ${stats.orphanMessages.length}`);
+    log(`Collection Document Counts & Outcomes:`);
+    log(`  Organizations:    Total: ${orgCount} | Scanned: ${stats.organizationsScanned} | Backfilled: ${stats.organizationsMigrated} | Collisions: ${stats.orgNameConflicts.length}`);
+    log(`  Conversations:    Total: ${convCount} | Scanned: ${stats.conversationsScanned} | Backfilled: ${stats.conversationsMigrated} | Orphans: ${stats.orphanConversations.length}`);
+    log(`  Direct Messages:  Total: ${dmCount} | Scanned: ${stats.directMessagesScanned} | Backfilled: ${stats.directMessagesMigrated} | Orphans: ${stats.orphanDirectMessages.length}`);
+    log(`  Channel Messages: Total: ${msgCount} | Scanned: ${stats.messagesScanned} | Backfilled: ${stats.messagesMigrated} | Orphans: ${stats.orphanMessages.length}`);
     log('============================================================\n');
 
     return stats;
 }
 
-if (require.main === module) {
+const isMain = require.main === module || (require.main && require.main.filename && require.main.filename.endsWith('migrate-001-tenancy.js'));
+if (isMain) {
     const isDryRun = process.argv.includes('--dry-run');
+    const isYes = process.argv.includes('--yes');
     const mongoUri = process.env.MONGO_URI || 'mongodb://localhost:27017/orbit';
+
+    // Parse database name safely from URI
+    let dbName = 'unknown';
+    try {
+        const parsed = new URL(mongoUri.replace('mongodb+srv://', 'https://').replace('mongodb://', 'https://'));
+        dbName = parsed.pathname.replace(/^\//, '') || 'orbit';
+    } catch {
+        dbName = mongoUri.split('/').pop().split('?')[0] || 'orbit';
+    }
+
+    console.log(`\n============================================================`);
+    console.log(` TENANCY MIGRATION: 001-tenancy`);
+    console.log(` Target Database: [${dbName}]`);
+    console.log(` Execution Mode:  ${isDryRun ? 'DRY-RUN (read-only)' : isYes ? 'APPLY (changes will be written)' : 'UNCONFIRMED'}`);
+    console.log(`============================================================\n`);
+
+    if (!isDryRun && !isYes) {
+        console.error(`[ERROR] Refusing to apply live database migration to database "${dbName}".`);
+        console.error(`You must pass either:`);
+        console.error(`  --dry-run  (inspect planned changes, collisions, and orphans safely)`);
+        console.error(`  --yes      (confirm and apply mutations to the database)`);
+        console.error(`Example: node scripts/migrate-001-tenancy.js --dry-run`);
+        console.error(`         node scripts/migrate-001-tenancy.js --yes\n`);
+        process.exit(1);
+    }
 
     mongoose.connect(mongoUri)
         .then(() => migrateTenancy({ dryRun: isDryRun }))
