@@ -38,8 +38,12 @@ const useAuthStore = create((set) => ({
         set({ user: data, token: data.token, orgId: activeOrgId });
     },
 
-    register: async (name, email, password, orgName, role) => {
-        const { data } = await api.post('/auth/register', { name, email, password, orgName, role });
+    register: async (name, email, password, orgName) => {
+        const payload = { name, email, password };
+        if (orgName && orgName.trim()) {
+            payload.orgName = orgName.trim();
+        }
+        const { data } = await api.post('/auth/register', payload);
         localStorage.setItem('token', data.token);
 
         const activeOrgId = resolveActiveOrgId(data);

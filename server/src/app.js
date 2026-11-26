@@ -37,8 +37,9 @@ app.use(cors({
     credentials: true
 }));
 
-// 3. Body parser with 100kb limit
+// 3. Body parsers with 100kb limit
 app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
 // 4. Mongo Sanitize (must be AFTER express.json)
 app.use(mongoSanitize());
@@ -46,7 +47,7 @@ app.use(mongoSanitize());
 // 5. Rate limiters
 const limiter = rateLimit({
     windowMs: 10 * 60 * 1000, // 10 mins
-    max: 200, // limit each IP to 200 requests per window
+    max: process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development' ? 5000 : 200,
     message: { success: false, message: 'Too many requests from this IP, please try again after 10 minutes' }
 });
 app.use(limiter);

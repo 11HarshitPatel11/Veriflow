@@ -10,8 +10,7 @@ const Register = () => {
         name: '',
         email: location.state?.email || '',
         password: '',
-        orgName: location.state?.orgName || '',
-        role: 'EMPLOYEE' // Default to employee when invited
+        orgName: location.state?.orgName || ''
     });
     const [loading, setLoading] = useState(false);
     const { register } = useAuthStore();
@@ -21,7 +20,7 @@ const Register = () => {
         e.preventDefault();
         setLoading(true);
         try {
-            await register(formData.name, formData.email, formData.password, formData.orgName, formData.role);
+            await register(formData.name, formData.email, formData.password, formData.orgName);
             toast.success(`Registration successful.`);
             
             const pendingInviteToken = localStorage.getItem('pendingInviteToken');
@@ -72,16 +71,15 @@ const Register = () => {
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-slate-400 mb-1">Organization Name</label>
+                            <label className="block text-sm font-medium text-slate-400 mb-1">Organization Name (Optional if joining by invite)</label>
                             <div className="relative">
                                 <Building className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
                                 <input
                                     type="text"
-                                    required
                                     value={formData.orgName}
                                     onChange={(e) => setFormData({ ...formData, orgName: e.target.value })}
                                     className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 pl-11 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors"
-                                    placeholder="Acme Corp"
+                                    placeholder="Acme Corp (leave blank if joining by invite)"
                                 />
                             </div>
                         </div>
@@ -113,24 +111,6 @@ const Register = () => {
                                     className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 pl-11 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors"
                                     placeholder="••••••••"
                                 />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-slate-400 mb-1">Role (Select for demo)</label>
-                            <div className="relative">
-                                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
-                                <select
-                                    value={formData.role}
-                                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                                    className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 pl-11 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors appearance-none"
-                                >
-                                    <option value="ADMIN">ADMIN</option>
-                                    <option value="MANAGER">MANAGER</option>
-                                    <option value="EMPLOYEE">EMPLOYEE</option>
-                                    <option value="HR">HR</option>
-                                    <option value="FINANCE">FINANCE</option>
-                                </select>
                             </div>
                         </div>
 

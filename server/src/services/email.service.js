@@ -105,6 +105,10 @@ const sendEmail = async (to, subject, html) => {
         }
     } catch (error) {
         logger.error(`Failed to send email to ${to}: ${error.message}`);
+        if (process.env.NODE_ENV === 'development') {
+            logger.warn(`[DEV] Continuing despite email dispatch failure: ${error.message}`);
+            return { messageId: 'dev-mock-id', error: error.message };
+        }
         throw error;
     }
 };

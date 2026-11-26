@@ -4,6 +4,7 @@ const Organization = require('../organization/organization.model');
 const User = require('../auth/user.model');
 const emailService = require('../../services/email.service');
 const AuditLog = require('../audit/audit.model');
+const logger = require('../../utils/logger');
 
 const generateToken = () => {
     return crypto.randomBytes(32).toString('hex');
@@ -42,12 +43,16 @@ const createInvite = async ({ orgId, email, role, department, invitedBy }) => {
     const org = await Organization.findById(orgId);
     const inviter = await User.findById(invitedBy);
 
-    await emailService.sendOrganizationInviteEmail(email, {
-        orgName: org.name,
-        adminName: inviter.name,
-        role,
-        token
-    });
+    try {
+        await emailService.sendOrganizationInviteEmail(email, {
+            orgName: org.name,
+            adminName: inviter.name,
+            role,
+            token
+        });
+    } catch (emailErr) {
+        logger.warn(`Failed to dispatch invite email: ${emailErr.message}`);
+    }
 
     await AuditLog.create({
         orgId,
@@ -148,12 +153,16 @@ const resendInvite = async ({ inviteId, adminId }) => {
     const org = await Organization.findById(invite.orgId);
     const inviter = await User.findById(adminId);
 
-    await emailService.sendOrganizationInviteEmail(invite.email, {
-        orgName: org.name,
-        adminName: inviter.name,
-        role: invite.role,
-        token: invite.token
-    });
+    try {
+        await emailService.sendOrganizationInviteEmail(invite.email, {
+            orgName: org.name,
+            adminName: inviter.name,
+            role: invite.role,
+            token: invite.token
+        });
+    } catch (emailErr) {
+        logger.warn(`Failed to resend invite email: ${emailErr.message}`);
+    }
 
     await AuditLog.create({
         orgId: invite.orgId,

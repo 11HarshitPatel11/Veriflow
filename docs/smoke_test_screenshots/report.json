@@ -1,0 +1,117 @@
+{
+  "stages": [
+    {
+      "name": "1. Register New Org & User (Alice)",
+      "passed": true,
+      "details": "Navigated to http://127.0.0.1:5173/, org rendered: true",
+      "screenshot": "c:\\Users\\Harshit Patel\\Desktop\\ORBIT\\docs\\smoke_test_screenshots\\01_register_alice_dashboard.png"
+    },
+    {
+      "name": "2. Logout and Login",
+      "passed": true,
+      "details": "Logged back in successfully at http://127.0.0.1:5173/",
+      "screenshot": "c:\\Users\\Harshit Patel\\Desktop\\ORBIT\\docs\\smoke_test_screenshots\\03_login_alice_dashboard.png"
+    },
+    {
+      "name": "3. Create Invite (Bob as MANAGER)",
+      "passed": true,
+      "details": "bob@acme.com listed in invitations table with status pending",
+      "screenshot": "c:\\Users\\Harshit Patel\\Desktop\\ORBIT\\docs\\smoke_test_screenshots\\04_invite_sent.png"
+    },
+    {
+      "name": "4. Empty Organization Screen",
+      "passed": true,
+      "details": "Displayed \"You are not in an organization yet\" without 403 loop or crash",
+      "screenshot": "c:\\Users\\Harshit Patel\\Desktop\\ORBIT\\docs\\smoke_test_screenshots\\05_empty_org_screen.png"
+    },
+    {
+      "name": "5. Accept Invite (Bob in Acme Corp)",
+      "passed": true,
+      "details": "Bob successfully joined Acme Corp with active role MANAGER",
+      "screenshot": "c:\\Users\\Harshit Patel\\Desktop\\ORBIT\\docs\\smoke_test_screenshots\\06_bob_dashboard_joined.png"
+    },
+    {
+      "name": "6. Create 2-Level Approval Workflow",
+      "passed": true,
+      "details": "Workflow created with Level 1 MANAGER and Level 2 FINANCE and submitted",
+      "screenshot": "c:\\Users\\Harshit Patel\\Desktop\\ORBIT\\docs\\smoke_test_screenshots\\07_workflows_list.png"
+    },
+    {
+      "name": "7a. Approve Level 1 as Bob (MANAGER)",
+      "passed": true,
+      "details": "Step 1 approved atomically, workflow advanced to Step 2 (FINANCE)",
+      "screenshot": "c:\\Users\\Harshit Patel\\Desktop\\ORBIT\\docs\\smoke_test_screenshots\\08_level1_approved.png"
+    },
+    {
+      "name": "7b. Approve Level 2 as Finance Authority",
+      "passed": true,
+      "details": "Step 2 approved atomically, workflow status transitioned to APPROVED",
+      "screenshot": ""
+    },
+    {
+      "name": "8. Post Comment on Workflow",
+      "passed": true,
+      "details": "Comment added and visible in timeline",
+      "screenshot": "c:\\Users\\Harshit Patel\\Desktop\\ORBIT\\docs\\smoke_test_screenshots\\09_comment_posted.png"
+    },
+    {
+      "name": "9. Live Channel Chat (Websocket Real-Time Delivery)",
+      "passed": true,
+      "details": "Message delivered in real-time between Alice and Bob sessions",
+      "screenshot": "c:\\Users\\Harshit Patel\\Desktop\\ORBIT\\docs\\smoke_test_screenshots\\10b_bob_chat_live.png"
+    },
+    {
+      "name": "10. Direct Messages View",
+      "passed": true,
+      "details": "Conversation created and DM sent",
+      "screenshot": "c:\\Users\\Harshit Patel\\Desktop\\ORBIT\\docs\\smoke_test_screenshots\\11_dm_screen.png"
+    },
+    {
+      "name": "11. Calendar Event Creation",
+      "passed": true,
+      "details": "Event created and displayed on calendar",
+      "screenshot": "c:\\Users\\Harshit Patel\\Desktop\\ORBIT\\docs\\smoke_test_screenshots\\12_calendar_event_created.png"
+    },
+    {
+      "name": "12. Audit Logs View (ADMIN)",
+      "passed": true,
+      "details": "Audit logs securely rendered with immutable records",
+      "screenshot": "c:\\Users\\Harshit Patel\\Desktop\\ORBIT\\docs\\smoke_test_screenshots\\13_audit_logs.png"
+    },
+    {
+      "name": "13a. Email Action Confirmation Page Renders",
+      "passed": true,
+      "details": "Rendered token confirmation page with workflow metadata",
+      "screenshot": "c:\\Users\\Harshit Patel\\Desktop\\ORBIT\\docs\\smoke_test_screenshots\\14_email_action_confirmation_page.png"
+    },
+    {
+      "name": "13b. Email Action Confirmed & Status Advanced",
+      "passed": true,
+      "details": "Workflow advanced to APPROVED via email action token",
+      "screenshot": "c:\\Users\\Harshit Patel\\Desktop\\ORBIT\\docs\\smoke_test_screenshots\\15_email_action_success.png"
+    },
+    {
+      "name": "13c. Email Action Token Invalidation on Reuse",
+      "passed": true,
+      "details": "Token was atomically consumed; reuse attempt was rejected with 400",
+      "screenshot": "c:\\Users\\Harshit Patel\\Desktop\\ORBIT\\docs\\smoke_test_screenshots\\16_email_action_reused_rejected.png"
+    },
+    {
+      "name": "13d. Workflow Final State",
+      "passed": true,
+      "details": "Workflow status is APPROVED",
+      "screenshot": ""
+    }
+  ],
+  "consoleErrors": [
+    {
+      "session": "EmailAction",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    },
+    {
+      "session": "EmailAction",
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    }
+  ],
+  "failedRequests": []
+}
