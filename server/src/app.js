@@ -20,6 +20,9 @@ const inviteRoutes = require('./modules/invite/invite.routes');
 
 const app = express();
 
+// Configure trust proxy for reverse proxies (Render, AWS ALB, Nginx) so express-rate-limit resolves real client IP
+app.set('trust proxy', 1);
+
 // Request ID middleware (must be first)
 app.use((req, res, next) => {
     const requestId = req.headers['x-request-id'] || require('crypto').randomUUID();
