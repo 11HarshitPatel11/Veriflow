@@ -57,12 +57,8 @@ const useAuthStore = create((set) => ({
         return data;
     },
 
-    register: async (name, email, password, orgName) => {
-        const payload = { name, email, password };
-        if (orgName && orgName.trim()) {
-            payload.orgName = orgName.trim();
-        }
-        const { data } = await api.post('/auth/register', payload);
+    register: async (name, email, password) => {
+        const { data } = await api.post('/auth/register', { name, email, password });
         setInMemoryToken(data.token);
         updateSocketToken(data.token);
 

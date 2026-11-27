@@ -72,6 +72,7 @@ const register = async (req, res, next) => {
             _id: populatedUser._id,
             name: populatedUser.name,
             email: populatedUser.email,
+            emailVerifiedAt: populatedUser.emailVerifiedAt,
             organizations: populatedUser.organizations,
             token: generateAccessToken(populatedUser._id, session._id)
         });
@@ -147,6 +148,7 @@ const login = async (req, res, next) => {
                 _id: user._id,
                 name: user.name,
                 email: user.email,
+                emailVerifiedAt: user.emailVerifiedAt,
                 organizations: user.organizations,
                 token: generateAccessToken(user._id, session._id)
             });

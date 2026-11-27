@@ -39,6 +39,19 @@ const logSecurityEvent = async ({
     }
 };
 
+const createAuditLog = async ({ orgId, actorId, action, entityType, entityId, details, req }) => {
+    return logSecurityEvent({
+        action,
+        entityType,
+        actorId,
+        entityId,
+        orgId,
+        details,
+        req
+    });
+};
+
 module.exports = {
-    logSecurityEvent
+    logSecurityEvent,
+    createAuditLog
 };
