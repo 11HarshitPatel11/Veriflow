@@ -26,7 +26,8 @@ const createInvite = async ({ orgId, email, role, department, invitedBy }) => {
         throw new Error('A pending invite already exists for this email');
     }
 
-    const token = generateToken();
+    const rawToken = generateToken();
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 7); // 7 days
 
@@ -35,7 +36,7 @@ const createInvite = async ({ orgId, email, role, department, invitedBy }) => {
         email,
         role,
         department,
-        token,
+        token: tokenHash,
         invitedBy,
         expiresAt
     });
@@ -48,7 +49,7 @@ const createInvite = async ({ orgId, email, role, department, invitedBy }) => {
             orgName: org.name,
             adminName: inviter.name,
             role,
-            token
+            token: rawToken
         });
     } catch (emailErr) {
         logger.warn(`Failed to dispatch invite email: ${emailErr.message}`);
@@ -63,11 +64,17 @@ const createInvite = async ({ orgId, email, role, department, invitedBy }) => {
         details: { email, role }
     });
 
-    return invite;
+    const inviteObj = invite.toObject();
+    inviteObj.rawToken = rawToken;
+    return inviteObj;
 };
 
 const acceptInvite = async ({ token, userId }) => {
-    const invite = await Invite.findOne({ token, status: 'pending' });
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const invite = await Invite.findOne({
+        $or: [{ token: tokenHash }, { token }],
+        status: 'pending'
+    });
     if (!invite) {
         throw new Error('Invalid or expired invite token');
     }

@@ -29,33 +29,12 @@ const {
 const DUMMY_HASH = bcrypt.hashSync('orbit_timing_attack_mitigation_token', 10);
 
 const register = async (req, res, next) => {
-    const { name, email, password, orgName } = req.body;
+    const { name, email, password } = req.body;
 
     try {
         const userExists = await User.findOne({ email });
         if (userExists) {
             return next(new AppError('User already exists', 400, 'BAD_REQUEST'));
-        }
-
-        let org = null;
-        if (orgName && orgName.trim()) {
-            const cleanName = orgName.trim();
-            const lower = cleanName.toLowerCase();
-            const existingOrg = await Organization.findOne({ nameLower: lower });
-            if (existingOrg) {
-                return next(new AppError('Organization name taken', 409, 'CONFLICT'));
-            }
-            try {
-                org = await Organization.create({
-                    name: cleanName,
-                    nameLower: lower
-                });
-            } catch (orgErr) {
-                if (orgErr.code === 11000) {
-                    return next(new AppError('Organization name taken', 409, 'CONFLICT'));
-                }
-                throw orgErr;
-            }
         }
 
         const rawVerificationToken = crypto.randomBytes(32).toString('hex');
@@ -69,7 +48,7 @@ const register = async (req, res, next) => {
             emailVerifiedAt: null,
             emailVerificationToken,
             emailVerificationExpires,
-            organizations: org ? [{ orgId: org._id, role: 'ADMIN' }] : []
+            organizations: []
         });
 
         // Queue verification email asynchronously

@@ -49,7 +49,12 @@ exports.getOrganizationInvites = async (req, res) => {
 exports.validateToken = async (req, res) => {
     try {
         const { token } = req.params;
-        const invite = await Invite.findOne({ token, status: 'pending' }).populate('orgId', 'name');
+        const crypto = require('crypto');
+        const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+        const invite = await Invite.findOne({
+            $or: [{ token: tokenHash }, { token }],
+            status: 'pending'
+        }).populate('orgId', 'name');
         
         if (!invite) {
             return res.status(404).json({ success: false, message: 'Invalid or expired invite token' });

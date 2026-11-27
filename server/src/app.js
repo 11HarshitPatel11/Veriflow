@@ -24,6 +24,7 @@ const roleRoutes = require('./modules/role/role.routes');
 const communicationRoutes = require('./modules/communication/communication.routes');
 const calendarRoutes = require('./modules/calendar/event.routes');
 const inviteRoutes = require('./modules/invite/invite.routes');
+const organizationRoutes = require('./modules/organization/organization.routes');
 
 const app = express();
 
@@ -167,6 +168,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/roles', roleRoutes);
 app.use('/api/communication', communicationRoutes);
 app.use('/api/calendar', calendarRoutes);
+app.use('/api/organizations', organizationRoutes);
 app.use('/api/invites', inviteRoutes);
 app.use('/api/orgs/:orgId/invites', inviteRoutes);
 app.use('/api/orgs/:orgId/invite', inviteRoutes);

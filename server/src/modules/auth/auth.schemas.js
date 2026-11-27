@@ -6,9 +6,7 @@ const registerSchema = z.object({
     body: z.object({
         name: z.string().trim().min(1, 'Name is required').max(100),
         email: z.string().trim().email('Invalid email address').max(255),
-        password: passwordSchema,
-        orgName: z.string().trim().max(100).optional(),
-        role: z.string().optional() // Ignored by controller, permitted for backward compatibility
+        password: passwordSchema
     }).strict().refine(data => data.password.toLowerCase() !== data.email.toLowerCase(), {
         message: 'Password cannot be the same as your email address',
         path: ['password']
