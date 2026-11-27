@@ -7,7 +7,7 @@ const sendForbidden = (res, req, message, code = 'FORBIDDEN') => {
         error: {
             code,
             message,
-            requestId: req.id || req.headers['x-request-id'] || null
+            requestId: req.id || req.headers?.['x-request-id'] || null
         }
     });
 };

@@ -47,7 +47,7 @@ const restrictTo = (...roles) => {
                     error: {
                         code: 'FORBIDDEN',
                         message,
-                        requestId: req.id || req.headers['x-request-id'] || null
+                        requestId: req.id || req.headers?.['x-request-id'] || null
                     }
                 });
             }

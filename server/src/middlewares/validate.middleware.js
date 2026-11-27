@@ -23,7 +23,7 @@ const validate = (schema) => (req, res, next) => {
                 code: 'VALIDATION_ERROR',
                 message,
                 details: issues,
-                requestId: req.id || req.headers['x-request-id'] || null
+                requestId: req.id || req.headers?.['x-request-id'] || null
             }
         });
     }

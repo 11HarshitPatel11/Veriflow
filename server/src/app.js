@@ -48,7 +48,7 @@ app.use((req, res, next) => {
                 res.statusCode === 429 ? 'RATE_LIMIT_EXCEEDED' :
                 'INTERNAL_ERROR'
             );
-            const requestId = req.id || req.headers['x-request-id'] || null;
+            const requestId = req.id || req.headers?.['x-request-id'] || null;
 
             body.success = false;
             body.message = message;
