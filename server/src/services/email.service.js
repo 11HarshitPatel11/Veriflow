@@ -1,49 +1,172 @@
-const nodemailer = require('nodemailer');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
+const { Resend } = require('resend');
 const logger = require('../utils/logger');
 const templates = require('./emailTemplates');
-const { Resend } = require('resend');
+const WorkflowToken = require('../modules/workflow/workflowToken.model');
+const { getEmailQueue } = require('../queues/email.queue');
 
-let transporter;
-let resend;
+let resendClient = null;
 
-if (process.env.EMAIL_PROVIDER_API_KEY) {
-    resend = new Resend(process.env.EMAIL_PROVIDER_API_KEY);
-}
+// In-memory idempotency cache for direct dispatch mode (fallback/dev/test)
+const directIdempotencyCache = new Map();
+const IDEMPOTENCY_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
-const initTransporter = async () => {
-    // Determine if we should use ethereal (demo) or a real SMTP provider
-    if (process.env.SMTP_HOST?.includes('ethereal') && process.env.SMTP_USER === 'demo_user@ethereal.email') {
-        const testAccount = await nodemailer.createTestAccount();
-        transporter = nodemailer.createTransport({
-            host: "smtp.ethereal.email",
-            port: 587,
-            secure: false, // true for 465, false for other ports
-            auth: {
-                user: testAccount.user,
-                pass: testAccount.pass,
-            },
-        });
-        logger.info('✉️ Ethereal Test Account Auto-Created!');
-    } else {
-        // PRODUCTION SETUP
-        transporter = nodemailer.createTransport({
-            host: process.env.SMTP_HOST || 'smtp.sendgrid.net', // Default to SendGrid or similar
-            port: process.env.SMTP_PORT || 587,
-            secure: process.env.SMTP_SECURE === 'true', // true for 465
-            auth: {
-                user: process.env.SMTP_USER,
-                pass: process.env.SMTP_PASS
-            }
-        });
-        logger.info('✉️ Production SMTP Transport Initialized');
+const cleanupIdempotencyCache = () => {
+    const now = Date.now();
+    for (const [key, timestamp] of directIdempotencyCache.entries()) {
+        if (now - timestamp > IDEMPOTENCY_TTL_MS) {
+            directIdempotencyCache.delete(key);
+        }
     }
 };
 
-initTransporter();
+const getResendClient = () => {
+    if (!resendClient) {
+        const apiKey = process.env.RESEND_API_KEY || process.env.EMAIL_PROVIDER_API_KEY;
+        if (apiKey) {
+            resendClient = new Resend(apiKey);
+        }
+    }
+    return resendClient;
+};
 
-const crypto = require('crypto');
-const WorkflowToken = require('../modules/workflow/workflowToken.model');
+const getDriver = () => {
+    if (process.env.EMAIL_DRIVER) {
+        return process.env.EMAIL_DRIVER.toLowerCase();
+    }
+    if (process.env.NODE_ENV === 'production') {
+        return 'resend';
+    }
+    // Default development driver is 'log'
+    return 'log';
+};
+
+const redactTokens = (str) => {
+    if (typeof str !== 'string') return str;
+    return str
+        .replace(/token=([a-zA-Z0-9_\-\.]+)/gi, 'token=[REDACTED]')
+        .replace(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/g, '[REDACTED_JWT]');
+};
+
+const generateIdempotencyKey = (to, subject, html, customKey) => {
+    if (customKey) return `email:${customKey}`;
+    const hash = crypto.createHash('sha256')
+        .update(`${to}:${subject}:${html}`)
+        .digest('hex')
+        .substring(0, 32);
+    return `email:${to}:${hash}`;
+};
+
+/**
+ * Direct email dispatcher executing the configured driver
+ */
+const dispatchEmail = async ({ to, subject, html, idempotencyKey }) => {
+    // Idempotency check for direct dispatch
+    if (idempotencyKey) {
+        cleanupIdempotencyCache();
+        if (directIdempotencyCache.has(idempotencyKey)) {
+            logger.info(`[Email] Deduplicated send request for idempotency key: ${idempotencyKey}`);
+            return { id: idempotencyKey, status: 'deduplicated', driver: 'idempotent' };
+        }
+        directIdempotencyCache.set(idempotencyKey, Date.now());
+    }
+
+    const driver = getDriver();
+    const fromEmail = process.env.EMAIL_FROM || 'noreply@orbit.com';
+
+    try {
+        if (driver === 'resend') {
+            const client = getResendClient();
+            if (!client) {
+                logger.warn('[Email:Resend] RESEND_API_KEY is not configured. Falling back to log driver.');
+                return dispatchEmailViaLog({ to, subject, html });
+            }
+            const data = await client.emails.send({
+                from: `ORBIT <${fromEmail}>`,
+                to: [to],
+                subject: subject,
+                html: html
+            });
+            logger.info(`✉️ Email Delivered to ${to} via Resend. ID: ${data?.data?.id || data?.id}`);
+            return { id: data?.data?.id || data?.id, driver: 'resend', status: 'sent' };
+        }
+
+        if (driver === 'mailpit') {
+            const mailpitHost = process.env.MAILPIT_HOST || '127.0.0.1';
+            const mailpitPort = process.env.MAILPIT_PORT || '8025';
+            const url = `http://${mailpitHost}:${mailpitPort}/api/v1/send`;
+
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    From: { Email: fromEmail, Name: 'ORBIT' },
+                    To: [{ Email: to }],
+                    Subject: subject,
+                    HTML: html
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error(`Mailpit API error: ${response.status} ${response.statusText}`);
+            }
+
+            const data = await response.json();
+            logger.info(`✉️ Email Delivered to Mailpit for ${to}. ID: ${data?.ID || 'ok'}`);
+            return { id: data?.ID, driver: 'mailpit', status: 'sent' };
+        }
+
+        // Default: log driver
+        return dispatchEmailViaLog({ to, subject, html });
+    } catch (error) {
+        logger.error(`Failed to send email to ${to}: ${error.message}`);
+        if (process.env.NODE_ENV === 'development') {
+            logger.warn(`[DEV] Continuing despite email dispatch failure: ${error.message}`);
+            return { status: 'failed_dev_bypass', error: error.message };
+        }
+        throw error;
+    }
+};
+
+const dispatchEmailViaLog = ({ to, subject, html }) => {
+    const sanitizedHtml = redactTokens(html);
+    logger.info(`✉️ [EMAIL_DRIVER=log] To: ${to} | Subject: "${subject}"\n--- Redacted Email Body ---\n${sanitizedHtml}\n----------------------------`);
+    return { id: `log-${Date.now()}`, driver: 'log', status: 'logged' };
+};
+
+/**
+ * Top-level sendEmail: generates idempotency key, enqueues via BullMQ if available, otherwise dispatches directly
+ */
+const sendEmail = async (to, subject, html, options = {}) => {
+    const idempotencyKey = options.idempotencyKey
+        ? generateIdempotencyKey(to, subject, html, options.idempotencyKey)
+        : generateIdempotencyKey(to, subject, html);
+
+    if (process.env.NODE_ENV === 'test' && !options.forceSend) {
+        // Idempotency check in test mode
+        if (directIdempotencyCache.has(idempotencyKey)) {
+            return { messageId: idempotencyKey, status: 'deduplicated' };
+        }
+        directIdempotencyCache.set(idempotencyKey, Date.now());
+        return { messageId: 'test-mock-id', status: 'mocked', idempotencyKey };
+    }
+
+    const queue = getEmailQueue();
+    if (queue) {
+        try {
+            // Using BullMQ jobId for guaranteed at-most-once delivery / deduplication
+            const job = await queue.add('sendEmail', { to, subject, html, idempotencyKey }, { jobId: idempotencyKey });
+            logger.info(`[EmailQueue] Enqueued email job ${job.id} for ${to} (idempotency: ${idempotencyKey})`);
+            return { jobId: job.id, status: 'enqueued', idempotencyKey };
+        } catch (err) {
+            logger.warn(`[EmailQueue] Failed to enqueue job: ${err.message}. Falling back to direct dispatch.`);
+        }
+    }
+
+    // Direct dispatch fallback if queue is not initialized or failed
+    return dispatchEmail({ to, subject, html, idempotencyKey });
+};
 
 const generateApprovalToken = async (workflowId, level, action, userId, ttlMs = 7 * 24 * 60 * 60 * 1000) => {
     const rawSecret = crypto.randomBytes(32).toString('hex');
@@ -68,51 +191,6 @@ const generateApprovalToken = async (workflowId, level, action, userId, ttlMs = 
     return token;
 };
 
-const sendEmail = async (to, subject, html) => {
-    if (process.env.NODE_ENV === 'test') {
-        return { messageId: 'test-mock-id' };
-    }
-    try {
-        const fromEmail = process.env.EMAIL_FROM || process.env.SMTP_USER || 'noreply@orbit.com';
-        
-        if (resend) {
-            const data = await resend.emails.send({
-                from: `ORBIT <${fromEmail}>`,
-                to: [to],
-                subject: subject,
-                html: html,
-            });
-            logger.info(`✉️ Email Delivered to ${to} via Resend. ID: ${data.id}`);
-            return data;
-        } else {
-            if (!transporter) await initTransporter();
-            
-            const mailOptions = {
-                from: `"ORBIT" <${fromEmail}>`,
-                to,
-                subject,
-                html
-            };
-
-            const info = await transporter.sendMail(mailOptions);
-            
-            if (process.env.SMTP_HOST?.includes('ethereal')) {
-                logger.info(`✉️ Demo Email Sent to ${to}. Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
-            } else {
-                logger.info(`✉️ Email Delivered to ${to}. Message ID: ${info.messageId}`);
-            }
-            return info;
-        }
-    } catch (error) {
-        logger.error(`Failed to send email to ${to}: ${error.message}`);
-        if (process.env.NODE_ENV === 'development') {
-            logger.warn(`[DEV] Continuing despite email dispatch failure: ${error.message}`);
-            return { messageId: 'dev-mock-id', error: error.message };
-        }
-        throw error;
-    }
-};
-
 const sendApprovalRequestEmail = async (to, user, workflow, level) => {
     const approveToken = await generateApprovalToken(workflow._id, level, 'APPROVE', user._id);
     const rejectToken = await generateApprovalToken(workflow._id, level, 'REJECT', user._id);
@@ -125,49 +203,69 @@ const sendApprovalRequestEmail = async (to, user, workflow, level) => {
 
     const html = templates.getApprovalRequestTemplate(user, workflow, approveUrl, rejectUrl, appUrl);
 
-    return sendEmail(to, `Action Required: ${workflow.title}`, html);
+    return sendEmail(to, `Action Required: ${workflow.title}`, html, {
+        idempotencyKey: `approval-req:${workflow._id}:${level}:${user._id}`
+    });
 };
 
 const sendApprovalConfirmedEmail = async (to, user, workflow, action) => {
     const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     const html = templates.getApprovalConfirmedTemplate(user, workflow, appUrl, action);
-    return sendEmail(to, `Workflow ${action === 'APPROVE' ? 'Approved' : 'Rejected'}: ${workflow.title}`, html);
+    return sendEmail(to, `Workflow ${action === 'APPROVE' ? 'Approved' : 'Rejected'}: ${workflow.title}`, html, {
+        idempotencyKey: `approval-conf:${workflow._id}:${action}`
+    });
 };
 
 const sendReminderEmail = async (to, user, workflow) => {
     const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     const html = templates.getReminderTemplate(user, workflow, appUrl);
-    return sendEmail(to, `Reminder: Pending Action Required for ${workflow.title}`, html);
+    return sendEmail(to, `Reminder: Pending Action Required for ${workflow.title}`, html, {
+        idempotencyKey: `reminder:${workflow._id}:${user._id}:${new Date().toISOString().slice(0, 10)}`
+    });
 };
 
 const sendPasswordResetEmail = async (to, user, token) => {
     const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     const resetUrl = `${appUrl}/reset-password?token=${token}`;
     const html = templates.getPasswordResetTemplate(user, resetUrl);
-    return sendEmail(to, 'Password Reset Request', html);
+    return sendEmail(to, 'Password Reset Request', html, {
+        idempotencyKey: `pw-reset:${user._id}:${token.slice(-16)}`
+    });
 };
 
 const sendInvitationEmail = async (to, orgName, token) => {
     const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     const inviteUrl = `${appUrl}/join?token=${token}`;
     const html = templates.getInvitationTemplate(to, orgName, inviteUrl);
-    return sendEmail(to, `You are invited to join ${orgName}`, html);
+    return sendEmail(to, `You are invited to join ${orgName}`, html, {
+        idempotencyKey: `invite:${to}:${token.slice(-16)}`
+    });
 };
 
 const sendOrganizationInviteEmail = async (to, { orgName, adminName, role, token }) => {
     const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     const inviteUrl = `${appUrl}/join?token=${token}`;
     const html = templates.getRealInvitationTemplate(orgName, adminName, role, inviteUrl);
-    return sendEmail(to, `You are invited to join ${orgName}`, html);
+    return sendEmail(to, `You are invited to join ${orgName}`, html, {
+        idempotencyKey: `org-invite:${to}:${token.slice(-16)}`
+    });
+};
+
+const _clearIdempotencyCacheForTesting = () => {
+    directIdempotencyCache.clear();
 };
 
 module.exports = {
     sendEmail,
+    dispatchEmail,
+    redactTokens,
+    generateIdempotencyKey,
     generateApprovalToken,
     sendApprovalRequestEmail,
     sendApprovalConfirmedEmail,
     sendReminderEmail,
     sendPasswordResetEmail,
     sendInvitationEmail,
-    sendOrganizationInviteEmail
+    sendOrganizationInviteEmail,
+    _clearIdempotencyCacheForTesting
 };

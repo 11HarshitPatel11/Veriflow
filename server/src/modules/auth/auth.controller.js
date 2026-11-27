@@ -1,18 +1,22 @@
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const User = require('./user.model');
 const generateToken = require('../../utils/generateToken');
 const Organization = require('../organization/organization.model');
+const AppError = require('../../utils/AppError');
+const logger = require('../../utils/logger');
+const { sendPasswordResetEmail } = require('../../services/email.service');
 
 // Precomputed hash to equalize timing against timing attacks on unknown email logins
 const DUMMY_HASH = bcrypt.hashSync('orbit_timing_attack_mitigation_token', 10);
 
-const register = async (req, res) => {
+const register = async (req, res, next) => {
     const { name, email, password, orgName } = req.body;
 
     try {
         const userExists = await User.findOne({ email });
         if (userExists) {
-            return res.status(400).json({ message: 'User already exists' });
+            return next(new AppError('User already exists', 400, 'BAD_REQUEST'));
         }
 
         let org = null;
@@ -21,7 +25,7 @@ const register = async (req, res) => {
             const lower = cleanName.toLowerCase();
             const existingOrg = await Organization.findOne({ nameLower: lower });
             if (existingOrg) {
-                return res.status(409).json({ message: 'Organization name taken' });
+                return next(new AppError('Organization name taken', 409, 'CONFLICT'));
             }
             try {
                 org = await Organization.create({
@@ -30,7 +34,7 @@ const register = async (req, res) => {
                 });
             } catch (orgErr) {
                 if (orgErr.code === 11000) {
-                    return res.status(409).json({ message: 'Organization name taken' });
+                    return next(new AppError('Organization name taken', 409, 'CONFLICT'));
                 }
                 throw orgErr;
             }
@@ -55,20 +59,20 @@ const register = async (req, res) => {
 
     } catch (error) {
         if (error.code === 11000) {
-            return res.status(409).json({ message: 'Organization name taken' });
+            return next(new AppError('Organization name taken', 409, 'CONFLICT'));
         }
-        console.error('Registration Error:', error);
-        res.status(500).json({ message: error.message });
+        logger.error(`Registration Error: ${error.message}`);
+        next(error);
     }
 };
 
-const login = async (req, res) => {
+const login = async (req, res, next) => {
     const { email, password } = req.body;
 
     try {
         if (!email || typeof email !== 'string' || !password || typeof password !== 'string') {
             await bcrypt.compare(password || 'dummy', DUMMY_HASH);
-            return res.status(401).json({ message: 'Invalid email or password' });
+            return next(new AppError('Invalid email or password', 401, 'UNAUTHORIZED'));
         }
 
         const user = await User.findOne({ email }).select('+password').populate('organizations.orgId');
@@ -90,25 +94,27 @@ const login = async (req, res) => {
                 token: generateToken(user._id)
             });
         } else {
-            res.status(401).json({ message: 'Invalid email or password' });
+            return next(new AppError('Invalid email or password', 401, 'UNAUTHORIZED'));
         }
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        next(error);
     }
 };
 
-const getMe = async (req, res) => {
-    const user = await User.findById(req.user._id).populate('organizations.orgId');
-    if (user) {
-        res.json(user);
-    } else {
-        res.status(404).json({ message: 'User not found' });
+const getMe = async (req, res, next) => {
+    try {
+        const user = await User.findById(req.user._id).populate('organizations.orgId');
+        if (user) {
+            res.json(user);
+        } else {
+            return next(new AppError('User not found', 404, 'NOT_FOUND'));
+        }
+    } catch (error) {
+        next(error);
     }
 };
 
-const logger = require('../../utils/logger');
-
-const updateProfile = async (req, res) => {
+const updateProfile = async (req, res, next) => {
     try {
         const { name, delegatedTo, delegationActive } = req.body;
         
@@ -125,11 +131,11 @@ const updateProfile = async (req, res) => {
         
         res.json(user);
     } catch (error) {
-        res.status(400).json({ message: error.message });
+        next(error);
     }
 };
 
-const getOrgUsers = async (req, res) => {
+const getOrgUsers = async (req, res, next) => {
     try {
         const orgId = req.orgId;
         const users = await User.find({ "organizations.orgId": orgId })
@@ -137,18 +143,15 @@ const getOrgUsers = async (req, res) => {
             .sort({ name: 1 });
         res.json(users);
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        next(error);
     }
 };
 
-const crypto = require('crypto');
-const { sendPasswordResetEmail, sendInvitationEmail } = require('../../services/email.service');
-
-const forgotPassword = async (req, res) => {
+const forgotPassword = async (req, res, next) => {
     try {
         const user = await User.findOne({ email: req.body.email });
         if (!user) {
-            return res.status(404).json({ message: 'There is no user with that email address.' });
+            return next(new AppError('There is no user with that email address.', 404, 'NOT_FOUND'));
         }
 
         const resetToken = crypto.randomBytes(32).toString('hex');
@@ -164,14 +167,14 @@ const forgotPassword = async (req, res) => {
             user.resetPasswordToken = undefined;
             user.resetPasswordExpire = undefined;
             await user.save({ validateBeforeSave: false });
-            return res.status(500).json({ message: 'There was an error sending the email. Try again later!' });
+            return next(new AppError('There was an error sending the email. Try again later!', 500, 'EMAIL_SEND_FAILED'));
         }
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        next(error);
     }
 };
 
-const resetPassword = async (req, res) => {
+const resetPassword = async (req, res, next) => {
     try {
         const hashedToken = crypto.createHash('sha256').update(req.params.token).digest('hex');
 
@@ -181,7 +184,7 @@ const resetPassword = async (req, res) => {
         });
 
         if (!user) {
-            return res.status(400).json({ message: 'Token is invalid or has expired' });
+            return next(new AppError('Token is invalid or has expired', 400, 'BAD_REQUEST'));
         }
 
         user.password = req.body.password;
@@ -194,7 +197,7 @@ const resetPassword = async (req, res) => {
             token: generateToken(user._id)
         });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        next(error);
     }
 };
 

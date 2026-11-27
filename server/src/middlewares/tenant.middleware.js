@@ -1,18 +1,19 @@
 const mongoose = require('mongoose');
+const AppError = require('../utils/AppError');
 
 const tenantGuard = (req, res, next) => {
     const orgId = req.headers['x-org-id'];
 
     if (!orgId || typeof orgId !== 'string') {
-        return res.status(403).json({ message: 'Organization ID is required in headers (x-org-id)' });
+        return next(new AppError('Organization ID is required in headers (x-org-id)', 403, 'FORBIDDEN'));
     }
 
     if (!mongoose.Types.ObjectId.isValid(orgId)) {
-        return res.status(403).json({ message: 'Invalid organization ID format' });
+        return next(new AppError('Invalid organization ID format', 403, 'FORBIDDEN'));
     }
 
     if (!req.user || !Array.isArray(req.user.organizations)) {
-        return res.status(403).json({ message: 'Not authorized or no organizations found' });
+        return next(new AppError('Not authorized or no organizations found', 403, 'UNAUTHORIZED'));
     }
 
     const userOrg = req.user.organizations.find(o => {
@@ -21,12 +22,12 @@ const tenantGuard = (req, res, next) => {
     });
 
     if (!userOrg) {
-        return res.status(403).json({ message: 'You do not belong to this organization' });
+        return next(new AppError('You do not belong to this organization', 403, 'FORBIDDEN'));
     }
 
     // Reject mismatched URL orgId parameter if present in route params
     if (req.params && req.params.orgId && req.params.orgId.toString() !== orgId) {
-        return res.status(403).json({ message: 'URL orgId parameter does not match active x-org-id header' });
+        return next(new AppError('URL orgId parameter does not match active x-org-id header', 403, 'FORBIDDEN'));
     }
 
     req.orgId = orgId;

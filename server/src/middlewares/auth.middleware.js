@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../modules/auth/user.model');
 const { tenantGuard } = require('./tenant.middleware');
+const AppError = require('../utils/AppError');
 
 const protect = async (req, res, next) => {
     let token;
@@ -10,9 +11,7 @@ const protect = async (req, res, next) => {
     }
 
     if (!token) {
-        const err = new Error('Not authorized, no token');
-        err.statusCode = 401;
-        return next(err);
+        return next(new AppError('Not authorized, no token', 401, 'UNAUTHORIZED'));
     }
 
     try {
@@ -20,16 +19,12 @@ const protect = async (req, res, next) => {
         req.user = await User.findById(decoded.id).select('-password');
 
         if (!req.user || !req.user.isActive) {
-            const err = new Error('User not found or inactive');
-            err.statusCode = 401;
-            return next(err);
+            return next(new AppError('User not found or inactive', 401, 'UNAUTHORIZED'));
         }
 
         next();
     } catch (error) {
-        const err = new Error('Not authorized, token failed');
-        err.statusCode = 401;
-        return next(err);
+        return next(new AppError('Not authorized, token failed', 401, 'UNAUTHORIZED'));
     }
 };
 
@@ -37,7 +32,7 @@ const restrictTo = (...roles) => {
     return (req, res, next) => {
         const checkRole = () => {
             if (!roles.includes(req.userRole)) {
-                return res.status(403).json({ message: 'You do not have permission to perform this action' });
+                return next(new AppError('You do not have permission to perform this action', 403, 'FORBIDDEN'));
             }
             next();
         };

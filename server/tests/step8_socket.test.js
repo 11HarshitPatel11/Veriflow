@@ -157,4 +157,51 @@ describe('STEP 8: Socket Hardening & WebSocket Authorization', () => {
 
         clientA.disconnect();
     });
+
+    it('SEC-06: automatically joins org_<realId> room for every organization in user.organizations and never org_undefined', async () => {
+        const org1 = await createOrg('Multi-Tenant Org 1');
+        const org2 = await createOrg('Multi-Tenant Org 2');
+        const foreignOrg = await createOrg('Unjoined Foreign Org');
+
+        const multiOrgUser = await createUser({
+            name: 'Multi Org User',
+            email: 'multiorg@test.com',
+            orgId: org1._id,
+            role: 'ADMIN'
+        });
+
+        // Add second organization to user
+        multiOrgUser.organizations.push({
+            orgId: org2._id,
+            role: 'MEMBER'
+        });
+        await multiOrgUser.save();
+
+        const token = createToken(multiOrgUser._id);
+
+        const client = ioClient(`http://localhost:${port}`, {
+            auth: { token },
+            transports: ['websocket'],
+            reconnection: false
+        });
+
+        await new Promise((resolve) => client.on('connect', resolve));
+
+        const io = require('../src/socket').getIo();
+        const serverSocket = io.sockets.sockets.get(client.id);
+        expect(serverSocket).toBeDefined();
+
+        const rooms = Array.from(serverSocket.rooms);
+
+        // Asserts rooms are org_<realId> for every membership
+        expect(rooms).toContain(`org_${org1._id.toString()}`);
+        expect(rooms).toContain(`org_${org2._id.toString()}`);
+        expect(rooms).toContain(`user_${multiOrgUser._id.toString()}`);
+
+        // Asserts SEC-06 fix: no org_undefined room and no foreign org room
+        expect(rooms).not.toContain('org_undefined');
+        expect(rooms).not.toContain(`org_${foreignOrg._id.toString()}`);
+
+        client.disconnect();
+    });
 });

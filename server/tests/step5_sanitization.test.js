@@ -79,15 +79,14 @@ describe('STEP 5: Middleware Order, Sanitization & Security Hardening', () => {
 
         middleware(mockReqFail, mockResFail, mockNextFail);
 
-        expect(mockResFail.status).toHaveBeenCalledWith(400);
-        expect(mockResFail.json).toHaveBeenCalledWith(
+        expect(mockNextFail).toHaveBeenCalledWith(
             expect.objectContaining({
-                success: false,
                 message: 'Validation failed',
-                errors: expect.any(Array)
+                statusCode: 400,
+                code: 'VALIDATION_ERROR',
+                details: expect.any(Array)
             })
         );
-        expect(mockNextFail).not.toHaveBeenCalled();
 
         // Test success case with transformation
         const mockReqSuccess = { body: { num: '42', name: 'Valid Name' }, query: {}, params: {} };

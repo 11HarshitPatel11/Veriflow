@@ -5,8 +5,14 @@ const cors = require('cors');
 const morgan = require('morgan');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const { RedisStore } = require('rate-limit-redis');
 const mongoSanitize = require('express-mongo-sanitize');
+const mongoose = require('mongoose');
 const errorHandler = require('./middlewares/error.middleware');
+const AppError = require('./utils/AppError');
+const logger = require('./utils/logger');
+const { getRedisClient, isRedisAvailable } = require('./config/redis');
+const { getIsShuttingDown } = require('./utils/shutdown');
 
 // Route imports
 const authRoutes = require('./modules/auth/auth.routes');
@@ -22,6 +28,15 @@ const app = express();
 
 // Configure trust proxy for reverse proxies (Render, AWS ALB, Nginx) so express-rate-limit resolves real client IP
 app.set('trust proxy', 1);
+
+// Shutdown guard: return 503 if server shutdown has initiated
+app.use((req, res, next) => {
+    if (getIsShuttingDown()) {
+        res.setHeader('Connection', 'close');
+        return next(new AppError('Server is shutting down, please try again shortly', 503, 'SERVER_SHUTTING_DOWN'));
+    }
+    next();
+});
 
 // Request ID middleware (must be first)
 app.use((req, res, next) => {
@@ -47,29 +62,100 @@ app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 // 4. Mongo Sanitize (must be AFTER express.json)
 app.use(mongoSanitize());
 
+// Helper to configure Redis store for distributed rate limiting
+const createRateLimitStore = (prefix) => {
+    const client = getRedisClient();
+    if (!client) return undefined;
+    try {
+        return new RedisStore({
+            sendCommand: (...args) => client.call(...args),
+            prefix: `rl:${prefix}:`
+        });
+    } catch {
+        return undefined;
+    }
+};
+
+// Fail-closed gate: In production, auth routes require an active Redis rate limit store
+const authRateLimitGate = (req, res, next) => {
+    if (process.env.NODE_ENV === 'production') {
+        const client = getRedisClient();
+        if (!client || !isRedisAvailable()) {
+            logger.error('[RateLimit:Auth] Redis rate limit store is unavailable in production. Failing closed with 503.');
+            return next(new AppError('Authentication service temporarily unavailable, please try again shortly', 503, 'SERVICE_UNAVAILABLE'));
+        }
+    }
+    next();
+};
+
 // 5. Rate limiters
 const limiter = rateLimit({
     windowMs: 10 * 60 * 1000, // 10 mins
     max: process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development' ? 5000 : 200,
-    message: { success: false, message: 'Too many requests from this IP, please try again after 10 minutes' }
+    store: process.env.NODE_ENV === 'production' ? createRateLimitStore('global') : undefined,
+    passOnStoreError: true,
+    handler: (req, res, next, options) => {
+        next(new AppError('Too many requests from this IP, please try again after 10 minutes', options.statusCode || 429, 'RATE_LIMIT_EXCEEDED'));
+    }
 });
 app.use(limiter);
 
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 mins
     max: 10,
-    message: { success: false, message: 'Too many authentication attempts, please try again after 15 minutes' },
+    store: process.env.NODE_ENV === 'production' ? createRateLimitStore('auth') : undefined,
+    passOnStoreError: process.env.NODE_ENV !== 'production',
+    handler: (req, res, next, options) => {
+        next(new AppError('Too many authentication attempts, please try again after 15 minutes', options.statusCode || 429, 'RATE_LIMIT_EXCEEDED'));
+    },
     standardHeaders: true,
     legacyHeaders: false,
     skip: (req) => process.env.NODE_ENV === 'test' && !req.headers['x-test-rate-limit']
 });
-app.use('/api/auth/login', authLimiter);
-app.use('/api/auth/register', authLimiter);
-app.use('/api/auth/forgot-password', authLimiter);
+app.use('/api/auth/login', authRateLimitGate, authLimiter);
+app.use('/api/auth/register', authRateLimitGate, authLimiter);
+app.use('/api/auth/forgot-password', authRateLimitGate, authLimiter);
 
 if (process.env.NODE_ENV === 'development') {
     app.use(morgan('dev'));
 }
+
+// Liveness Probe (GET /health)
+app.get('/health', (req, res) => {
+    res.status(200).json({
+        status: 'healthy',
+        uptime: process.uptime(),
+        timestamp: new Date().toISOString()
+    });
+});
+
+// Readiness Probe (GET /ready) - Checks MongoDB and Redis
+app.get('/ready', (req, res) => {
+    const isMongoConnected = mongoose.connection.readyState === 1;
+    const redisAvailable = isRedisAvailable();
+    const redisRequired = process.env.NODE_ENV === 'production';
+
+    const isReady = isMongoConnected && (!redisRequired || redisAvailable);
+
+    const checks = {
+        database: isMongoConnected ? 'connected' : 'disconnected',
+        redis: redisAvailable ? 'connected' : (redisRequired ? 'disconnected' : 'optional')
+    };
+
+    if (isReady) {
+        res.status(200).json({
+            status: 'ready',
+            checks,
+            timestamp: new Date().toISOString()
+        });
+    } else {
+        res.status(503).json({
+            status: 'not_ready',
+            checks,
+            timestamp: new Date().toISOString()
+        });
+    }
+});
 
 // 6. Routes
 app.use('/api/auth', authRoutes);
@@ -88,7 +174,6 @@ app.get('/', (req, res) => {
 });
 
 // 7. 404 handler
-const AppError = require('./utils/AppError');
 app.use((req, res, next) => {
     next(new AppError(`Route ${req.originalUrl} not found`, 404, 'NOT_FOUND'));
 });

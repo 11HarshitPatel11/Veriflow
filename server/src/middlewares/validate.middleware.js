@@ -1,4 +1,5 @@
 const logger = require('../utils/logger');
+const AppError = require('../utils/AppError');
 
 const validate = (schema) => (req, res, next) => {
     try {
@@ -14,11 +15,7 @@ const validate = (schema) => (req, res, next) => {
     } catch (err) {
         logger.warn(`Validation Error: ${err.message}`);
         const issues = err.issues || err.errors || [];
-        return res.status(400).json({
-            success: false,
-            message: 'Validation failed',
-            errors: issues
-        });
+        return next(new AppError('Validation failed', 400, 'VALIDATION_ERROR', issues));
     }
 };
 
