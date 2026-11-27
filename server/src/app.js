@@ -1,6 +1,7 @@
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const express = require('express');
+const cookieParser = require('cookie-parser');
 const cors = require('cors');
 const morgan = require('morgan');
 const helmet = require('helmet');
@@ -55,9 +56,10 @@ app.use(cors({
     credentials: true
 }));
 
-// 3. Body parsers with 100kb limit
+// 3. Body parsers with 100kb limit & Cookie parser
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+app.use(cookieParser());
 
 // 4. Mongo Sanitize (must be AFTER express.json)
 app.use(mongoSanitize());

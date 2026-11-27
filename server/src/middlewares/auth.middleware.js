@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../modules/auth/user.model');
 const { tenantGuard } = require('./tenant.middleware');
 const AppError = require('../utils/AppError');
+const { isSessionValid } = require('../modules/auth/token.service');
 
 const protect = async (req, res, next) => {
     let token;
@@ -20,6 +21,14 @@ const protect = async (req, res, next) => {
 
         if (!req.user || !req.user.isActive) {
             return next(new AppError('User not found or inactive', 401, 'UNAUTHORIZED'));
+        }
+
+        if (decoded.sid) {
+            const valid = await isSessionValid(decoded.sid);
+            if (!valid) {
+                return next(new AppError('Session expired or revoked', 401, 'SESSION_REVOKED'));
+            }
+            req.sid = decoded.sid;
         }
 
         next();

@@ -1,11 +1,22 @@
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const User = require('./user.model');
-const generateToken = require('../../utils/generateToken');
+const Session = require('./session.model');
 const Organization = require('../organization/organization.model');
 const AppError = require('../../utils/AppError');
 const logger = require('../../utils/logger');
 const { sendPasswordResetEmail } = require('../../services/email.service');
+const {
+    hashToken,
+    generateAccessToken,
+    createSession,
+    rotateSession,
+    setRefreshCookie,
+    clearRefreshCookie,
+    verifyCsrf,
+    invalidateSessionCache,
+    clearSessionCache
+} = require('./token.service');
 
 // Precomputed hash to equalize timing against timing attacks on unknown email logins
 const DUMMY_HASH = bcrypt.hashSync('orbit_timing_attack_mitigation_token', 10);
@@ -48,13 +59,15 @@ const register = async (req, res, next) => {
         });
 
         const populatedUser = await User.findById(user._id).populate('organizations.orgId');
+        const { session, rawRefreshToken } = await createSession(populatedUser._id, req);
+        setRefreshCookie(res, rawRefreshToken);
 
         res.status(201).json({
             _id: populatedUser._id,
             name: populatedUser.name,
             email: populatedUser.email,
             organizations: populatedUser.organizations,
-            token: generateToken(populatedUser._id)
+            token: generateAccessToken(populatedUser._id, session._id)
         });
 
     } catch (error) {
@@ -86,12 +99,15 @@ const login = async (req, res, next) => {
         }
 
         if (isMatch) {
+            const { session, rawRefreshToken } = await createSession(user._id, req);
+            setRefreshCookie(res, rawRefreshToken);
+
             res.json({
                 _id: user._id,
                 name: user.name,
                 email: user.email,
                 organizations: user.organizations,
-                token: generateToken(user._id)
+                token: generateAccessToken(user._id, session._id)
             });
         } else {
             return next(new AppError('Invalid email or password', 401, 'UNAUTHORIZED'));
@@ -192,13 +208,191 @@ const resetPassword = async (req, res, next) => {
         user.resetPasswordExpire = undefined;
         await user.save();
 
+        const { session, rawRefreshToken } = await createSession(user._id, req);
+        setRefreshCookie(res, rawRefreshToken);
+
         res.status(200).json({
             message: 'Password reset successful',
-            token: generateToken(user._id)
+            token: generateAccessToken(user._id, session._id)
         });
     } catch (error) {
         next(error);
     }
 };
 
-module.exports = { register, login, getMe, updateProfile, getOrgUsers, forgotPassword, resetPassword };
+const refresh = async (req, res, next) => {
+    try {
+        if (!verifyCsrf(req)) {
+            return next(new AppError('CSRF protection check failed', 403, 'CSRF_PROTECTION_FAILED'));
+        }
+
+        const rawToken = req.cookies?.orbit_refresh_token;
+        if (!rawToken) {
+            return next(new AppError('No refresh token provided', 401, 'NO_REFRESH_TOKEN'));
+        }
+
+        const tokenHash = hashToken(rawToken);
+        const session = await Session.findOne({ tokenHash });
+
+        if (!session) {
+            clearRefreshCookie(res);
+            return next(new AppError('Invalid refresh token', 401, 'INVALID_REFRESH_TOKEN'));
+        }
+
+        // Reuse Detection: If presenting an already revoked or replaced token, revoke entire family
+        if (session.revokedAt || session.replacedBy) {
+            logger.warn(`[Auth:Security] Refresh token reuse detected for session family ${session.familyId}, user ${session.userId}`);
+            await Session.updateMany(
+                { familyId: session.familyId, revokedAt: null },
+                { $set: { revokedAt: new Date() } }
+            );
+            clearRefreshCookie(res);
+            return next(new AppError('Refresh token reuse detected. All sessions revoked for security.', 401, 'REFRESH_TOKEN_REUSE_DETECTED'));
+        }
+
+        // Expiry check
+        if (session.expiresAt < new Date()) {
+            session.revokedAt = new Date();
+            await session.save();
+            clearRefreshCookie(res);
+            return next(new AppError('Refresh token expired', 401, 'REFRESH_TOKEN_EXPIRED'));
+        }
+
+        // Rotate session
+        const { newSession, rawRefreshToken } = await rotateSession(session, req);
+        setRefreshCookie(res, rawRefreshToken);
+
+        const user = await User.findById(session.userId).populate('organizations.orgId');
+        if (!user || !user.isActive) {
+            clearRefreshCookie(res);
+            return next(new AppError('User inactive or not found', 401, 'UNAUTHORIZED'));
+        }
+
+        const accessToken = generateAccessToken(user._id, newSession._id);
+
+        res.json({
+            _id: user._id,
+            name: user.name,
+            email: user.email,
+            organizations: user.organizations,
+            token: accessToken,
+            user
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const logout = async (req, res, next) => {
+    try {
+        if (!verifyCsrf(req)) {
+            return next(new AppError('CSRF protection check failed', 403, 'CSRF_PROTECTION_FAILED'));
+        }
+
+        const sid = req.sid;
+        if (sid) {
+            await Session.findByIdAndUpdate(sid, { revokedAt: new Date() });
+            invalidateSessionCache(sid);
+        }
+
+        const rawToken = req.cookies?.orbit_refresh_token;
+        if (rawToken) {
+            const tokenHash = hashToken(rawToken);
+            const session = await Session.findOne({ tokenHash });
+            if (session && !session.revokedAt) {
+                session.revokedAt = new Date();
+                await session.save();
+                invalidateSessionCache(session._id);
+            }
+        }
+
+        clearRefreshCookie(res);
+        res.json({ success: true, message: 'Logged out successfully' });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const logoutAll = async (req, res, next) => {
+    try {
+        if (!verifyCsrf(req)) {
+            return next(new AppError('CSRF protection check failed', 403, 'CSRF_PROTECTION_FAILED'));
+        }
+
+        if (!req.user?._id) {
+            return next(new AppError('Authentication required', 401, 'UNAUTHORIZED'));
+        }
+
+        await Session.updateMany(
+            { userId: req.user._id, revokedAt: null },
+            { $set: { revokedAt: new Date() } }
+        );
+        clearSessionCache();
+        clearRefreshCookie(res);
+
+        res.json({ success: true, message: 'Logged out of all sessions' });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const getSessions = async (req, res, next) => {
+    try {
+        const sessions = await Session.find({
+            userId: req.user._id,
+            revokedAt: null,
+            expiresAt: { $gt: new Date() }
+        }).sort({ lastUsedAt: -1 });
+
+        const currentSid = req.sid?.toString();
+
+        const formatted = sessions.map(s => ({
+            id: s._id.toString(),
+            userAgent: s.userAgent || 'Unknown device',
+            ip: s.ip || 'Unknown IP',
+            createdAt: s.createdAt,
+            lastUsedAt: s.lastUsedAt,
+            isCurrent: s._id.toString() === currentSid
+        }));
+
+        res.json(formatted);
+    } catch (error) {
+        next(error);
+    }
+};
+
+const revokeSession = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const session = await Session.findOneAndUpdate(
+            { _id: id, userId: req.user._id, revokedAt: null },
+            { $set: { revokedAt: new Date() } },
+            { new: true }
+        );
+
+        if (!session) {
+            return next(new AppError('Session not found or already revoked', 404, 'NOT_FOUND'));
+        }
+
+        invalidateSessionCache(id);
+
+        res.json({ success: true, message: 'Session revoked successfully' });
+    } catch (error) {
+        next(error);
+    }
+};
+
+module.exports = {
+    register,
+    login,
+    getMe,
+    updateProfile,
+    getOrgUsers,
+    forgotPassword,
+    resetPassword,
+    refresh,
+    logout,
+    logoutAll,
+    getSessions,
+    revokeSession
+};
