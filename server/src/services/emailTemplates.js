@@ -81,10 +81,31 @@ const getInvitationTemplate = (email, orgName, inviteUrl) => `
 </div>
 `;
 
+const getRealInvitationTemplate = (orgName, adminName, role, inviteUrl) => `
+<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #eaeaea; border-radius: 8px; overflow: hidden; background-color: #ffffff;">
+    <div style="background-color: #4f46e5; padding: 20px; text-align: center;">
+        <h2 style="color: white; margin: 0; font-size: 24px;">You are invited to join ${orgName}</h2>
+    </div>
+    <div style="padding: 30px;">
+        <p style="font-size: 16px; color: #333;">Hello,</p>
+        <p style="font-size: 16px; color: #333;"><strong>${adminName}</strong> invited you to join <strong>${orgName}</strong> as <strong>${role}</strong>.</p>
+        <div style="text-align: center; margin-top: 30px;">
+            <a href="${inviteUrl}" style="display: inline-block; background-color: #4f46e5; color: white; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: bold;">Accept Invitation</a>
+        </div>
+        <p style="margin-top: 30px; font-size: 14px; color: #555;">This link expires in 7 days.</p>
+        <p style="margin-top: 15px; font-size: 14px; color: #555;">If you did not expect this invite, ignore this email.</p>
+        <div style="margin-top: 30px; border-top: 1px solid #eaeaea; padding-top: 15px; text-align: center;">
+            <p style="font-size: 12px; color: #999;">Sent by ORBIT</p>
+        </div>
+    </div>
+</div>
+`;
+
 module.exports = {
     getApprovalRequestTemplate,
     getApprovalConfirmedTemplate,
     getReminderTemplate,
     getPasswordResetTemplate,
-    getInvitationTemplate
+    getInvitationTemplate,
+    getRealInvitationTemplate
 };

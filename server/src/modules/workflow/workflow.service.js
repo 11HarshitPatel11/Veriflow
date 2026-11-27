@@ -50,137 +50,242 @@ const createWorkflow = async (data, user, req) => {
 
 const updateWorkflowStatus = async (workflowId, nextStatus, comment, user, req) => {
     const workflow = await Workflow.findById(workflowId);
-    if (!workflow) throw new Error('Workflow not found');
-
-    // Role check for multi-tenant (already done in middleware but good to be safe)
-    if (workflow.orgId.toString() !== req.orgId.toString()) {
-        throw new Error('Access denied');
+    if (!workflow) {
+        const error = new Error('Workflow not found');
+        error.statusCode = 404;
+        throw error;
     }
+
+    if (workflow.orgId.toString() !== req.orgId.toString()) {
+        const error = new Error('Access denied');
+        error.statusCode = 403;
+        throw error;
+    }
+
+    // Capture oldStatus BEFORE mutation (BUG-14 fix)
+    const oldStatus = workflow.status;
 
     // Validate state transition
-    if (!validateTransition(workflow.type, workflow.status, nextStatus)) {
-        throw new Error(`Invalid state transition from ${workflow.status} to ${nextStatus}`);
+    if (!validateTransition(workflow.type, oldStatus, nextStatus)) {
+        const error = new Error(`Invalid state transition from ${oldStatus} to ${nextStatus}`);
+        error.statusCode = 400;
+        throw error;
     }
 
-    workflow.status = nextStatus;
-    workflow.history.push({
-        status: nextStatus,
-        action: 'STATUS_CHANGE',
-        actorId: user._id,
-        comment
-    });
+    // Atomic update checking current status matches oldStatus
+    const updatedWorkflow = await Workflow.findOneAndUpdate(
+        {
+            _id: workflowId,
+            orgId: req.orgId,
+            status: oldStatus
+        },
+        {
+            $set: { status: nextStatus },
+            $push: {
+                history: {
+                    status: nextStatus,
+                    action: 'STATUS_CHANGE',
+                    actorId: user._id,
+                    timestamp: new Date(),
+                    comment
+                }
+            }
+        },
+        { new: true }
+    );
 
-    await workflow.save();
+    if (!updatedWorkflow) {
+        const error = new Error('State conflict: workflow status was modified concurrently');
+        error.statusCode = 409;
+        throw error;
+    }
 
+    // Side effects only after atomic update succeeds
     await createAuditLog({
-        orgId: workflow.orgId,
+        orgId: updatedWorkflow.orgId,
         actorId: user._id,
         action: 'UPDATE_STATUS',
         entityType: 'WORKFLOW',
-        entityId: workflow._id,
-        details: { oldStatus: workflow.status, newStatus: nextStatus },
+        entityId: updatedWorkflow._id,
+        details: { oldStatus, newStatus: nextStatus },
         req
     });
 
-    if (nextStatus === WorkflowStates.APPROVAL.SUBMITTED && workflow.type === 'APPROVAL') {
-        const firstStep = workflow.approvalSteps.find(s => s.level === 1);
+    if (nextStatus === WorkflowStates.APPROVAL.SUBMITTED && updatedWorkflow.type === 'APPROVAL') {
+        const firstStep = updatedWorkflow.approvalSteps.find(s => s.level === 1);
         if (firstStep) {
-            await notifyRole(workflow.orgId, firstStep.role, `You have a pending approval request: ${workflow.title}`, `/workflows/${workflow._id}`, 'ACTION_REQUIRED', workflow, 1);
+            await notifyRole(updatedWorkflow.orgId, firstStep.role, `You have a pending approval request: ${updatedWorkflow.title}`, `/workflows/${updatedWorkflow._id}`, 'ACTION_REQUIRED', updatedWorkflow, 1);
         }
     }
 
-    return workflow;
+    return updatedWorkflow;
 };
 
 const approveStep = async (workflowId, level, action, comment, user, req) => {
-    const workflow = await Workflow.findById(workflowId);
-    if (!workflow || workflow.type !== 'APPROVAL') {
-        throw new Error('Workflow not found or not an approval type');
-    }
-
-    // Check if workflow is in SUBMITTED state
-    if (workflow.status !== WorkflowStates.APPROVAL.SUBMITTED) {
-        throw new Error('Workflow must be submitted before approval');
-    }
-
-    // Find the step
-    const step = workflow.approvalSteps.find(s => s.level === level);
-    if (!step) throw new Error('Approval level not found');
-
-    if (step.status !== 'PENDING') {
-        throw new Error('This level has already been processed');
-    }
-
-    // Check if previous levels are approved
-    const previousSteps = workflow.approvalSteps.filter(s => s.level < level);
-    if (previousSteps.some(s => s.status !== 'APPROVED')) {
-        throw new Error('Previous approval levels must be approved first');
+    if (!['APPROVE', 'REJECT'].includes(action)) {
+        const error = new Error('Invalid action. Must be APPROVE or REJECT');
+        error.statusCode = 400;
+        throw error;
     }
 
     if (action === 'REJECT' && (!comment || comment.trim().length === 0)) {
-        throw new Error('Rejection reason is required as a comment');
+        const error = new Error('Rejection reason is required as a comment');
+        error.statusCode = 400;
+        throw error;
     }
 
-    // Check role permission (req.userRole attached by middleware)
-    if (req.userRole !== step.role && req.userRole !== 'ADMIN') {
-        throw new Error(`Only users with role ${step.role} can approve at this level`);
+    // Read current state to validate authorization and step definitions
+    const existing = await Workflow.findById(workflowId);
+    if (!existing || existing.type !== 'APPROVAL') {
+        const error = new Error('Workflow not found or not an approval type');
+        error.statusCode = (!existing) ? 404 : 400;
+        throw error;
     }
 
-    // Update step
-    step.status = action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
-    step.approvedBy = user._id;
-    step.approvedAt = new Date();
+    if (existing.orgId.toString() !== req.orgId.toString()) {
+        const error = new Error('Access denied');
+        error.statusCode = 403;
+        throw error;
+    }
 
-    workflow.history.push({
-        status: workflow.status,
-        action: step.status,
-        actorId: user._id,
-        comment: `Level ${level} ${step.status.toLowerCase()}: ${comment || ''}`
-    });
+    if (existing.status !== WorkflowStates.APPROVAL.SUBMITTED) {
+        const error = new Error('Workflow must be submitted before approval');
+        error.statusCode = 409;
+        throw error;
+    }
 
-    // Auto add comment for Approval/Rejection
+    const targetStep = existing.approvalSteps.find(s => s.level === level);
+    if (!targetStep) {
+        const error = new Error('Approval level not found');
+        error.statusCode = 404;
+        throw error;
+    }
+
+    if (targetStep.status !== 'PENDING') {
+        const error = new Error('This level has already been processed');
+        error.statusCode = 409;
+        throw error;
+    }
+
+    // Role check
+    if (req.userRole !== targetStep.role && req.userRole !== 'ADMIN') {
+        const error = new Error(`Only users with role ${targetStep.role} can approve at this level`);
+        error.statusCode = 403;
+        throw error;
+    }
+
+    // Check if previous levels are approved
+    const previousSteps = existing.approvalSteps.filter(s => s.level < level);
+    if (previousSteps.some(s => s.status !== 'APPROVED')) {
+        const error = new Error('Previous approval levels must be approved first');
+        error.statusCode = 409;
+        throw error;
+    }
+
+    const stepStatus = action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+    const now = new Date();
+
+    const willAllStepsBeApproved = action === 'APPROVE' && existing.approvalSteps.every(s =>
+        s.level === level ? true : s.status === 'APPROVED'
+    );
+
+    let nextWorkflowStatus = existing.status;
+    if (action === 'REJECT') {
+        nextWorkflowStatus = WorkflowStates.APPROVAL.REJECTED;
+    } else if (willAllStepsBeApproved) {
+        nextWorkflowStatus = WorkflowStates.APPROVAL.APPROVED;
+    }
+
+    // Atomic update with state preconditions:
+    // 1. Workflow is SUBMITTED
+    // 2. Target step is PENDING
+    // 3. No step with level < target level is non-APPROVED
+    const query = {
+        _id: workflowId,
+        orgId: req.orgId,
+        type: 'APPROVAL',
+        status: WorkflowStates.APPROVAL.SUBMITTED,
+        approvalSteps: {
+            $elemMatch: {
+                level: level,
+                status: 'PENDING'
+            },
+            $not: {
+                $elemMatch: {
+                    level: { $lt: level },
+                    status: { $ne: 'APPROVED' }
+                }
+            }
+        }
+    };
+
+    const updateDoc = {
+        $set: {
+            'approvalSteps.$[el].status': stepStatus,
+            'approvalSteps.$[el].approvedBy': user._id,
+            'approvalSteps.$[el].approvedAt': now,
+            status: nextWorkflowStatus
+        },
+        $push: {
+            history: {
+                status: nextWorkflowStatus,
+                action: stepStatus,
+                actorId: user._id,
+                timestamp: now,
+                comment: `Level ${level} ${stepStatus.toLowerCase()}: ${comment || ''}`
+            }
+        }
+    };
+
+    const updatedWorkflow = await Workflow.findOneAndUpdate(
+        query,
+        updateDoc,
+        {
+            arrayFilters: [{ 'el.level': level, 'el.status': 'PENDING' }],
+            new: true
+        }
+    );
+
+    if (!updatedWorkflow) {
+        const error = new Error('Step transition conflict: step already processed or state precondition failed');
+        error.statusCode = 409;
+        throw error;
+    }
+
+    // Side effects ONLY AFTER atomic update succeeds:
     const autoMessage = action === 'APPROVE'
         ? `System: Approved by ${user.name}`
         : `System: Rejected by ${user.name} - Reason: ${comment}`;
-        
+
     await Comment.create({
-        workflowId: workflow._id,
-        orgId: workflow.orgId,
+        workflowId: updatedWorkflow._id,
+        orgId: updatedWorkflow.orgId,
         authorId: user._id,
         message: autoMessage
     });
 
-    // Check if workflow should change final status
-    if (step.status === 'REJECTED') {
-        workflow.status = WorkflowStates.APPROVAL.REJECTED;
-        await notifyUser(workflow.createdBy, workflow.orgId, `Your workflow "${workflow.title}" was rejected by ${user.name}.`, `/workflows/${workflow._id}`, 'WARNING', workflow, 'REJECT');
+    if (stepStatus === 'REJECTED') {
+        await notifyUser(updatedWorkflow.createdBy, updatedWorkflow.orgId, `Your workflow "${updatedWorkflow.title}" was rejected by ${user.name}.`, `/workflows/${updatedWorkflow._id}`, 'WARNING', updatedWorkflow, 'REJECT');
+    } else if (willAllStepsBeApproved) {
+        await notifyUser(updatedWorkflow.createdBy, updatedWorkflow.orgId, `Your workflow "${updatedWorkflow.title}" was completely approved!`, `/workflows/${updatedWorkflow._id}`, 'SUCCESS', updatedWorkflow, 'APPROVE');
     } else {
-        // Check if all steps are approved
-        const allApproved = workflow.approvalSteps.every(s => s.status === 'APPROVED');
-        if (allApproved) {
-            workflow.status = WorkflowStates.APPROVAL.APPROVED;
-            await notifyUser(workflow.createdBy, workflow.orgId, `Your workflow "${workflow.title}" was completely approved!`, `/workflows/${workflow._id}`, 'SUCCESS', workflow, 'APPROVE');
-        } else {
-            const nextStep = workflow.approvalSteps.find(s => s.level === level + 1);
-            if (nextStep) {
-                await notifyRole(workflow.orgId, nextStep.role, `You have a pending approval request: ${workflow.title}`, `/workflows/${workflow._id}`, 'ACTION_REQUIRED', workflow, level + 1);
-            }
+        const nextStep = updatedWorkflow.approvalSteps.find(s => s.level === level + 1);
+        if (nextStep) {
+            await notifyRole(updatedWorkflow.orgId, nextStep.role, `You have a pending approval request: ${updatedWorkflow.title}`, `/workflows/${updatedWorkflow._id}`, 'ACTION_REQUIRED', updatedWorkflow, level + 1);
         }
     }
 
-    await workflow.save();
-
     await createAuditLog({
-        orgId: workflow.orgId,
+        orgId: updatedWorkflow.orgId,
         actorId: user._id,
-        action: `LEVEL_${level}_${step.status}`,
+        action: `LEVEL_${level}_${stepStatus}`,
         entityType: 'WORKFLOW',
-        entityId: workflow._id,
-        details: { level, action, stepStatus: step.status },
+        entityId: updatedWorkflow._id,
+        details: { level, action, stepStatus },
         req
     });
 
-    return workflow;
+    return updatedWorkflow;
 };
 
 module.exports = { createWorkflow, updateWorkflowStatus, approveStep };

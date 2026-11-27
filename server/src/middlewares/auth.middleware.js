@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../modules/auth/user.model');
+const { tenantGuard } = require('./tenant.middleware');
 
 const protect = async (req, res, next) => {
     let token;
@@ -9,7 +10,9 @@ const protect = async (req, res, next) => {
     }
 
     if (!token) {
-        return res.status(401).json({ message: 'Not authorized, no token' });
+        const err = new Error('Not authorized, no token');
+        err.statusCode = 401;
+        return next(err);
     }
 
     try {
@@ -17,38 +20,36 @@ const protect = async (req, res, next) => {
         req.user = await User.findById(decoded.id).select('-password');
 
         if (!req.user || !req.user.isActive) {
-            return res.status(401).json({ message: 'User not found or inactive' });
+            const err = new Error('User not found or inactive');
+            err.statusCode = 401;
+            return next(err);
         }
 
         next();
     } catch (error) {
-        console.error(error);
-        res.status(401).json({ message: 'Not authorized, token failed' });
+        const err = new Error('Not authorized, token failed');
+        err.statusCode = 401;
+        return next(err);
     }
 };
 
 const restrictTo = (...roles) => {
     return (req, res, next) => {
-        const orgId = req.headers['x-org-id'] || req.query.orgId || req.body.orgId;
+        const checkRole = () => {
+            if (!roles.includes(req.userRole)) {
+                return res.status(403).json({ message: 'You do not have permission to perform this action' });
+            }
+            next();
+        };
 
-        if (!orgId) {
-            return res.status(400).json({ message: 'Organization ID is required in headers (x-org-id)' });
+        if (req.orgId && req.userRole) {
+            checkRole();
+        } else {
+            tenantGuard(req, res, (err) => {
+                if (err) return next(err);
+                checkRole();
+            });
         }
-
-        const userOrg = req.user.organizations.find(o => o.orgId.toString() === orgId.toString());
-
-        if (!userOrg) {
-            return res.status(403).json({ message: 'You do not belong to this organization' });
-        }
-
-        if (!roles.includes(userOrg.role)) {
-            return res.status(403).json({ message: 'You do not have permission to perform this action' });
-        }
-
-        // Attach org information to req for convenience
-        req.orgId = orgId;
-        req.userRole = userOrg.role;
-        next();
     };
 };
 

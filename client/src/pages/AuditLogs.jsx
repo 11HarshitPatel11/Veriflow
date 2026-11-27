@@ -1,17 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import api from '../services/api';
 import { Clock, ShieldAlert, User, Activity } from 'lucide-react';
-import useAuthStore from '../store/authStore';
+import useActiveOrg from '../hooks/useActiveOrg';
 
 const AuditLogs = () => {
-    const { user } = useAuthStore();
-    
-    // Safety check - find role in current organization
-    const orgId = localStorage.getItem('orgId');
-    const currentOrg = user?.organizations?.find(o => o.orgId._id === orgId || o.orgId === orgId);
-    const role = currentOrg ? currentOrg.role : 'EMPLOYEE';
-    
-    const canViewLogs = role === 'ADMIN' || role === 'HR';
+    const { orgId, hasRole } = useActiveOrg();
+    const canViewLogs = hasRole('ADMIN', 'HR');
 
     const { data: logs, isLoading } = useQuery({
         queryKey: ['audit-logs', orgId],

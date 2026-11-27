@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react';
 import api from '../services/api';
-import useAuthStore from '../store/authStore';
+import useActiveOrg from '../hooks/useActiveOrg';
 import { toast } from 'react-hot-toast';
 import { Shield, Plus, Trash2, ShieldCheck, Tag } from 'lucide-react';
 
 const Roles = () => {
-    const { user } = useAuthStore();
-    const isAdmin = user?.organizations?.[0]?.role === 'ADMIN';
+    const { isAdmin } = useActiveOrg();
 
     const [roles, setRoles] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -24,7 +23,7 @@ const Roles = () => {
         try {
             const { data } = await api.get('/roles');
             setRoles(data);
-        } catch (error) {
+        } catch {
             toast.error('Failed to load roles');
         }
     };

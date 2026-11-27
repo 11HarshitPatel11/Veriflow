@@ -114,7 +114,7 @@ exports.editComment = async (req, res) => {
             return res.status(400).json({ message: 'Comment text is required' });
         }
 
-        const comment = await Comment.findById(commentId);
+        const comment = await Comment.findOne({ _id: commentId, orgId: req.orgId });
         if (!comment) {
             return res.status(404).json({ message: 'Comment not found' });
         }
@@ -161,7 +161,7 @@ exports.deleteComment = async (req, res) => {
         const userId = req.user._id;
         const userRole = req.userRole;
 
-        const comment = await Comment.findById(commentId);
+        const comment = await Comment.findOne({ _id: commentId, orgId: req.orgId });
         if (!comment) {
             return res.status(404).json({ message: 'Comment not found' });
         }

@@ -39,4 +39,6 @@ const commentSchema = new mongoose.Schema({
     timestamps: true
 });
 
+commentSchema.index({ orgId: 1, workflowId: 1 });
+
 module.exports = mongoose.model('Comment', commentSchema);

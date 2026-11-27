@@ -4,17 +4,16 @@ import { toast } from 'react-hot-toast';
 import { Send, Edit2, Trash2, MessageCircle, AlertCircle, Clock } from 'lucide-react';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
+import useActiveOrg from '../hooks/useActiveOrg';
 
 const CommentsPanel = ({ workflowId }) => {
-    const { user, orgId } = useAuthStore();
+    const { user } = useAuthStore();
+    const { role: userRole } = useActiveOrg();
     const queryClient = useQueryClient();
     const [newMessage, setNewMessage] = useState('');
     const [editingCommentId, setEditingCommentId] = useState(null);
     const [editMessage, setEditMessage] = useState('');
     const commentsEndRef = useRef(null);
-
-    const currentOrg = user?.organizations?.find(o => o.orgId._id === orgId || o.orgId === orgId);
-    const userRole = currentOrg?.role;
 
     const { data: comments = [], isLoading } = useQuery({
         queryKey: ['comments', workflowId],
@@ -29,7 +28,7 @@ const CommentsPanel = ({ workflowId }) => {
             await api.post(`/workflows/${workflowId}/comments`, { message });
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['comments', workflowId]);
+            queryClient.invalidateQueries({ queryKey: ['comments', workflowId] });
             setNewMessage('');
             toast.success('Comment added');
         },
@@ -43,7 +42,7 @@ const CommentsPanel = ({ workflowId }) => {
             await api.put(`/workflows/${workflowId}/comments/${commentId}`, { message });
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['comments', workflowId]);
+            queryClient.invalidateQueries({ queryKey: ['comments', workflowId] });
             setEditingCommentId(null);
             setEditMessage('');
             toast.success('Comment updated');
@@ -58,7 +57,7 @@ const CommentsPanel = ({ workflowId }) => {
             await api.delete(`/workflows/${workflowId}/comments/${commentId}`);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['comments', workflowId]);
+            queryClient.invalidateQueries({ queryKey: ['comments', workflowId] });
             toast.success('Comment deleted');
         },
         onError: (error) => {

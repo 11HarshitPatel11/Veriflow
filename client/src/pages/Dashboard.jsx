@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import api from '../services/api';
+import useAuthStore from '../store/authStore';
 import { toast } from 'react-hot-toast';
 import {
     Clock,
@@ -10,29 +11,31 @@ import {
     Users,
     FileCheck,
     X,
-    User,
-    Mail,
-    Lock
+    Mail
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 
-const StatCard = ({ title, value, icon: Icon, color }) => (
-    <div className="glass-card flex items-center gap-5">
-        <div className={`w-14 h-14 rounded-2xl ${color} flex items-center justify-center`}>
-            <Icon className="text-white w-7 h-7" />
+const StatCard = ({ title, value, color, ...props }) => {
+    const Icon = props.icon;
+    return (
+        <div className="glass-card flex items-center gap-5">
+            <div className={`w-14 h-14 rounded-2xl ${color} flex items-center justify-center`}>
+                <Icon className="text-white w-7 h-7" />
+            </div>
+            <div>
+                <p className="text-slate-400 text-sm font-medium">{title}</p>
+                <p className="text-3xl font-bold text-white mt-1">{value}</p>
+            </div>
         </div>
-        <div>
-            <p className="text-slate-400 text-sm font-medium">{title}</p>
-            <p className="text-3xl font-bold text-white mt-1">{value}</p>
-        </div>
-    </div>
-);
+    );
+};
 
 const Dashboard = () => {
+    const { orgId } = useAuthStore();
     const [isInviteOpen, setIsInviteOpen] = useState(false);
     const [inviteLoading, setInviteLoading] = useState(false);
-    const [inviteForm, setInviteForm] = useState({ name: '', email: '', role: 'EMPLOYEE', password: '' });
+    const [inviteForm, setInviteForm] = useState({ email: '', role: 'EMPLOYEE' });
 
     const { data: workflows, isLoading } = useQuery({
         queryKey: ['workflows'],
@@ -45,11 +48,20 @@ const Dashboard = () => {
     const handleInviteSubmit = async (e) => {
         e.preventDefault();
         setInviteLoading(true);
+        const activeOrgId = orgId || localStorage.getItem('orgId');
+        if (!activeOrgId) {
+            toast.error('No active organization selected');
+            setInviteLoading(false);
+            return;
+        }
         try {
-            await api.post('/auth/invite', inviteForm);
-            toast.success('User successfully invited to the organization!');
+            await api.post(`/orgs/${activeOrgId}/invite`, {
+                email: inviteForm.email,
+                role: inviteForm.role
+            });
+            toast.success('Invitation sent successfully!');
             setIsInviteOpen(false);
-            setInviteForm({ name: '', email: '', role: 'EMPLOYEE', password: '' });
+            setInviteForm({ email: '', role: 'EMPLOYEE' });
         } catch (error) {
             toast.error(error.response?.data?.message || 'Failed to invite user');
         } finally {
@@ -173,19 +185,6 @@ const Dashboard = () => {
                         
                         <form onSubmit={handleInviteSubmit} className="space-y-4">
                             <div>
-                                <label className="block text-sm font-medium text-slate-400 mb-1">Full Name</label>
-                                <div className="relative">
-                                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
-                                    <input
-                                        type="text" required
-                                        value={inviteForm.name} onChange={(e) => setInviteForm({...inviteForm, name: e.target.value})}
-                                        className="w-full bg-slate-950 border border-white/10 rounded-xl py-2.5 pl-11 pr-4 text-white outline-none focus:border-primary-500/50"
-                                        placeholder="Jane Doe"
-                                    />
-                                </div>
-                            </div>
-
-                            <div>
                                 <label className="block text-sm font-medium text-slate-400 mb-1">Email</label>
                                 <div className="relative">
                                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
@@ -212,19 +211,6 @@ const Dashboard = () => {
                                         <option value="HR">HR</option>
                                         <option value="FINANCE">FINANCE</option>
                                     </select>
-                                </div>
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-medium text-slate-400 mb-1">Temporary Password</label>
-                                <div className="relative">
-                                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
-                                    <input
-                                        type="text" required
-                                        value={inviteForm.password} onChange={(e) => setInviteForm({...inviteForm, password: e.target.value})}
-                                        className="w-full bg-slate-950 border border-white/10 rounded-xl py-2.5 pl-11 pr-4 text-white outline-none focus:border-primary-500/50"
-                                        placeholder="Welcome123!"
-                                    />
                                 </div>
                             </div>
 

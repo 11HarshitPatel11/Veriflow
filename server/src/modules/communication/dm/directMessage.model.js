@@ -1,6 +1,12 @@
 const mongoose = require('mongoose');
 
 const directMessageSchema = new mongoose.Schema({
+    orgId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Organization',
+        required: true,
+        index: true
+    },
     conversationId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Conversation',

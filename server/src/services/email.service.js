@@ -2,8 +2,14 @@ const nodemailer = require('nodemailer');
 const jwt = require('jsonwebtoken');
 const logger = require('../utils/logger');
 const templates = require('./emailTemplates');
+const { Resend } = require('resend');
 
 let transporter;
+let resend;
+
+if (process.env.EMAIL_PROVIDER_API_KEY) {
+    resend = new Resend(process.env.EMAIL_PROVIDER_API_KEY);
+}
 
 const initTransporter = async () => {
     // Determine if we should use ethereal (demo) or a real SMTP provider
@@ -36,44 +42,80 @@ const initTransporter = async () => {
 
 initTransporter();
 
-const generateApprovalToken = (workflowId, level, action, userId) => {
-    // Token is single-use by checking in the backend logic, expires in 7 days
-    return jwt.sign(
-        { workflowId, level, action, userId },
+const crypto = require('crypto');
+const WorkflowToken = require('../modules/workflow/workflowToken.model');
+
+const generateApprovalToken = async (workflowId, level, action, userId, ttlMs = 7 * 24 * 60 * 60 * 1000) => {
+    const rawSecret = crypto.randomBytes(32).toString('hex');
+    const token = jwt.sign(
+        { workflowId, level, action, userId, nonce: rawSecret },
         process.env.JWT_SECRET,
         { expiresIn: '7d' }
     );
+
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const expiresAt = new Date(Date.now() + ttlMs);
+
+    await WorkflowToken.create({
+        tokenHash,
+        workflowId,
+        level,
+        action,
+        approverUserId: userId,
+        expiresAt
+    });
+
+    return token;
 };
 
 const sendEmail = async (to, subject, html) => {
+    if (process.env.NODE_ENV === 'test') {
+        return { messageId: 'test-mock-id' };
+    }
     try {
-        if (!transporter) await initTransporter();
+        const fromEmail = process.env.EMAIL_FROM || process.env.SMTP_USER || 'noreply@orbit.com';
         
-        const mailOptions = {
-            from: `"ORBIT" <${process.env.EMAIL_FROM || process.env.SMTP_USER || 'noreply@orbit.com'}>`,
-            to,
-            subject,
-            html
-        };
-
-        const info = await transporter.sendMail(mailOptions);
-        
-        if (process.env.SMTP_HOST?.includes('ethereal')) {
-            logger.info(`✉️ Demo Email Sent to ${to}. Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
+        if (resend) {
+            const data = await resend.emails.send({
+                from: `ORBIT <${fromEmail}>`,
+                to: [to],
+                subject: subject,
+                html: html,
+            });
+            logger.info(`✉️ Email Delivered to ${to} via Resend. ID: ${data.id}`);
+            return data;
         } else {
-            logger.info(`✉️ Email Delivered to ${to}. Message ID: ${info.messageId}`);
+            if (!transporter) await initTransporter();
+            
+            const mailOptions = {
+                from: `"ORBIT" <${fromEmail}>`,
+                to,
+                subject,
+                html
+            };
+
+            const info = await transporter.sendMail(mailOptions);
+            
+            if (process.env.SMTP_HOST?.includes('ethereal')) {
+                logger.info(`✉️ Demo Email Sent to ${to}. Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
+            } else {
+                logger.info(`✉️ Email Delivered to ${to}. Message ID: ${info.messageId}`);
+            }
+            return info;
         }
-        
     } catch (error) {
         logger.error(`Failed to send email to ${to}: ${error.message}`);
-        // In a real robust system, we would put this failure onto a retry queue via BullMQ
-        throw error; // Throw so caller can handle or queue it
+        if (process.env.NODE_ENV === 'development') {
+            logger.warn(`[DEV] Continuing despite email dispatch failure: ${error.message}`);
+            return { messageId: 'dev-mock-id', error: error.message };
+        }
+        throw error;
     }
 };
 
 const sendApprovalRequestEmail = async (to, user, workflow, level) => {
-    const approveToken = generateApprovalToken(workflow._id, level, 'APPROVE', user._id);
-    const rejectToken = generateApprovalToken(workflow._id, level, 'REJECT', user._id);
+    const approveToken = await generateApprovalToken(workflow._id, level, 'APPROVE', user._id);
+    const rejectToken = await generateApprovalToken(workflow._id, level, 'REJECT', user._id);
 
     const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     const apiUrl = process.env.API_BASE_URL || (process.env.PORT ? `http://localhost:${process.env.PORT}` : 'http://localhost:5000');
@@ -112,11 +154,20 @@ const sendInvitationEmail = async (to, orgName, token) => {
     return sendEmail(to, `You are invited to join ${orgName}`, html);
 };
 
+const sendOrganizationInviteEmail = async (to, { orgName, adminName, role, token }) => {
+    const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const inviteUrl = `${appUrl}/join?token=${token}`;
+    const html = templates.getRealInvitationTemplate(orgName, adminName, role, inviteUrl);
+    return sendEmail(to, `You are invited to join ${orgName}`, html);
+};
+
 module.exports = {
     sendEmail,
+    generateApprovalToken,
     sendApprovalRequestEmail,
     sendApprovalConfirmedEmail,
     sendReminderEmail,
     sendPasswordResetEmail,
-    sendInvitationEmail
+    sendInvitationEmail,
+    sendOrganizationInviteEmail
 };

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import api from '../services/api';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -14,16 +14,15 @@ import {
 
 const Workflows = () => {
     const [searchParams] = useSearchParams();
-    const initialSearch = searchParams.get('search') || '';
+    const queryTerm = searchParams.get('search') || '';
     const [filter, setFilter] = useState('ALL');
-    const [searchTerm, setSearchTerm] = useState(initialSearch);
+    const [searchTerm, setSearchTerm] = useState(queryTerm);
+    const [prevQueryTerm, setPrevQueryTerm] = useState(queryTerm);
 
-    useEffect(() => {
-        const queryTerm = searchParams.get('search');
-        if (queryTerm !== null) {
-            setSearchTerm(queryTerm);
-        }
-    }, [searchParams]);
+    if (prevQueryTerm !== queryTerm) {
+        setPrevQueryTerm(queryTerm);
+        setSearchTerm(queryTerm);
+    }
 
     const { data: workflows, isLoading } = useQuery({
         queryKey: ['workflows'],

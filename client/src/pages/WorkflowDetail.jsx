@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
+import useActiveOrg from '../hooks/useActiveOrg';
 import { toast } from 'react-hot-toast';
 import {
     Clock,
@@ -20,9 +21,9 @@ import CommentsPanel from '../components/CommentsPanel';
 
 const WorkflowDetail = () => {
     const { id } = useParams();
-    const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const { user, orgId } = useAuthStore();
+    const { user } = useAuthStore();
+    const { role: userRole } = useActiveOrg();
     const [comment, setComment] = useState('');
 
     const { data: workflow, isLoading } = useQuery({
@@ -38,7 +39,7 @@ const WorkflowDetail = () => {
             await api.post(`/workflows/${id}/approve`, { level, action, comment });
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['workflow', id]);
+            queryClient.invalidateQueries({ queryKey: ['workflow', id] });
             toast.success('Action submitted successfully');
             setComment('');
         },
@@ -52,7 +53,7 @@ const WorkflowDetail = () => {
             await api.patch(`/workflows/${id}/status`, { status, comment });
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['workflow', id]);
+            queryClient.invalidateQueries({ queryKey: ['workflow', id] });
             toast.success('Status updated');
             setComment('');
         },
@@ -68,9 +69,6 @@ const WorkflowDetail = () => {
             <div className="h-96 glass rounded-2xl"></div>
         </div>
     </div>;
-
-    const currentOrg = user?.organizations?.find(o => o.orgId._id === orgId || o.orgId === orgId);
-    const userRole = currentOrg?.role;
 
     // Determine if user can approve
     const currentPendingStep = workflow?.approvalSteps?.find(s => s.status === 'PENDING');

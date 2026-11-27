@@ -3,18 +3,16 @@ import { Bell, Search, User, Menu, X, CheckCircle2, AlertCircle, Info } from 'lu
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../services/api';
 import useAuthStore from '../../store/authStore';
+import useActiveOrg from '../../hooks/useActiveOrg';
 import { useNavigate } from 'react-router-dom';
 
 const Navbar = ({ onMenuClick }) => {
-    const { user, orgId } = useAuthStore();
+    const { user } = useAuthStore();
+    const { role, orgName } = useActiveOrg();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [showNotifications, setShowNotifications] = useState(false);
     const notificationRef = useRef(null);
-
-    const currentOrg = user?.organizations?.find(o => o.orgId._id === orgId || o.orgId === orgId);
-    const role = currentOrg?.role;
-    const orgName = currentOrg?.orgId?.name || 'Organization';
 
     const { data: notifications = [] } = useQuery({
         queryKey: ['notifications'],
@@ -30,7 +28,7 @@ const Navbar = ({ onMenuClick }) => {
             await api.patch(`/notifications/${id}/read`);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['notifications']);
+            queryClient.invalidateQueries({ queryKey: ['notifications'] });
         }
     });
 
@@ -39,7 +37,7 @@ const Navbar = ({ onMenuClick }) => {
             await api.patch('/notifications/read-all');
         },
         onSuccess: () => {
-            queryClient.invalidateQueries(['notifications']);
+            queryClient.invalidateQueries({ queryKey: ['notifications'] });
         }
     });
 

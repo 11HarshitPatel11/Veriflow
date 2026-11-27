@@ -1,16 +1,16 @@
 import { create } from 'zustand';
 import api from '../services/api';
 
-const useCalendarStore = create((set, get) => ({
+const useCalendarStore = create((set) => ({
     events: [],
     loading: false,
 
-    fetchEvents: async (start, end) => {
+    fetchEvents: async (startTime, endTime) => {
         set({ loading: true });
         try {
             const params = {};
-            if (start) params.start = start;
-            if (end) params.end = end;
+            if (startTime) params.startTime = startTime;
+            if (endTime) params.endTime = endTime;
             const res = await api.get('/calendar', { params });
             set({ events: res.data, loading: false });
         } catch (error) {

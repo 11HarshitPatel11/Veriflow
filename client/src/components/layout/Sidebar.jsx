@@ -9,9 +9,11 @@ import {
     LogOut,
     PlusCircle,
     MessageSquare,
-    Calendar as CalendarIcon
+    Calendar as CalendarIcon,
+    Users
 } from 'lucide-react';
 import useAuthStore from '../../store/authStore';
+import useActiveOrg from '../../hooks/useActiveOrg';
 import useCommunicationStore from '../../store/communicationStore';
 import { initSocket } from '../../lib/socket';
 import { useEffect } from 'react';
@@ -24,7 +26,8 @@ function cn(...inputs) {
 
 const Sidebar = ({ onClose }) => {
     const location = useLocation();
-    const { logout, user } = useAuthStore();
+    const { logout } = useAuthStore();
+    const { hasRole } = useActiveOrg();
 
     const menuItems = [
         { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard', path: '/' },
@@ -32,6 +35,7 @@ const Sidebar = ({ onClose }) => {
         { id: 'create_workflow', icon: PlusCircle, label: 'Create workflow', path: '/workflows/create' },
         { id: 'communication', icon: MessageSquare, label: 'Communication', path: '/communication' },
         { id: 'calendar', icon: CalendarIcon, label: 'Calendar', path: '/calendar' },
+        { icon: Users, label: 'Members', path: '/members', roles: ['ADMIN', 'HR'] },
         { icon: History, label: 'Audit Logs', path: '/audit', roles: ['ADMIN', 'HR'] },
         { icon: Settings, label: 'Roles Matrix', path: '/roles', roles: ['ADMIN'] },
         { icon: Settings, label: 'Settings', path: '/settings' },
@@ -39,9 +43,7 @@ const Sidebar = ({ onClose }) => {
 
     const filteredMenuItems = menuItems.filter(item => {
         if (!item.roles) return true;
-        // For simplicity, just check the first org role
-        const currentRole = user?.organizations?.[0]?.role;
-        return item.roles.includes(currentRole);
+        return hasRole(...item.roles);
     });
 
     const { addMessage, unreadCounts, fetchChannels, fetchConversations } = useCommunicationStore();

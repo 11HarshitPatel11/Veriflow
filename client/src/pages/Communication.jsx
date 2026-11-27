@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { MessageSquare, Hash, Megaphone, Send, Users, User, Menu, X, MoreVertical } from 'lucide-react';
 import useAuthStore from '../store/authStore';
+import useActiveOrg from '../hooks/useActiveOrg';
 import useCommunicationStore from '../store/communicationStore';
 import { initSocket, getSocket, disconnectSocket } from '../lib/socket';
 import { format } from 'date-fns';
 
 export default function Communication() {
     const { token, user } = useAuthStore();
+    const { isAdmin } = useActiveOrg();
+
     const { 
         activeTab, setTab, activeItem, setActiveItem, 
         channels, conversations, announcements, messages,
@@ -89,7 +92,7 @@ export default function Communication() {
             setNewChannelName('');
             setTab('channels');
             setActiveItem(channel._id);
-        } catch(e) {
+        } catch {
             alert('Error creating channel');
         }
     };
@@ -114,7 +117,7 @@ export default function Communication() {
             setShowNewAnnouncement(false);
             setAnnTitle('');
             setAnnContent('');
-        } catch(e) {
+        } catch {
             alert('Error posting announcement');
         }
     };
@@ -159,7 +162,7 @@ export default function Communication() {
                                 <span className="ml-auto bg-primary-500/20 text-primary-400 py-0.5 px-2 rounded-full text-xs">{announcements.length}</span>
                             )}
                         </button>
-                        {((user?.organizations?.[0]?.role?.toLowerCase() === 'admin') || (user?.role?.toLowerCase() === 'admin')) && (
+                        {isAdmin && (
                             <button onClick={() => setShowNewAnnouncement(true)} className="w-full mt-2 text-xs font-bold text-slate-400 hover:text-white bg-slate-800/50 py-1.5 rounded-lg border border-slate-700/50 transition-colors">
                                 + Post Announcement
                             </button>
