@@ -1,14 +1,18 @@
 const { z } = require('zod');
 const { objectIdSchema } = require('../../utils/validators');
+const { passwordSchema } = require('../../utils/passwordPolicy');
 
 const registerSchema = z.object({
     body: z.object({
         name: z.string().trim().min(1, 'Name is required').max(100),
         email: z.string().trim().email('Invalid email address').max(255),
-        password: z.string().min(6, 'Password must be at least 6 characters').max(128),
+        password: passwordSchema,
         orgName: z.string().trim().max(100).optional(),
         role: z.string().optional() // Ignored by controller, permitted for backward compatibility
-    }).strict()
+    }).strict().refine(data => data.password.toLowerCase() !== data.email.toLowerCase(), {
+        message: 'Password cannot be the same as your email address',
+        path: ['password']
+    })
 });
 
 const loginSchema = z.object({
@@ -29,7 +33,14 @@ const resetPasswordSchema = z.object({
         token: z.string().min(1).max(512)
     }),
     body: z.object({
-        password: z.string().min(6, 'Password must be at least 6 characters').max(128)
+        password: passwordSchema
+    }).strict()
+});
+
+const changePasswordSchema = z.object({
+    body: z.object({
+        currentPassword: z.string().min(1, 'Current password is required').max(128),
+        newPassword: passwordSchema
     }).strict()
 });
 
@@ -69,5 +80,6 @@ module.exports = {
     updateProfileSchema,
     getUsersSchema,
     verifyEmailSchema,
-    resendVerificationSchema
+    resendVerificationSchema,
+    changePasswordSchema
 };

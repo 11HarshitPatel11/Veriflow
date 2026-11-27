@@ -57,7 +57,15 @@ const userSchema = new mongoose.Schema({
         select: false
     },
     resetPasswordToken: String,
-    resetPasswordExpire: Date
+    resetPasswordExpire: Date,
+    failedLoginAttempts: {
+        type: Number,
+        default: 0
+    },
+    lockoutUntil: {
+        type: Date,
+        default: null
+    }
 }, {
     timestamps: true
 });

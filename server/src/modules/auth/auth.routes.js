@@ -13,7 +13,8 @@ const {
     getSessions,
     revokeSession,
     verifyEmail,
-    resendVerification
+    resendVerification,
+    changePassword
 } = require('./auth.controller');
 const { protect, restrictTo } = require('../../middlewares/auth.middleware');
 const { tenantGuard } = require('../../middlewares/tenant.middleware');
@@ -26,7 +27,8 @@ const {
     updateProfileSchema,
     getUsersSchema,
     verifyEmailSchema,
-    resendVerificationSchema
+    resendVerificationSchema,
+    changePasswordSchema
 } = require('./auth.schemas');
 
 const router = express.Router();
@@ -35,6 +37,7 @@ router.post('/register', validate(registerSchema), register);
 router.post('/login', validate(loginSchema), login);
 router.post('/verify-email', validate(verifyEmailSchema), verifyEmail);
 router.post('/resend-verification', validate(resendVerificationSchema), resendVerification);
+router.post('/change-password', protect, validate(changePasswordSchema), changePassword);
 router.post('/refresh', refresh);
 router.post('/logout', logout);
 router.post('/logout-all', protect, logoutAll);

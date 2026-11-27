@@ -18,6 +18,13 @@ const {
     clearSessionCache
 } = require('./token.service');
 
+const {
+    checkAccountLockout,
+    recordFailedLogin,
+    recordSuccessfulLogin,
+    unlockAccount
+} = require('./lockout.service');
+
 // Precomputed hash to equalize timing against timing attacks on unknown email logins
 const DUMMY_HASH = bcrypt.hashSync('orbit_timing_attack_mitigation_token', 10);
 
@@ -102,6 +109,13 @@ const login = async (req, res, next) => {
             return next(new AppError('Invalid email or password', 401, 'UNAUTHORIZED'));
         }
 
+        // Account lockout check
+        const { isLocked } = await checkAccountLockout(email);
+        if (isLocked) {
+            await bcrypt.compare(password, DUMMY_HASH);
+            return next(new AppError('Too many failed login attempts. Account temporarily locked for 15 minutes.', 429, 'ACCOUNT_LOCKED'));
+        }
+
         const user = await User.findOne({ email }).select('+password').populate('organizations.orgId');
         
         let isMatch = false;
@@ -113,6 +127,8 @@ const login = async (req, res, next) => {
         }
 
         if (isMatch) {
+            await recordSuccessfulLogin(email);
+
             const { session, rawRefreshToken } = await createSession(user._id, req);
             setRefreshCookie(res, rawRefreshToken);
 
@@ -124,6 +140,7 @@ const login = async (req, res, next) => {
                 token: generateAccessToken(user._id, session._id)
             });
         } else {
+            await recordFailedLogin(email);
             return next(new AppError('Invalid email or password', 401, 'UNAUTHORIZED'));
         }
     } catch (error) {
@@ -180,25 +197,25 @@ const getOrgUsers = async (req, res, next) => {
 const forgotPassword = async (req, res, next) => {
     try {
         const user = await User.findOne({ email: req.body.email });
-        if (!user) {
-            return next(new AppError('There is no user with that email address.', 404, 'NOT_FOUND'));
-        }
+        if (user) {
+            const resetToken = crypto.randomBytes(32).toString('hex');
+            user.resetPasswordToken = crypto.createHash('sha256').update(resetToken).digest('hex');
+            user.resetPasswordExpire = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes
 
-        const resetToken = crypto.randomBytes(32).toString('hex');
-        user.resetPasswordToken = crypto.createHash('sha256').update(resetToken).digest('hex');
-        user.resetPasswordExpire = Date.now() + 10 * 60 * 1000; // 10 minutes
-
-        await user.save({ validateBeforeSave: false });
-
-        try {
-            await sendPasswordResetEmail(user.email, user, resetToken);
-            res.status(200).json({ message: 'Token sent to email!' });
-        } catch (err) {
-            user.resetPasswordToken = undefined;
-            user.resetPasswordExpire = undefined;
             await user.save({ validateBeforeSave: false });
-            return next(new AppError('There was an error sending the email. Try again later!', 500, 'EMAIL_SEND_FAILED'));
+
+            try {
+                await sendPasswordResetEmail(user.email, user, resetToken);
+            } catch (err) {
+                logger.error(`Error sending password reset email: ${err.message}`);
+            }
         }
+
+        // Generic response always to prevent account enumeration
+        res.status(200).json({
+            success: true,
+            message: 'If an account exists with this email, a password reset link has been sent.'
+        });
     } catch (error) {
         next(error);
     }
@@ -214,7 +231,7 @@ const resetPassword = async (req, res, next) => {
         });
 
         if (!user) {
-            return next(new AppError('Token is invalid or has expired', 400, 'BAD_REQUEST'));
+            return next(new AppError('Token is invalid or has expired', 400, 'INVALID_OR_EXPIRED_RESET_TOKEN'));
         }
 
         user.password = req.body.password;
@@ -222,12 +239,59 @@ const resetPassword = async (req, res, next) => {
         user.resetPasswordExpire = undefined;
         await user.save();
 
-        const { session, rawRefreshToken } = await createSession(user._id, req);
-        setRefreshCookie(res, rawRefreshToken);
+        // Unlock account lockout
+        await unlockAccount(user.email);
+
+        // Security requirement: Successful reset revokes ALL sessions
+        await Session.updateMany(
+            { userId: user._id, revokedAt: null },
+            { $set: { revokedAt: new Date() } }
+        );
+        clearSessionCache();
+        clearRefreshCookie(res);
 
         res.status(200).json({
-            message: 'Password reset successful',
-            token: generateAccessToken(user._id, session._id)
+            success: true,
+            message: 'Password reset successful. Please log in with your new password.'
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const changePassword = async (req, res, next) => {
+    try {
+        const { currentPassword, newPassword } = req.body;
+        const user = await User.findById(req.user._id).select('+password');
+
+        if (!user) {
+            return next(new AppError('User not found', 404, 'NOT_FOUND'));
+        }
+
+        const isMatch = await user.comparePassword(currentPassword);
+        if (!isMatch) {
+            return next(new AppError('Current password is incorrect', 401, 'INVALID_CREDENTIALS'));
+        }
+
+        user.password = newPassword;
+        await user.save();
+
+        // Revoke all other sessions for this user, keep current session active
+        if (req.sid) {
+            await Session.updateMany(
+                { userId: user._id, _id: { $ne: req.sid }, revokedAt: null },
+                { $set: { revokedAt: new Date() } }
+            );
+        } else {
+            await Session.updateMany(
+                { userId: user._id, revokedAt: null },
+                { $set: { revokedAt: new Date() } }
+            );
+        }
+
+        res.status(200).json({
+            success: true,
+            message: 'Password changed successfully. All other sessions have been logged out.'
         });
     } catch (error) {
         next(error);
@@ -472,5 +536,6 @@ module.exports = {
     getSessions,
     revokeSession,
     verifyEmail,
-    resendVerification
+    resendVerification,
+    changePassword
 };
