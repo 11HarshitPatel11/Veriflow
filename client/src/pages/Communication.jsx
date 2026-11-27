@@ -1,18 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { MessageSquare, Hash, Megaphone, Send, Users, User, Menu, X, MoreVertical } from 'lucide-react';
 import useAuthStore from '../store/authStore';
+import useActiveOrg from '../hooks/useActiveOrg';
 import useCommunicationStore from '../store/communicationStore';
 import { initSocket, getSocket, disconnectSocket } from '../lib/socket';
 import { format } from 'date-fns';
 
 export default function Communication() {
-    const { token, user, orgId } = useAuthStore();
-    const activeOrgId = orgId || localStorage.getItem('orgId');
-    const currentOrg = user?.organizations?.find(o => {
-        const id = (o.orgId?._id || o.orgId)?.toString();
-        return id && activeOrgId && id === activeOrgId.toString();
-    });
-    const isAdmin = currentOrg?.role?.toUpperCase() === 'ADMIN' || user?.role?.toUpperCase() === 'ADMIN';
+    const { token, user } = useAuthStore();
+    const { isAdmin } = useActiveOrg();
 
     const { 
         activeTab, setTab, activeItem, setActiveItem, 

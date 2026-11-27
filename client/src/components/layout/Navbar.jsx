@@ -3,22 +3,16 @@ import { Bell, Search, User, Menu, X, CheckCircle2, AlertCircle, Info } from 'lu
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../services/api';
 import useAuthStore from '../../store/authStore';
+import useActiveOrg from '../../hooks/useActiveOrg';
 import { useNavigate } from 'react-router-dom';
 
 const Navbar = ({ onMenuClick }) => {
-    const { user, orgId } = useAuthStore();
+    const { user } = useAuthStore();
+    const { role, orgName } = useActiveOrg();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [showNotifications, setShowNotifications] = useState(false);
     const notificationRef = useRef(null);
-
-    const activeOrgId = orgId || localStorage.getItem('orgId');
-    const currentOrg = user?.organizations?.find(o => {
-        const id = (o.orgId?._id || o.orgId)?.toString();
-        return id && activeOrgId && id === activeOrgId.toString();
-    });
-    const role = currentOrg?.role;
-    const orgName = currentOrg?.orgId?.name || 'Organization';
 
     const { data: notifications = [] } = useQuery({
         queryKey: ['notifications'],

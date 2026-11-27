@@ -1,17 +1,11 @@
 import { useState, useEffect } from 'react';
 import api from '../services/api';
-import useAuthStore from '../store/authStore';
+import useActiveOrg from '../hooks/useActiveOrg';
 import { toast } from 'react-hot-toast';
 import { Shield, Plus, Trash2, ShieldCheck, Tag } from 'lucide-react';
 
 const Roles = () => {
-    const { user, orgId } = useAuthStore();
-    const activeOrgId = orgId || localStorage.getItem('orgId');
-    const currentOrg = user?.organizations?.find(o => {
-        const id = (o.orgId?._id || o.orgId)?.toString();
-        return id && activeOrgId && id === activeOrgId.toString();
-    });
-    const isAdmin = currentOrg?.role === 'ADMIN' || user?.role === 'ADMIN';
+    const { isAdmin } = useActiveOrg();
 
     const [roles, setRoles] = useState([]);
     const [loading, setLoading] = useState(false);

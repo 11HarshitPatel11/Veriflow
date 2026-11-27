@@ -4,21 +4,16 @@ import { toast } from 'react-hot-toast';
 import { Send, Edit2, Trash2, MessageCircle, AlertCircle, Clock } from 'lucide-react';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
+import useActiveOrg from '../hooks/useActiveOrg';
 
 const CommentsPanel = ({ workflowId }) => {
-    const { user, orgId } = useAuthStore();
+    const { user } = useAuthStore();
+    const { role: userRole } = useActiveOrg();
     const queryClient = useQueryClient();
     const [newMessage, setNewMessage] = useState('');
     const [editingCommentId, setEditingCommentId] = useState(null);
     const [editMessage, setEditMessage] = useState('');
     const commentsEndRef = useRef(null);
-
-    const activeOrgId = orgId || localStorage.getItem('orgId');
-    const currentOrg = user?.organizations?.find(o => {
-        const id = (o.orgId?._id || o.orgId)?.toString();
-        return id && activeOrgId && id === activeOrgId.toString();
-    });
-    const userRole = currentOrg?.role;
 
     const { data: comments = [], isLoading } = useQuery({
         queryKey: ['comments', workflowId],

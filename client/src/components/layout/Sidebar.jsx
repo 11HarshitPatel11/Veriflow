@@ -13,6 +13,7 @@ import {
     Users
 } from 'lucide-react';
 import useAuthStore from '../../store/authStore';
+import useActiveOrg from '../../hooks/useActiveOrg';
 import useCommunicationStore from '../../store/communicationStore';
 import { initSocket } from '../../lib/socket';
 import { useEffect } from 'react';
@@ -25,7 +26,8 @@ function cn(...inputs) {
 
 const Sidebar = ({ onClose }) => {
     const location = useLocation();
-    const { logout, user, orgId } = useAuthStore();
+    const { logout } = useAuthStore();
+    const { hasRole } = useActiveOrg();
 
     const menuItems = [
         { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard', path: '/' },
@@ -39,16 +41,9 @@ const Sidebar = ({ onClose }) => {
         { icon: Settings, label: 'Settings', path: '/settings' },
     ];
 
-    const activeOrgId = orgId || localStorage.getItem('orgId');
-    const currentOrg = user?.organizations?.find(o => {
-        const id = (o.orgId?._id || o.orgId)?.toString();
-        return id && activeOrgId && id === activeOrgId.toString();
-    });
-    const currentRole = currentOrg?.role;
-
     const filteredMenuItems = menuItems.filter(item => {
         if (!item.roles) return true;
-        return item.roles.includes(currentRole);
+        return hasRole(...item.roles);
     });
 
     const { addMessage, unreadCounts, fetchChannels, fetchConversations } = useCommunicationStore();

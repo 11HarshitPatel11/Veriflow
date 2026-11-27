@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
+import useActiveOrg from '../hooks/useActiveOrg';
 import { toast } from 'react-hot-toast';
 import {
     Clock,
@@ -21,7 +22,8 @@ import CommentsPanel from '../components/CommentsPanel';
 const WorkflowDetail = () => {
     const { id } = useParams();
     const queryClient = useQueryClient();
-    const { user, orgId } = useAuthStore();
+    const { user } = useAuthStore();
+    const { role: userRole } = useActiveOrg();
     const [comment, setComment] = useState('');
 
     const { data: workflow, isLoading } = useQuery({
@@ -67,13 +69,6 @@ const WorkflowDetail = () => {
             <div className="h-96 glass rounded-2xl"></div>
         </div>
     </div>;
-
-    const activeOrgId = orgId || localStorage.getItem('orgId');
-    const currentOrg = user?.organizations?.find(o => {
-        const id = (o.orgId?._id || o.orgId)?.toString();
-        return id && activeOrgId && id === activeOrgId.toString();
-    });
-    const userRole = currentOrg?.role;
 
     // Determine if user can approve
     const currentPendingStep = workflow?.approvalSteps?.find(s => s.status === 'PENDING');

@@ -1,18 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
-import useAuthStore from '../store/authStore';
+import useActiveOrg from '../hooks/useActiveOrg';
 import { toast } from 'react-hot-toast';
 import { Users, Mail, RefreshCw, XCircle, CheckCircle, Clock } from 'lucide-react';
 
 const Members = () => {
-    const { user, orgId: activeOrgId } = useAuthStore();
+    const { orgId } = useActiveOrg();
     const [invites, setInvites] = useState([]);
     const [loading, setLoading] = useState(true);
     const [inviteEmail, setInviteEmail] = useState('');
     const [inviteRole, setInviteRole] = useState('EMPLOYEE');
     const [inviting, setInviting] = useState(false);
-
-    const orgId = activeOrgId || localStorage.getItem('orgId') || (user?.organizations?.[0]?.orgId?._id || user?.organizations?.[0]?.orgId)?.toString();
 
     const fetchInvites = useCallback(async () => {
         try {

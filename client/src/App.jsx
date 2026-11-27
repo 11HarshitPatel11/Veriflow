@@ -18,6 +18,7 @@ import CalendarModule from './pages/Calendar';
 import Members from './pages/Members';
 import Join from './pages/Join';
 import Layout from './components/layout/Layout';
+import RoleRoute from './components/common/RoleRoute';
 
 const ProtectedRoute = ({ children }) => {
   const { token, isLoading } = useAuthStore();
@@ -51,10 +52,10 @@ function App() {
           <Route path="workflows" element={<Workflows />} />
           <Route path="workflows/create" element={<CreateWorkflow />} />
           <Route path="workflows/:id" element={<WorkflowDetail />} />
-          <Route path="audit" element={<AuditLogs />} />
+          <Route path="audit" element={<RoleRoute allowedRoles={['ADMIN', 'HR']}><AuditLogs /></RoleRoute>} />
           <Route path="settings" element={<Settings />} />
-          <Route path="roles" element={<Roles />} />
-          <Route path="members" element={<Members />} />
+          <Route path="roles" element={<RoleRoute allowedRoles={['ADMIN']}><Roles /></RoleRoute>} />
+          <Route path="members" element={<RoleRoute allowedRoles={['ADMIN', 'HR']}><Members /></RoleRoute>} />
           <Route path="communication" element={<Communication />} />
           <Route path="calendar" element={<CalendarModule />} />
         </Route>
