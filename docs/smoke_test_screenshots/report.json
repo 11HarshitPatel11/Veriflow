@@ -101,6 +101,36 @@
       "passed": true,
       "details": "Workflow status is APPROVED",
       "screenshot": ""
+    },
+    {
+      "name": "14. Production Auth Sign-In Page",
+      "passed": true,
+      "details": "Rendered accessible Sign In form with email, password show/hide, forgot password link, and register link",
+      "screenshot": "docs/smoke_test_screenshots/auth_00_login_page.png"
+    },
+    {
+      "name": "15. User Registration & Check-Your-Email Gate",
+      "passed": true,
+      "details": "User created with 0 orgs and unverified email; routed to /check-your-email with resend option",
+      "screenshot": "docs/smoke_test_screenshots/auth_01_check_email.png"
+    },
+    {
+      "name": "16. Workspace Onboarding & Linear Switcher",
+      "passed": true,
+      "details": "Onboarding wizard created organization with unique slug; Workspace Switcher rendered at top of sidebar with active org and role badge",
+      "screenshot": "docs/smoke_test_screenshots/auth_03_workspace_switcher.png"
+    },
+    {
+      "name": "17. Settings Security Tab & Active Sessions",
+      "passed": true,
+      "details": "Change password form with strength meter and active sessions list with revoke and logout-all options",
+      "screenshot": "docs/smoke_test_screenshots/auth_04_security_sessions.png"
+    },
+    {
+      "name": "18. Account Lockout on 5 Failed Logins",
+      "passed": true,
+      "details": "Rate limit / lockout banner triggered after 5 consecutive failed login attempts",
+      "screenshot": "docs/smoke_test_screenshots/auth_06_account_lockout.png"
     }
   ],
   "consoleErrors": [

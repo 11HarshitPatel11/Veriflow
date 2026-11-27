@@ -121,11 +121,21 @@ const verifyCsrf = (req) => {
 
     const origin = req.headers.origin || req.headers.referer;
     if (origin) {
-        const allowedOrigin = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const allowedOrigins = [
+            process.env.FRONTEND_URL || 'http://localhost:5173',
+            'http://localhost:5173',
+            'http://127.0.0.1:5173'
+        ];
         try {
             const parsedOrigin = new URL(origin).origin;
-            const parsedAllowed = new URL(allowedOrigin).origin;
-            if (parsedOrigin !== parsedAllowed && !allowedOrigin.includes(parsedOrigin)) {
+            const isMatch = allowedOrigins.some(ao => {
+                try {
+                    return new URL(ao).origin === parsedOrigin;
+                } catch {
+                    return false;
+                }
+            });
+            if (!isMatch) {
                 return false;
             }
         } catch {
