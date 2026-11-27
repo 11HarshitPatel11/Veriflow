@@ -1,28 +1,36 @@
 require('dotenv').config();
 const connectDB = require('./config/db');
 const logger = require('./utils/logger');
-const { createEmailWorker, closeQueue } = require('./queues/email.queue');
+const { createEmailWorker, closeQueue: closeEmailQueue } = require('./queues/email.queue');
+const { createReminderWorker, scheduleDailyReminderJob, closeReminderQueue } = require('./queues/reminder.queue');
 const { dispatchEmail } = require('./services/email.service');
 
 logger.info('[Worker] Initializing ORBIT background worker process...');
 
-connectDB().then(() => {
+connectDB().then(async () => {
     logger.info('[Worker] MongoDB connection established');
 
-    const worker = createEmailWorker(async (job) => {
-        logger.info(`[Worker] Processing job ${job.id} (name: ${job.name}) for ${job.data.to}`);
+    // 1. Email queue worker
+    const emailWorker = createEmailWorker(async (job) => {
+        logger.info(`[Worker] Processing email job ${job.id} for ${job.data.to}`);
         return await dispatchEmail(job.data);
     });
 
-    if (worker) {
+    if (emailWorker) {
         logger.info('[Worker] BullMQ email worker listening for jobs');
-    } else {
-        logger.warn('[Worker] BullMQ worker could not be started (check Redis connection)');
+    }
+
+    // 2. Reminder queue worker & repeatable schedule
+    const reminderWorker = createReminderWorker();
+    if (reminderWorker) {
+        logger.info('[Worker] BullMQ reminder worker listening for jobs');
+        await scheduleDailyReminderJob();
     }
 
     const shutdown = async (signal) => {
         logger.info(`[Worker] Received ${signal}. Shutting down gracefully...`);
-        await closeQueue();
+        await closeEmailQueue();
+        await closeReminderQueue();
         process.exit(0);
     };
 
