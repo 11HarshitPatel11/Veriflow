@@ -8,7 +8,9 @@ const rateLimit = require('express-rate-limit');
 const { RedisStore } = require('rate-limit-redis');
 const mongoSanitize = require('express-mongo-sanitize');
 const errorHandler = require('./middlewares/error.middleware');
-const { getRedisClient } = require('./config/redis');
+const AppError = require('./utils/AppError');
+const logger = require('./utils/logger');
+const { getRedisClient, isRedisAvailable } = require('./config/redis');
 
 // Route imports
 const authRoutes = require('./modules/auth/auth.routes');
@@ -30,38 +32,6 @@ app.use((req, res, next) => {
     const requestId = req.headers['x-request-id'] || require('crypto').randomUUID();
     req.id = requestId;
     res.setHeader('x-request-id', requestId);
-    next();
-});
-
-// Central standardized error shape normalizer for all 4xx/5xx responses
-app.use((req, res, next) => {
-    const originalJson = res.json.bind(res);
-    res.json = (body) => {
-        if (res.statusCode >= 400 && body && typeof body === 'object' && !Array.isArray(body)) {
-            const message = body.message || body.error?.message || (res.statusCode >= 500 ? 'Internal Server Error' : 'Request failed');
-            const code = body.error?.code || body.code || (
-                res.statusCode === 400 ? 'BAD_REQUEST' :
-                res.statusCode === 401 ? 'UNAUTHORIZED' :
-                res.statusCode === 403 ? 'FORBIDDEN' :
-                res.statusCode === 404 ? 'NOT_FOUND' :
-                res.statusCode === 409 ? 'CONFLICT' :
-                res.statusCode === 429 ? 'RATE_LIMIT_EXCEEDED' :
-                'INTERNAL_ERROR'
-            );
-            const requestId = req.id || req.headers?.['x-request-id'] || null;
-
-            body.success = false;
-            body.message = message;
-            body.error = {
-                code,
-                message,
-                ...(body.error && typeof body.error === 'object' ? body.error : {}),
-                ...(body.details || body.errors ? { details: body.details || body.errors } : {}),
-                requestId
-            };
-        }
-        return originalJson(body);
-    };
     next();
 });
 
@@ -95,41 +65,45 @@ const createRateLimitStore = (prefix) => {
     }
 };
 
-const rateLimitErrorHandler = (message) => (req, res, next, options) => {
-    res.status(options.statusCode || 429).json({
-        success: false,
-        message,
-        error: {
-            code: 'RATE_LIMIT_EXCEEDED',
-            message,
-            requestId: req.id || null
+// Fail-closed gate: In production, auth routes require an active Redis rate limit store
+const authRateLimitGate = (req, res, next) => {
+    if (process.env.NODE_ENV === 'production') {
+        const client = getRedisClient();
+        if (!client || !isRedisAvailable()) {
+            logger.error('[RateLimit:Auth] Redis rate limit store is unavailable in production. Failing closed with 503.');
+            return next(new AppError('Authentication service temporarily unavailable, please try again shortly', 503, 'SERVICE_UNAVAILABLE'));
         }
-    });
+    }
+    next();
 };
 
 // 5. Rate limiters
 const limiter = rateLimit({
     windowMs: 10 * 60 * 1000, // 10 mins
     max: process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development' ? 5000 : 200,
-    store: createRateLimitStore('global'),
+    store: process.env.NODE_ENV === 'production' ? createRateLimitStore('global') : undefined,
     passOnStoreError: true,
-    handler: rateLimitErrorHandler('Too many requests from this IP, please try again after 10 minutes')
+    handler: (req, res, next, options) => {
+        next(new AppError('Too many requests from this IP, please try again after 10 minutes', options.statusCode || 429, 'RATE_LIMIT_EXCEEDED'));
+    }
 });
 app.use(limiter);
 
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 mins
     max: 10,
-    store: createRateLimitStore('auth'),
-    passOnStoreError: true,
-    handler: rateLimitErrorHandler('Too many authentication attempts, please try again after 15 minutes'),
+    store: process.env.NODE_ENV === 'production' ? createRateLimitStore('auth') : undefined,
+    passOnStoreError: process.env.NODE_ENV !== 'production',
+    handler: (req, res, next, options) => {
+        next(new AppError('Too many authentication attempts, please try again after 15 minutes', options.statusCode || 429, 'RATE_LIMIT_EXCEEDED'));
+    },
     standardHeaders: true,
     legacyHeaders: false,
     skip: (req) => process.env.NODE_ENV === 'test' && !req.headers['x-test-rate-limit']
 });
-app.use('/api/auth/login', authLimiter);
-app.use('/api/auth/register', authLimiter);
-app.use('/api/auth/forgot-password', authLimiter);
+app.use('/api/auth/login', authRateLimitGate, authLimiter);
+app.use('/api/auth/register', authRateLimitGate, authLimiter);
+app.use('/api/auth/forgot-password', authRateLimitGate, authLimiter);
 
 if (process.env.NODE_ENV === 'development') {
     app.use(morgan('dev'));
@@ -152,7 +126,6 @@ app.get('/', (req, res) => {
 });
 
 // 7. 404 handler
-const AppError = require('./utils/AppError');
 app.use((req, res, next) => {
     next(new AppError(`Route ${req.originalUrl} not found`, 404, 'NOT_FOUND'));
 });

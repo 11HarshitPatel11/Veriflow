@@ -1,30 +1,19 @@
 const mongoose = require('mongoose');
-
-const sendForbidden = (res, req, message, code = 'FORBIDDEN') => {
-    return res.status(403).json({
-        success: false,
-        message,
-        error: {
-            code,
-            message,
-            requestId: req.id || req.headers?.['x-request-id'] || null
-        }
-    });
-};
+const AppError = require('../utils/AppError');
 
 const tenantGuard = (req, res, next) => {
     const orgId = req.headers['x-org-id'];
 
     if (!orgId || typeof orgId !== 'string') {
-        return sendForbidden(res, req, 'Organization ID is required in headers (x-org-id)');
+        return next(new AppError('Organization ID is required in headers (x-org-id)', 403, 'FORBIDDEN'));
     }
 
     if (!mongoose.Types.ObjectId.isValid(orgId)) {
-        return sendForbidden(res, req, 'Invalid organization ID format');
+        return next(new AppError('Invalid organization ID format', 403, 'FORBIDDEN'));
     }
 
     if (!req.user || !Array.isArray(req.user.organizations)) {
-        return sendForbidden(res, req, 'Not authorized or no organizations found', 'UNAUTHORIZED');
+        return next(new AppError('Not authorized or no organizations found', 403, 'UNAUTHORIZED'));
     }
 
     const userOrg = req.user.organizations.find(o => {
@@ -33,12 +22,12 @@ const tenantGuard = (req, res, next) => {
     });
 
     if (!userOrg) {
-        return sendForbidden(res, req, 'You do not belong to this organization');
+        return next(new AppError('You do not belong to this organization', 403, 'FORBIDDEN'));
     }
 
     // Reject mismatched URL orgId parameter if present in route params
     if (req.params && req.params.orgId && req.params.orgId.toString() !== orgId) {
-        return sendForbidden(res, req, 'URL orgId parameter does not match active x-org-id header');
+        return next(new AppError('URL orgId parameter does not match active x-org-id header', 403, 'FORBIDDEN'));
     }
 
     req.orgId = orgId;

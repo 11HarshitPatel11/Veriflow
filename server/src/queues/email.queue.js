@@ -13,8 +13,6 @@ const getRedisConnectionOptions = () => {
 
     const redisUrl = process.env.REDIS_URL;
     if (redisUrl) {
-        // Upstash / Render Redis URL (rediss:// or redis://)
-        // BullMQ accepts connection options or an ioredis instance
         const Redis = require('ioredis');
         return new Redis(redisUrl, {
             maxRetriesPerRequest: null,
@@ -55,8 +53,8 @@ const getEmailQueue = () => {
                     type: 'exponential',
                     delay: 2000
                 },
-                removeOnComplete: 100,
-                removeOnFail: 500
+                removeOnComplete: true, // Completed jobs immediately cleaned up
+                removeOnFail: { age: 24 * 3600 } // Failed jobs kept 24 hours for debugging
             }
         });
 
@@ -70,6 +68,19 @@ const getEmailQueue = () => {
         logger.warn(`[BullMQ:EmailQueue] Failed to initialize queue: ${err.message}`);
         return null;
     }
+};
+
+const redactFailedJobData = async (job) => {
+    if (job && job.data && job.data.html && typeof job.updateData === 'function') {
+        const { redactTokens } = require('../services/email.service');
+        const sanitizedHtml = redactTokens(job.data.html);
+        await job.updateData({
+            ...job.data,
+            html: sanitizedHtml
+        });
+        return true;
+    }
+    return false;
 };
 
 const createEmailWorker = (processor) => {
@@ -91,8 +102,15 @@ const createEmailWorker = (processor) => {
             logger.info(`[BullMQ:EmailWorker] Job ${job.id} (${job.name}) completed successfully`);
         });
 
-        emailWorker.on('failed', (job, err) => {
+        emailWorker.on('failed', async (job, err) => {
             logger.error(`[BullMQ:EmailWorker] Job ${job?.id} (${job?.name}) failed: ${err.message}`);
+            // Redact sensitive action-link tokens from failed job stored data
+            try {
+                await redactFailedJobData(job);
+                logger.info(`[BullMQ:EmailWorker] Redacted tokens from failed job ${job?.id} data`);
+            } catch (redactErr) {
+                logger.warn(`[BullMQ:EmailWorker] Could not redact tokens on failed job ${job?.id}: ${redactErr.message}`);
+            }
         });
 
         emailWorker.on('error', (err) => {
@@ -122,5 +140,6 @@ module.exports = {
     QUEUE_NAME,
     getEmailQueue,
     createEmailWorker,
+    redactFailedJobData,
     closeQueue
 };

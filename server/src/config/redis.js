@@ -47,6 +47,10 @@ const initRedis = () => {
             logger.info('[Redis] Connected successfully');
         });
 
+        redisClient.on('ready', () => {
+            isConnected = true;
+        });
+
         redisClient.on('error', (err) => {
             isConnected = false;
             logger.warn(`[Redis] Connection warning: ${err.message}`);
@@ -76,11 +80,17 @@ const getRedisClient = () => {
 };
 
 const isRedisAvailable = () => {
-    return isConnected && redisClient && redisClient.status === 'ready';
+    return isConnected && redisClient && (redisClient.status === 'ready' || redisClient.status === 'connect');
+};
+
+const _setRedisClientForTesting = (mockClient, connected = false) => {
+    redisClient = mockClient;
+    isConnected = connected;
 };
 
 module.exports = {
     initRedis,
     getRedisClient,
-    isRedisAvailable
+    isRedisAvailable,
+    _setRedisClientForTesting
 };

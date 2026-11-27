@@ -8,6 +8,19 @@ const { getEmailQueue } = require('../queues/email.queue');
 
 let resendClient = null;
 
+// In-memory idempotency cache for direct dispatch mode (fallback/dev/test)
+const directIdempotencyCache = new Map();
+const IDEMPOTENCY_TTL_MS = 15 * 60 * 1000; // 15 minutes
+
+const cleanupIdempotencyCache = () => {
+    const now = Date.now();
+    for (const [key, timestamp] of directIdempotencyCache.entries()) {
+        if (now - timestamp > IDEMPOTENCY_TTL_MS) {
+            directIdempotencyCache.delete(key);
+        }
+    }
+};
+
 const getResendClient = () => {
     if (!resendClient) {
         const apiKey = process.env.RESEND_API_KEY || process.env.EMAIL_PROVIDER_API_KEY;
@@ -22,12 +35,10 @@ const getDriver = () => {
     if (process.env.EMAIL_DRIVER) {
         return process.env.EMAIL_DRIVER.toLowerCase();
     }
-    if (process.env.RESEND_API_KEY || process.env.EMAIL_PROVIDER_API_KEY) {
-        return 'resend';
-    }
     if (process.env.NODE_ENV === 'production') {
         return 'resend';
     }
+    // Default development driver is 'log'
     return 'log';
 };
 
@@ -38,10 +49,29 @@ const redactTokens = (str) => {
         .replace(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/g, '[REDACTED_JWT]');
 };
 
+const generateIdempotencyKey = (to, subject, html, customKey) => {
+    if (customKey) return `email:${customKey}`;
+    const hash = crypto.createHash('sha256')
+        .update(`${to}:${subject}:${html}`)
+        .digest('hex')
+        .substring(0, 32);
+    return `email:${to}:${hash}`;
+};
+
 /**
  * Direct email dispatcher executing the configured driver
  */
-const dispatchEmail = async ({ to, subject, html }) => {
+const dispatchEmail = async ({ to, subject, html, idempotencyKey }) => {
+    // Idempotency check for direct dispatch
+    if (idempotencyKey) {
+        cleanupIdempotencyCache();
+        if (directIdempotencyCache.has(idempotencyKey)) {
+            logger.info(`[Email] Deduplicated send request for idempotency key: ${idempotencyKey}`);
+            return { id: idempotencyKey, status: 'deduplicated', driver: 'idempotent' };
+        }
+        directIdempotencyCache.set(idempotencyKey, Date.now());
+    }
+
     const driver = getDriver();
     const fromEmail = process.env.EMAIL_FROM || 'noreply@orbit.com';
 
@@ -106,26 +136,36 @@ const dispatchEmailViaLog = ({ to, subject, html }) => {
 };
 
 /**
- * Top-level sendEmail: enqueues via BullMQ if available, otherwise dispatches directly
+ * Top-level sendEmail: generates idempotency key, enqueues via BullMQ if available, otherwise dispatches directly
  */
-const sendEmail = async (to, subject, html) => {
-    if (process.env.NODE_ENV === 'test') {
-        return { messageId: 'test-mock-id', status: 'mocked' };
+const sendEmail = async (to, subject, html, options = {}) => {
+    const idempotencyKey = options.idempotencyKey
+        ? generateIdempotencyKey(to, subject, html, options.idempotencyKey)
+        : generateIdempotencyKey(to, subject, html);
+
+    if (process.env.NODE_ENV === 'test' && !options.forceSend) {
+        // Idempotency check in test mode
+        if (directIdempotencyCache.has(idempotencyKey)) {
+            return { messageId: idempotencyKey, status: 'deduplicated' };
+        }
+        directIdempotencyCache.set(idempotencyKey, Date.now());
+        return { messageId: 'test-mock-id', status: 'mocked', idempotencyKey };
     }
 
     const queue = getEmailQueue();
     if (queue) {
         try {
-            const job = await queue.add('sendEmail', { to, subject, html });
-            logger.info(`[EmailQueue] Enqueued email job ${job.id} for ${to}`);
-            return { jobId: job.id, status: 'enqueued' };
+            // Using BullMQ jobId for guaranteed at-most-once delivery / deduplication
+            const job = await queue.add('sendEmail', { to, subject, html, idempotencyKey }, { jobId: idempotencyKey });
+            logger.info(`[EmailQueue] Enqueued email job ${job.id} for ${to} (idempotency: ${idempotencyKey})`);
+            return { jobId: job.id, status: 'enqueued', idempotencyKey };
         } catch (err) {
             logger.warn(`[EmailQueue] Failed to enqueue job: ${err.message}. Falling back to direct dispatch.`);
         }
     }
 
     // Direct dispatch fallback if queue is not initialized or failed
-    return dispatchEmail({ to, subject, html });
+    return dispatchEmail({ to, subject, html, idempotencyKey });
 };
 
 const generateApprovalToken = async (workflowId, level, action, userId, ttlMs = 7 * 24 * 60 * 60 * 1000) => {
@@ -163,51 +203,69 @@ const sendApprovalRequestEmail = async (to, user, workflow, level) => {
 
     const html = templates.getApprovalRequestTemplate(user, workflow, approveUrl, rejectUrl, appUrl);
 
-    return sendEmail(to, `Action Required: ${workflow.title}`, html);
+    return sendEmail(to, `Action Required: ${workflow.title}`, html, {
+        idempotencyKey: `approval-req:${workflow._id}:${level}:${user._id}`
+    });
 };
 
 const sendApprovalConfirmedEmail = async (to, user, workflow, action) => {
     const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     const html = templates.getApprovalConfirmedTemplate(user, workflow, appUrl, action);
-    return sendEmail(to, `Workflow ${action === 'APPROVE' ? 'Approved' : 'Rejected'}: ${workflow.title}`, html);
+    return sendEmail(to, `Workflow ${action === 'APPROVE' ? 'Approved' : 'Rejected'}: ${workflow.title}`, html, {
+        idempotencyKey: `approval-conf:${workflow._id}:${action}`
+    });
 };
 
 const sendReminderEmail = async (to, user, workflow) => {
     const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     const html = templates.getReminderTemplate(user, workflow, appUrl);
-    return sendEmail(to, `Reminder: Pending Action Required for ${workflow.title}`, html);
+    return sendEmail(to, `Reminder: Pending Action Required for ${workflow.title}`, html, {
+        idempotencyKey: `reminder:${workflow._id}:${user._id}:${new Date().toISOString().slice(0, 10)}`
+    });
 };
 
 const sendPasswordResetEmail = async (to, user, token) => {
     const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     const resetUrl = `${appUrl}/reset-password?token=${token}`;
     const html = templates.getPasswordResetTemplate(user, resetUrl);
-    return sendEmail(to, 'Password Reset Request', html);
+    return sendEmail(to, 'Password Reset Request', html, {
+        idempotencyKey: `pw-reset:${user._id}:${token.slice(-16)}`
+    });
 };
 
 const sendInvitationEmail = async (to, orgName, token) => {
     const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     const inviteUrl = `${appUrl}/join?token=${token}`;
     const html = templates.getInvitationTemplate(to, orgName, inviteUrl);
-    return sendEmail(to, `You are invited to join ${orgName}`, html);
+    return sendEmail(to, `You are invited to join ${orgName}`, html, {
+        idempotencyKey: `invite:${to}:${token.slice(-16)}`
+    });
 };
 
 const sendOrganizationInviteEmail = async (to, { orgName, adminName, role, token }) => {
     const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     const inviteUrl = `${appUrl}/join?token=${token}`;
     const html = templates.getRealInvitationTemplate(orgName, adminName, role, inviteUrl);
-    return sendEmail(to, `You are invited to join ${orgName}`, html);
+    return sendEmail(to, `You are invited to join ${orgName}`, html, {
+        idempotencyKey: `org-invite:${to}:${token.slice(-16)}`
+    });
+};
+
+const _clearIdempotencyCacheForTesting = () => {
+    directIdempotencyCache.clear();
 };
 
 module.exports = {
     sendEmail,
     dispatchEmail,
     redactTokens,
+    generateIdempotencyKey,
     generateApprovalToken,
     sendApprovalRequestEmail,
     sendApprovalConfirmedEmail,
     sendReminderEmail,
     sendPasswordResetEmail,
     sendInvitationEmail,
-    sendOrganizationInviteEmail
+    sendOrganizationInviteEmail,
+    _clearIdempotencyCacheForTesting
 };
