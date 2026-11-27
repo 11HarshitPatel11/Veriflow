@@ -4,10 +4,11 @@ const connectDB = require('./config/db');
 const logger = require('./utils/logger');
 const { initSocket } = require('./socket');
 const { initCronJobs } = require('./jobs/cron');
+const { gracefulShutdown } = require('./utils/shutdown');
 
 const PORT = process.env.PORT || 5000;
 const server = http.createServer(app);
-initSocket(server);
+const io = initSocket(server);
 
 connectDB().then(() => {
     initCronJobs(); // Initialize background routines
@@ -18,6 +19,14 @@ connectDB().then(() => {
             logger.info(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
         });
     }
+
+    const handleSignal = (signal) => {
+        logger.info(`[Process] Received ${signal}. Initiating graceful shutdown...`);
+        gracefulShutdown({ server, io, exitProcess: true });
+    };
+
+    process.on('SIGTERM', () => handleSignal('SIGTERM'));
+    process.on('SIGINT', () => handleSignal('SIGINT'));
 });
 
 module.exports = app;

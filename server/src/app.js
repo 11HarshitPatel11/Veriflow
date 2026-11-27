@@ -7,10 +7,12 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { RedisStore } = require('rate-limit-redis');
 const mongoSanitize = require('express-mongo-sanitize');
+const mongoose = require('mongoose');
 const errorHandler = require('./middlewares/error.middleware');
 const AppError = require('./utils/AppError');
 const logger = require('./utils/logger');
 const { getRedisClient, isRedisAvailable } = require('./config/redis');
+const { getIsShuttingDown } = require('./utils/shutdown');
 
 // Route imports
 const authRoutes = require('./modules/auth/auth.routes');
@@ -26,6 +28,15 @@ const app = express();
 
 // Configure trust proxy for reverse proxies (Render, AWS ALB, Nginx) so express-rate-limit resolves real client IP
 app.set('trust proxy', 1);
+
+// Shutdown guard: return 503 if server shutdown has initiated
+app.use((req, res, next) => {
+    if (getIsShuttingDown()) {
+        res.setHeader('Connection', 'close');
+        return next(new AppError('Server is shutting down, please try again shortly', 503, 'SERVER_SHUTTING_DOWN'));
+    }
+    next();
+});
 
 // Request ID middleware (must be first)
 app.use((req, res, next) => {
@@ -108,6 +119,43 @@ app.use('/api/auth/forgot-password', authRateLimitGate, authLimiter);
 if (process.env.NODE_ENV === 'development') {
     app.use(morgan('dev'));
 }
+
+// Liveness Probe (GET /health)
+app.get('/health', (req, res) => {
+    res.status(200).json({
+        status: 'healthy',
+        uptime: process.uptime(),
+        timestamp: new Date().toISOString()
+    });
+});
+
+// Readiness Probe (GET /ready) - Checks MongoDB and Redis
+app.get('/ready', (req, res) => {
+    const isMongoConnected = mongoose.connection.readyState === 1;
+    const redisAvailable = isRedisAvailable();
+    const redisRequired = process.env.NODE_ENV === 'production';
+
+    const isReady = isMongoConnected && (!redisRequired || redisAvailable);
+
+    const checks = {
+        database: isMongoConnected ? 'connected' : 'disconnected',
+        redis: redisAvailable ? 'connected' : (redisRequired ? 'disconnected' : 'optional')
+    };
+
+    if (isReady) {
+        res.status(200).json({
+            status: 'ready',
+            checks,
+            timestamp: new Date().toISOString()
+        });
+    } else {
+        res.status(503).json({
+            status: 'not_ready',
+            checks,
+            timestamp: new Date().toISOString()
+        });
+    }
+});
 
 // 6. Routes
 app.use('/api/auth', authRoutes);
