@@ -8,6 +8,7 @@ const Invite = require('../src/modules/invite/invite.model');
 const { connectDB, clearDB, closeDB, createOrg } = require('./helpers');
 const { generateAccessToken } = require('../src/modules/auth/token.service');
 const Session = require('../src/modules/auth/session.model');
+const { _getTestEmailQueue, _clearTestEmailQueue } = require('../src/services/email.service');
 
 describe('STEP 2: Email Verification & Migration', () => {
     let verifiedUser;
@@ -22,6 +23,7 @@ describe('STEP 2: Email Verification & Migration', () => {
 
     beforeEach(async () => {
         await clearDB();
+        _clearTestEmailQueue();
 
         testOrg = await createOrg('Verification Test Org');
 
@@ -62,7 +64,7 @@ describe('STEP 2: Email Verification & Migration', () => {
         await closeDB();
     });
 
-    it('registration creates user with emailVerifiedAt = null and sets verification token', async () => {
+    it('registration creates user with emailVerifiedAt = null, dispatches token via email queue, and sets hash in DB', async () => {
         const res = await request(app)
             .post('/api/auth/register')
             .send({
@@ -72,21 +74,44 @@ describe('STEP 2: Email Verification & Migration', () => {
             });
 
         expect(res.status).toBe(201);
+        expect(res.body.emailVerifiedAt).toBeNull();
+
+        // Verification token was dispatched via email queue
+        const emailQueue = _getTestEmailQueue();
+        const emailItem = emailQueue.find(e => e.to === 'newuser@orbit.local');
+        expect(emailItem).toBeDefined();
+
+        const match = emailItem.html.match(/token=([a-f0-9]+)/);
+        expect(match).toBeTruthy();
+        const rawToken = match[1];
+
+        // Raw token is NEVER stored in database plaintext - only SHA-256 hash
         const user = await User.findById(res.body._id).select('+emailVerificationToken +emailVerificationExpires');
         expect(user.emailVerifiedAt).toBeNull();
-        expect(user.emailVerificationToken).toBeDefined();
+        const expectedHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+        expect(user.emailVerificationToken).toBe(expectedHash);
         expect(user.emailVerificationExpires).toBeDefined();
         expect(user.emailVerificationExpires.getTime()).toBeGreaterThan(Date.now());
     });
 
-    it('POST /auth/verify-email successfully verifies account with valid token', async () => {
-        const rawToken = crypto.randomBytes(32).toString('hex');
-        const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    it('POST /auth/verify-email successfully verifies account using the token read from email log/queue', async () => {
+        // Register user
+        const regRes = await request(app)
+            .post('/api/auth/register')
+            .send({
+                name: 'Verifiable User',
+                email: 'verifiable@orbit.local',
+                password: 'Password123!'
+            });
+        expect(regRes.status).toBe(201);
 
-        unverifiedUser.emailVerificationToken = tokenHash;
-        unverifiedUser.emailVerificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
-        await unverifiedUser.save();
+        // Read token from email queue
+        const emailQueue = _getTestEmailQueue();
+        const emailItem = emailQueue.find(e => e.to === 'verifiable@orbit.local');
+        expect(emailItem).toBeDefined();
+        const rawToken = emailItem.html.match(/token=([a-f0-9]+)/)[1];
 
+        // Verify account via endpoint
         const res = await request(app)
             .post('/api/auth/verify-email')
             .send({ token: rawToken });
@@ -94,18 +119,30 @@ describe('STEP 2: Email Verification & Migration', () => {
         expect(res.status).toBe(200);
         expect(res.body.success).toBe(true);
 
-        const updated = await User.findById(unverifiedUser._id);
+        const updated = await User.findById(regRes.body._id);
         expect(updated.emailVerifiedAt).not.toBeNull();
         expect(updated.emailVerificationToken).toBeUndefined();
     });
 
     it('POST /auth/verify-email rejects expired or invalid tokens with 400', async () => {
-        const rawToken = crypto.randomBytes(32).toString('hex');
-        const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+        // Register user to generate a real token
+        const regRes = await request(app)
+            .post('/api/auth/register')
+            .send({
+                name: 'Expired Target',
+                email: 'expired@orbit.local',
+                password: 'Password123!'
+            });
+        expect(regRes.status).toBe(201);
 
-        unverifiedUser.emailVerificationToken = tokenHash;
-        unverifiedUser.emailVerificationExpires = new Date(Date.now() - 1000); // Expired
-        await unverifiedUser.save();
+        const emailQueue = _getTestEmailQueue();
+        const emailItem = emailQueue.find(e => e.to === 'expired@orbit.local');
+        const rawToken = emailItem.html.match(/token=([a-f0-9]+)/)[1];
+
+        // Expire the token in DB
+        await User.findByIdAndUpdate(regRes.body._id, {
+            emailVerificationExpires: new Date(Date.now() - 1000)
+        });
 
         const res = await request(app)
             .post('/api/auth/verify-email')
@@ -113,6 +150,14 @@ describe('STEP 2: Email Verification & Migration', () => {
 
         expect(res.status).toBe(400);
         expect(res.body.error.code).toBe('INVALID_OR_EXPIRED_VERIFICATION_TOKEN');
+
+        // Invalid fake token is also rejected
+        const fakeRes = await request(app)
+            .post('/api/auth/verify-email')
+            .send({ token: 'completely_bogus_token_12345' });
+
+        expect(fakeRes.status).toBe(400);
+        expect(fakeRes.body.error.code).toBe('INVALID_OR_EXPIRED_VERIFICATION_TOKEN');
     });
 
     it('POST /auth/resend-verification returns generic 200 response and updates token', async () => {
@@ -122,6 +167,11 @@ describe('STEP 2: Email Verification & Migration', () => {
 
         expect(res.status).toBe(200);
         expect(res.body.success).toBe(true);
+
+        // Token was dispatched to email queue
+        const emailQueue = _getTestEmailQueue();
+        const emailItem = emailQueue.find(e => e.to === unverifiedUser.email);
+        expect(emailItem).toBeDefined();
 
         // Unknown email also returns 200 (prevents user enumeration)
         const unknownRes = await request(app)
@@ -171,6 +221,54 @@ describe('STEP 2: Email Verification & Migration', () => {
 
         expect(acceptRes.status).toBe(403);
         expect(acceptRes.body.error.code).toBe('EMAIL_NOT_VERIFIED');
+    });
+
+    it('dummy token returned by registering an existing email is rejected by protect (401) and by /auth/refresh', async () => {
+        // 1. Attempt to register with an existing user's email
+        const res = await request(app)
+            .post('/api/auth/register')
+            .send({
+                name: 'Imposter User',
+                email: verifiedUser.email,
+                password: 'DifferentPassword123!'
+            });
+
+        // Anti-enumeration returns identical 201 response with dummy token
+        expect(res.status).toBe(201);
+        expect(res.body).toHaveProperty('token');
+        const dummyToken = res.body.token;
+
+        // 2. protect middleware must reject the dummy token with 401
+        const protectRes = await request(app)
+            .get('/api/auth/me')
+            .set('Authorization', `Bearer ${dummyToken}`);
+
+        expect(protectRes.status).toBe(401);
+        expect(protectRes.body.error.code).toBe('UNAUTHORIZED');
+
+        // Another protected route also rejects with 401
+        const sessionsRes = await request(app)
+            .get('/api/auth/sessions')
+            .set('Authorization', `Bearer ${dummyToken}`);
+
+        expect(sessionsRes.status).toBe(401);
+        expect(sessionsRes.body.error.code).toBe('UNAUTHORIZED');
+
+        // 3. /auth/refresh must reject the dummy token
+        const refreshWithHeaderRes = await request(app)
+            .post('/api/auth/refresh')
+            .set('Authorization', `Bearer ${dummyToken}`)
+            .set('X-Requested-With', 'XMLHttpRequest');
+
+        expect(refreshWithHeaderRes.status).toBe(401);
+
+        // Refresh with cookie set to dummy token must also be rejected
+        const refreshWithCookieRes = await request(app)
+            .post('/api/auth/refresh')
+            .set('Cookie', [`orbit_refresh_token=${dummyToken}`])
+            .set('X-Requested-With', 'XMLHttpRequest');
+
+        expect(refreshWithCookieRes.status).toBe(401);
     });
 
     it('migrate-002: dry-run reports planned backfill, real run updates users, and second run is idempotent', async () => {

@@ -150,6 +150,7 @@ const sendEmail = async (to, subject, html, options = {}) => {
         : generateIdempotencyKey(to, subject, html);
 
     if (process.env.NODE_ENV === 'test' && !options.forceSend) {
+        testEmailQueue.push({ to, subject, html, options, idempotencyKey });
         // Idempotency check in test mode
         if (directIdempotencyCache.has(idempotencyKey)) {
             return { messageId: idempotencyKey, status: 'deduplicated' };
@@ -327,8 +328,13 @@ const sendRegistrationAttemptEmail = async (to, { name, time, ip }) => {
     });
 };
 
+let testEmailQueue = [];
+const _getTestEmailQueue = () => testEmailQueue;
+const _clearTestEmailQueue = () => { testEmailQueue = []; };
+
 const _clearIdempotencyCacheForTesting = () => {
     directIdempotencyCache.clear();
+    testEmailQueue = [];
 };
 
 module.exports = {
@@ -347,5 +353,7 @@ module.exports = {
     sendNewDeviceLoginEmail,
     sendPasswordChangedEmail,
     sendRegistrationAttemptEmail,
-    _clearIdempotencyCacheForTesting
+    _clearIdempotencyCacheForTesting,
+    _getTestEmailQueue,
+    _clearTestEmailQueue
 };

@@ -90,7 +90,7 @@ describe('Health, Readiness & Graceful Shutdown (Step 4)', () => {
         const shutdownPromise = gracefulShutdown({
             server: testServer,
             timeoutMs: 5000,
-            exitProcess: false
+            terminateProcess: false
         });
 
         // 3. A new request arriving after server.close should fail/refuse

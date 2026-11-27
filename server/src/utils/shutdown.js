@@ -11,7 +11,8 @@ const setIsShuttingDownForTesting = (val) => {
     isShuttingDown = val;
 };
 
-const gracefulShutdown = async ({ server, io, timeoutMs = 10000, exitProcess = true } = {}) => {
+const gracefulShutdown = async ({ server, io, timeoutMs = 10000, terminateProcess = true, exitProcess } = {}) => {
+    const shouldTerminate = exitProcess !== undefined ? exitProcess : terminateProcess;
     if (isShuttingDown) return;
     isShuttingDown = true;
     logger.info('[Shutdown] Graceful shutdown sequence initiated...');
@@ -19,7 +20,7 @@ const gracefulShutdown = async ({ server, io, timeoutMs = 10000, exitProcess = t
     // 10s hard timeout to guarantee termination
     const hardTimeoutTimer = setTimeout(() => {
         logger.error('[Shutdown] Forced shutdown after hard timeout');
-        if (exitProcess) process.exit(1);
+        if (shouldTerminate) process.exit(1);
     }, timeoutMs);
     if (hardTimeoutTimer.unref) hardTimeoutTimer.unref();
 
@@ -60,13 +61,13 @@ const gracefulShutdown = async ({ server, io, timeoutMs = 10000, exitProcess = t
         clearTimeout(hardTimeoutTimer);
         logger.info('[Shutdown] Graceful shutdown completed cleanly');
 
-        if (exitProcess) {
+        if (shouldTerminate) {
             process.exit(0);
         }
     } catch (err) {
         logger.error(`[Shutdown] Error during graceful shutdown: ${err.message}`);
         clearTimeout(hardTimeoutTimer);
-        if (exitProcess) process.exit(1);
+        if (shouldTerminate) process.exit(1);
     }
 };
 
