@@ -6,10 +6,9 @@ exports.createEvent = async (req, res) => {
 
         const {
             title, description, type, timezone,
-            attendees, meetingLink, location, recurrence, reminders, visibility
+            attendees, meetingLink, location, recurrence, reminders, visibility,
+            startTime, endTime
         } = req.body;
-        const startTime = req.body.startTime || req.body.start;
-        const endTime = req.body.endTime || req.body.end;
 
         // Basic validation
         if (new Date(endTime) <= new Date(startTime)) {
@@ -60,7 +59,7 @@ exports.createEvent = async (req, res) => {
 exports.getEvents = async (req, res) => {
     try {
         const orgId = req.orgId;
-        const { start, end } = req.query; // optional date filters
+        const { startTime, endTime } = req.query; // optional date filters
 
         let query = { orgId };
 
@@ -72,9 +71,9 @@ exports.getEvents = async (req, res) => {
             { createdBy: req.user.id }
         ];
 
-        if (start && end) {
-            query.startTime = { $gte: new Date(start) };
-            query.endTime = { $lte: new Date(end) };
+        if (startTime && endTime) {
+            query.startTime = { $gte: new Date(startTime) };
+            query.endTime = { $lte: new Date(endTime) };
         }
 
         const events = await Event.find(query)

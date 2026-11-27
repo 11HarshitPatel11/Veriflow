@@ -103,6 +103,19 @@ describe('STEP 7: Strict Zod Validation Across All Modules', () => {
         expect(res.body.success).toBe(false);
     });
 
+    it('Module 6 (Role): rejects role with invalid permission module or empty actions with 400', async () => {
+        const res = await request(app)
+            .post('/api/roles')
+            .set(headers)
+            .send({
+                name: 'BadPermRole',
+                permissions: [{ module: 'NON_EXISTENT_MODULE', actions: ['READ'] }]
+            });
+
+        expect(res.status).toBe(400);
+        expect(res.body.success).toBe(false);
+    });
+
     it('Module 7 (Communication): rejects announcement with invalid priority or unknown keys', async () => {
         const res = await request(app)
             .post('/api/communication/announcements')
@@ -118,12 +131,53 @@ describe('STEP 7: Strict Zod Validation Across All Modules', () => {
         expect(res.body.success).toBe(false);
     });
 
+    it('Module 7 (Communication): rejects announcement with non-canonical uppercase priority URGENT with 400', async () => {
+        const res = await request(app)
+            .post('/api/communication/announcements')
+            .set(headers)
+            .send({
+                title: 'Announcement',
+                content: 'Some content',
+                priority: 'URGENT'
+            });
+
+        expect(res.status).toBe(400);
+        expect(res.body.success).toBe(false);
+    });
+
+    it('Module 7 (Communication): rejects channel creation with non-canonical isPrivate key with 400', async () => {
+        const res = await request(app)
+            .post('/api/communication/channels')
+            .set(headers)
+            .send({
+                name: 'secret-channel',
+                isPrivate: true
+            });
+
+        expect(res.status).toBe(400);
+        expect(res.body.success).toBe(false);
+    });
+
     it('Module 8 (Calendar): rejects event creation with missing start/end dates', async () => {
         const res = await request(app)
             .post('/api/calendar')
             .set(headers)
             .send({
                 title: 'Team Sync'
+            });
+
+        expect(res.status).toBe(400);
+        expect(res.body.success).toBe(false);
+    });
+
+    it('Module 8 (Calendar): rejects event creation using old non-canonical start/end keys with 400', async () => {
+        const res = await request(app)
+            .post('/api/calendar')
+            .set(headers)
+            .send({
+                title: 'Legacy Sync',
+                start: '2026-12-01T10:00:00.000Z',
+                end: '2026-12-01T11:00:00.000Z'
             });
 
         expect(res.status).toBe(400);
