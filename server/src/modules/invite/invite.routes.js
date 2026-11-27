@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router({ mergeParams: true });
 const inviteController = require('./invite.controller');
-const { protect, restrictTo } = require('../../middlewares/auth.middleware');
+const { protect, restrictTo, requireVerifiedEmail } = require('../../middlewares/auth.middleware');
 const { tenantGuard } = require('../../middlewares/tenant.middleware');
 const validate = require('../../middlewares/validate.middleware');
 const {
@@ -17,12 +17,17 @@ router.get('/:token/validate', validate(validateTokenSchema), inviteController.v
 // Protected routes (require user to be logged in)
 router.use(protect);
 
-// Accept invite (user must be logged in, email must match)
-router.post('/accept', validate(acceptInviteSchema), inviteController.acceptInvite);
+// Accept invite (user must be logged in and email verified, email must match)
+router.post('/accept', requireVerifiedEmail, validate(acceptInviteSchema), inviteController.acceptInvite);
+router.post('/:token/accept', requireVerifiedEmail, (req, res, next) => {
+    req.body = req.body || {};
+    req.body.token = req.params.token;
+    inviteController.acceptInvite(req, res, next);
+});
 
-// Organization specific routes (require ADMIN role)
+// Organization specific routes (require ADMIN role and verified email)
 // Note: mergeParams allows us to access orgId from /api/orgs/:orgId/invites
-router.use(tenantGuard, restrictTo('ADMIN'));
+router.use(tenantGuard, restrictTo('ADMIN'), requireVerifiedEmail);
 
 router.post('/', validate(inviteMemberSchema), inviteController.inviteMember);
 router.get('/', inviteController.getOrganizationInvites);

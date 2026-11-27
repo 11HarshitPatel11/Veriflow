@@ -57,4 +57,11 @@ const restrictTo = (...roles) => {
     };
 };
 
-module.exports = { protect, restrictTo };
+const requireVerifiedEmail = (req, res, next) => {
+    if (!req.user || !req.user.emailVerifiedAt) {
+        return next(new AppError('Please verify your email address to perform this action', 403, 'EMAIL_NOT_VERIFIED'));
+    }
+    next();
+};
+
+module.exports = { protect, restrictTo, requireVerifiedEmail };

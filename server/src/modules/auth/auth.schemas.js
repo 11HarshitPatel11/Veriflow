@@ -49,11 +49,25 @@ const getUsersSchema = z.object({
     }).optional()
 });
 
+const verifyEmailSchema = z.object({
+    body: z.object({
+        token: z.string().min(1, 'Token is required').max(512)
+    }).strict()
+});
+
+const resendVerificationSchema = z.object({
+    body: z.object({
+        email: z.string().trim().email('Invalid email address').max(255)
+    }).strict()
+});
+
 module.exports = {
     registerSchema,
     loginSchema,
     forgotPasswordSchema,
     resetPasswordSchema,
     updateProfileSchema,
-    getUsersSchema
+    getUsersSchema,
+    verifyEmailSchema,
+    resendVerificationSchema
 };

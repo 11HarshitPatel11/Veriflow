@@ -5,7 +5,7 @@ const Session = require('./session.model');
 const Organization = require('../organization/organization.model');
 const AppError = require('../../utils/AppError');
 const logger = require('../../utils/logger');
-const { sendPasswordResetEmail } = require('../../services/email.service');
+const { sendPasswordResetEmail, sendVerificationEmail } = require('../../services/email.service');
 const {
     hashToken,
     generateAccessToken,
@@ -51,12 +51,26 @@ const register = async (req, res, next) => {
             }
         }
 
+        const rawVerificationToken = crypto.randomBytes(32).toString('hex');
+        const emailVerificationToken = crypto.createHash('sha256').update(rawVerificationToken).digest('hex');
+        const emailVerificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
         const user = await User.create({
             name,
             email,
             password,
+            emailVerifiedAt: null,
+            emailVerificationToken,
+            emailVerificationExpires,
             organizations: org ? [{ orgId: org._id, role: 'ADMIN' }] : []
         });
+
+        // Queue verification email asynchronously
+        try {
+            await sendVerificationEmail(user.email, { name: user.name, token: rawVerificationToken });
+        } catch (emailErr) {
+            logger.error(`Failed to send verification email on register: ${emailErr.message}`);
+        }
 
         const populatedUser = await User.findById(user._id).populate('organizations.orgId');
         const { session, rawRefreshToken } = await createSession(populatedUser._id, req);
@@ -382,6 +396,68 @@ const revokeSession = async (req, res, next) => {
     }
 };
 
+const verifyEmail = async (req, res, next) => {
+    try {
+        const { token } = req.body;
+        const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+
+        const user = await User.findOne({
+            emailVerificationToken: tokenHash,
+            emailVerificationExpires: { $gt: new Date() }
+        });
+
+        if (!user) {
+            return next(new AppError('Invalid or expired verification token', 400, 'INVALID_OR_EXPIRED_VERIFICATION_TOKEN'));
+        }
+
+        user.emailVerifiedAt = new Date();
+        user.emailVerificationToken = undefined;
+        user.emailVerificationExpires = undefined;
+        await user.save();
+
+        res.status(200).json({
+            success: true,
+            message: 'Email verified successfully',
+            user: {
+                _id: user._id,
+                name: user.name,
+                email: user.email,
+                emailVerifiedAt: user.emailVerifiedAt
+            }
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const resendVerification = async (req, res, next) => {
+    try {
+        const { email } = req.body;
+        const user = await User.findOne({ email });
+
+        if (user && !user.emailVerifiedAt) {
+            const rawToken = crypto.randomBytes(32).toString('hex');
+            user.emailVerificationToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+            user.emailVerificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+            await user.save();
+
+            try {
+                await sendVerificationEmail(user.email, { name: user.name, token: rawToken });
+            } catch (err) {
+                logger.error(`Failed to send verification email: ${err.message}`);
+            }
+        }
+
+        // Generic response always (no user enumeration)
+        res.status(200).json({
+            success: true,
+            message: 'If an unverified account exists with this email, a verification link has been sent.'
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
     register,
     login,
@@ -394,5 +470,7 @@ module.exports = {
     logout,
     logoutAll,
     getSessions,
-    revokeSession
+    revokeSession,
+    verifyEmail,
+    resendVerification
 };

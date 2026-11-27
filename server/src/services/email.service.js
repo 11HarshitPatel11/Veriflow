@@ -251,6 +251,25 @@ const sendOrganizationInviteEmail = async (to, { orgName, adminName, role, token
     });
 };
 
+const sendVerificationEmail = async (to, { name, token }) => {
+    const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const verifyUrl = `${appUrl}/verify-email?token=${token}`;
+    const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <h2 style="color: #0f172a;">Verify your email address</h2>
+        <p>Hello ${name || 'there'},</p>
+        <p>Welcome to ORBIT. Please verify your email address to unlock full access to workspaces and invitations.</p>
+        <div style="margin: 25px 0;">
+            <a href="${verifyUrl}" style="background-color: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Verify Email</a>
+        </div>
+        <p style="color: #64748b; font-size: 14px;">This link will expire in 24 hours. If you did not create an ORBIT account, please ignore this email.</p>
+    </div>
+    `;
+    return sendEmail(to, 'Verify your email address - ORBIT', html, {
+        idempotencyKey: `verify:${to}:${token.slice(-16)}`
+    });
+};
+
 const _clearIdempotencyCacheForTesting = () => {
     directIdempotencyCache.clear();
 };
@@ -267,5 +286,6 @@ module.exports = {
     sendPasswordResetEmail,
     sendInvitationEmail,
     sendOrganizationInviteEmail,
+    sendVerificationEmail,
     _clearIdempotencyCacheForTesting
 };
