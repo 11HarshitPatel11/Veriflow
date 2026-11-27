@@ -12,6 +12,7 @@ const protect = async (req, res, next) => {
     if (!token) {
         const err = new Error('Not authorized, no token');
         err.statusCode = 401;
+        err.code = 'UNAUTHORIZED';
         return next(err);
     }
 
@@ -22,6 +23,7 @@ const protect = async (req, res, next) => {
         if (!req.user || !req.user.isActive) {
             const err = new Error('User not found or inactive');
             err.statusCode = 401;
+            err.code = 'UNAUTHORIZED';
             return next(err);
         }
 
@@ -29,6 +31,7 @@ const protect = async (req, res, next) => {
     } catch (error) {
         const err = new Error('Not authorized, token failed');
         err.statusCode = 401;
+        err.code = 'UNAUTHORIZED';
         return next(err);
     }
 };
@@ -37,7 +40,16 @@ const restrictTo = (...roles) => {
     return (req, res, next) => {
         const checkRole = () => {
             if (!roles.includes(req.userRole)) {
-                return res.status(403).json({ message: 'You do not have permission to perform this action' });
+                const message = 'You do not have permission to perform this action';
+                return res.status(403).json({
+                    success: false,
+                    message,
+                    error: {
+                        code: 'FORBIDDEN',
+                        message,
+                        requestId: req.id || req.headers['x-request-id'] || null
+                    }
+                });
             }
             next();
         };

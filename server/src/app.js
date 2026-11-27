@@ -5,8 +5,10 @@ const cors = require('cors');
 const morgan = require('morgan');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const { RedisStore } = require('rate-limit-redis');
 const mongoSanitize = require('express-mongo-sanitize');
 const errorHandler = require('./middlewares/error.middleware');
+const { getRedisClient } = require('./config/redis');
 
 // Route imports
 const authRoutes = require('./modules/auth/auth.routes');
@@ -31,6 +33,38 @@ app.use((req, res, next) => {
     next();
 });
 
+// Central standardized error shape normalizer for all 4xx/5xx responses
+app.use((req, res, next) => {
+    const originalJson = res.json.bind(res);
+    res.json = (body) => {
+        if (res.statusCode >= 400 && body && typeof body === 'object' && !Array.isArray(body)) {
+            const message = body.message || body.error?.message || (res.statusCode >= 500 ? 'Internal Server Error' : 'Request failed');
+            const code = body.error?.code || body.code || (
+                res.statusCode === 400 ? 'BAD_REQUEST' :
+                res.statusCode === 401 ? 'UNAUTHORIZED' :
+                res.statusCode === 403 ? 'FORBIDDEN' :
+                res.statusCode === 404 ? 'NOT_FOUND' :
+                res.statusCode === 409 ? 'CONFLICT' :
+                res.statusCode === 429 ? 'RATE_LIMIT_EXCEEDED' :
+                'INTERNAL_ERROR'
+            );
+            const requestId = req.id || req.headers['x-request-id'] || null;
+
+            body.success = false;
+            body.message = message;
+            body.error = {
+                code,
+                message,
+                ...(body.error && typeof body.error === 'object' ? body.error : {}),
+                ...(body.details || body.errors ? { details: body.details || body.errors } : {}),
+                requestId
+            };
+        }
+        return originalJson(body);
+    };
+    next();
+});
+
 // 1. Helmet
 app.use(helmet());
 
@@ -47,18 +81,48 @@ app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 // 4. Mongo Sanitize (must be AFTER express.json)
 app.use(mongoSanitize());
 
+// Helper to configure Redis store for distributed rate limiting
+const createRateLimitStore = (prefix) => {
+    const client = getRedisClient();
+    if (!client) return undefined;
+    try {
+        return new RedisStore({
+            sendCommand: (...args) => client.call(...args),
+            prefix: `rl:${prefix}:`
+        });
+    } catch {
+        return undefined;
+    }
+};
+
+const rateLimitErrorHandler = (message) => (req, res, next, options) => {
+    res.status(options.statusCode || 429).json({
+        success: false,
+        message,
+        error: {
+            code: 'RATE_LIMIT_EXCEEDED',
+            message,
+            requestId: req.id || null
+        }
+    });
+};
+
 // 5. Rate limiters
 const limiter = rateLimit({
     windowMs: 10 * 60 * 1000, // 10 mins
     max: process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development' ? 5000 : 200,
-    message: { success: false, message: 'Too many requests from this IP, please try again after 10 minutes' }
+    store: createRateLimitStore('global'),
+    passOnStoreError: true,
+    handler: rateLimitErrorHandler('Too many requests from this IP, please try again after 10 minutes')
 });
 app.use(limiter);
 
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 mins
     max: 10,
-    message: { success: false, message: 'Too many authentication attempts, please try again after 15 minutes' },
+    store: createRateLimitStore('auth'),
+    passOnStoreError: true,
+    handler: rateLimitErrorHandler('Too many authentication attempts, please try again after 15 minutes'),
     standardHeaders: true,
     legacyHeaders: false,
     skip: (req) => process.env.NODE_ENV === 'test' && !req.headers['x-test-rate-limit']
