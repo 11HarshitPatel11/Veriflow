@@ -270,6 +270,40 @@ const sendVerificationEmail = async (to, { name, token }) => {
     });
 };
 
+const sendNewDeviceLoginEmail = async (to, { name, userAgent, ip, time }) => {
+    const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <h2 style="color: #0f172a;">New sign-in to your ORBIT account</h2>
+        <p>Hello ${name || 'there'},</p>
+        <p>We noticed a new sign-in to your account from a device or location we haven't seen recently:</p>
+        <ul>
+            <li><strong>Device / Browser:</strong> ${userAgent || 'Unknown'}</li>
+            <li><strong>IP Address:</strong> ${ip || 'Unknown'}</li>
+            <li><strong>Time:</strong> ${time || new Date().toUTCString()}</li>
+        </ul>
+        <p style="color: #64748b; font-size: 14px;">If this was you, you can ignore this email. If you did not sign in, please change your password immediately and revoke active sessions in Settings > Security.</p>
+    </div>
+    `;
+    return sendEmail(to, 'Security Alert: New sign-in to your ORBIT account', html, {
+        idempotencyKey: `new-device:${to}:${Date.now()}`
+    });
+};
+
+const sendPasswordChangedEmail = async (to, { name, time, ip }) => {
+    const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <h2 style="color: #0f172a;">Your password was changed</h2>
+        <p>Hello ${name || 'there'},</p>
+        <p>This is a confirmation that the password for your ORBIT account was changed successfully on ${time || new Date().toUTCString()} from IP ${ip || 'Unknown'}.</p>
+        <p>All other active sessions have been automatically logged out for your security.</p>
+        <p style="color: #ef4444; font-size: 14px;">If you did not make this change, please reset your password immediately or contact support.</p>
+    </div>
+    `;
+    return sendEmail(to, 'Security Notice: Your ORBIT password was changed', html, {
+        idempotencyKey: `pwd-changed:${to}:${Date.now()}`
+    });
+};
+
 const _clearIdempotencyCacheForTesting = () => {
     directIdempotencyCache.clear();
 };
@@ -287,5 +321,7 @@ module.exports = {
     sendInvitationEmail,
     sendOrganizationInviteEmail,
     sendVerificationEmail,
+    sendNewDeviceLoginEmail,
+    sendPasswordChangedEmail,
     _clearIdempotencyCacheForTesting
 };

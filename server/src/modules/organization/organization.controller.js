@@ -2,6 +2,7 @@ const Organization = require('./organization.model');
 const User = require('../auth/user.model');
 const AppError = require('../../utils/AppError');
 const logger = require('../../utils/logger');
+const { logSecurityEvent } = require('../audit/audit.service');
 
 const createOrganization = async (req, res, next) => {
     try {
@@ -46,6 +47,16 @@ const createOrganization = async (req, res, next) => {
                     role: 'ADMIN'
                 }
             }
+        });
+
+        await logSecurityEvent({
+            action: 'ORG_CREATED',
+            entityType: 'ORGANIZATION',
+            orgId: org._id,
+            actorId: req.user._id,
+            entityId: org._id,
+            details: { name: org.name, slug: org.slug },
+            req
         });
 
         res.status(201).json({
@@ -118,6 +129,16 @@ const leaveOrganization = async (req, res, next) => {
 
         await User.findByIdAndUpdate(user._id, {
             $pull: { organizations: { orgId } }
+        });
+
+        await logSecurityEvent({
+            action: 'MEMBER_LEFT',
+            entityType: 'ORGANIZATION',
+            orgId,
+            actorId: user._id,
+            entityId: orgId,
+            details: { role: membership.role },
+            req
         });
 
         res.status(200).json({

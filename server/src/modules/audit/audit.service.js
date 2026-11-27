@@ -1,22 +1,44 @@
 const AuditLog = require('./audit.model');
+const logger = require('../../utils/logger');
 
-const createAuditLog = async ({ orgId, actorId, action, entityType, entityId, details, req }) => {
+const logSecurityEvent = async ({
+    action,
+    entityType = 'AUTH',
+    actorId = null,
+    entityId = null,
+    orgId = null,
+    details = {},
+    req = null
+}) => {
     try {
-        await AuditLog.create({
-            orgId,
-            actorId,
+        const ipAddress = req?.ip || req?.connection?.remoteAddress || '127.0.0.1';
+        const userAgent = req?.headers?.['user-agent'] || 'Unknown';
+
+        // Deep scrub of sensitive keywords (e.g. password) from details
+        const sanitizedDetails = { ...details };
+        delete sanitizedDetails.password;
+        delete sanitizedDetails.currentPassword;
+        delete sanitizedDetails.newPassword;
+        delete sanitizedDetails.token;
+
+        const auditData = {
             action,
             entityType,
-            entityId,
-            details,
-            ipAddress: req?.ip,
-            userAgent: req?.headers['user-agent']
-        });
-    } catch (error) {
-        console.error('Audit Log Error:', error);
-        // We don't want to crash the request if audit logging fails, 
-        // but in production we might want to handle this more strictly
+            details: sanitizedDetails,
+            ipAddress,
+            userAgent
+        };
+
+        if (actorId) auditData.actorId = actorId;
+        if (entityId) auditData.entityId = entityId;
+        if (orgId) auditData.orgId = orgId;
+
+        await AuditLog.create(auditData);
+    } catch (err) {
+        logger.error(`[Audit] Failed to record security event ${action}: ${err.message}`);
     }
 };
 
-module.exports = { createAuditLog };
+module.exports = {
+    logSecurityEvent
+};

@@ -1,6 +1,7 @@
 const { getRedisClient, isRedisAvailable } = require('../../config/redis');
 const User = require('./user.model');
 const logger = require('../../utils/logger');
+const { logSecurityEvent } = require('../audit/audit.service');
 
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_DURATION_SEC = 15 * 60; // 15 minutes
@@ -75,6 +76,12 @@ const recordFailedLogin = async (email) => {
             if (user.failedLoginAttempts >= MAX_ATTEMPTS || currentAttempts >= MAX_ATTEMPTS) {
                 user.lockoutUntil = new Date(Date.now() + LOCKOUT_DURATION_SEC * 1000);
                 logger.warn(`[Lockout:Mongo] Account ${cleanEmail} locked out until ${user.lockoutUntil}`);
+                await logSecurityEvent({
+                    action: 'ACCOUNT_LOCKED',
+                    entityType: 'AUTH',
+                    actorId: user._id,
+                    details: { email: cleanEmail, reason: 'Exceeded maximum failed login attempts' }
+                });
             }
             await user.save({ validateBeforeSave: false });
         }

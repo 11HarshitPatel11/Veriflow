@@ -5,7 +5,13 @@ const Session = require('./session.model');
 const Organization = require('../organization/organization.model');
 const AppError = require('../../utils/AppError');
 const logger = require('../../utils/logger');
-const { sendPasswordResetEmail, sendVerificationEmail } = require('../../services/email.service');
+const {
+    sendPasswordResetEmail,
+    sendVerificationEmail,
+    sendNewDeviceLoginEmail,
+    sendPasswordChangedEmail
+} = require('../../services/email.service');
+const { logSecurityEvent } = require('../audit/audit.service');
 const {
     hashToken,
     generateAccessToken,
@@ -92,6 +98,7 @@ const login = async (req, res, next) => {
         const { isLocked } = await checkAccountLockout(email);
         if (isLocked) {
             await bcrypt.compare(password, DUMMY_HASH);
+            await logSecurityEvent({ action: 'ACCOUNT_LOCKED', entityType: 'AUTH', details: { email }, req });
             return next(new AppError('Too many failed login attempts. Account temporarily locked for 15 minutes.', 429, 'ACCOUNT_LOCKED'));
         }
 
@@ -108,8 +115,33 @@ const login = async (req, res, next) => {
         if (isMatch) {
             await recordSuccessfulLogin(email);
 
+            // New-device login check
+            const userAgent = req.headers['user-agent'] || '';
+            const ip = req.ip || req.connection?.remoteAddress || '';
+            const ipPrefix = ip.includes('.') ? ip.split('.').slice(0, 3).join('.') : ip;
+            const priorSessions = await Session.countDocuments({
+                userId: user._id,
+                userAgent,
+                ip: { $regex: `^${ipPrefix}` }
+            });
+
+            if (priorSessions === 0) {
+                try {
+                    await sendNewDeviceLoginEmail(user.email, {
+                        name: user.name,
+                        userAgent,
+                        ip,
+                        time: new Date().toUTCString()
+                    });
+                } catch (emailErr) {
+                    logger.warn(`Failed to dispatch new device login email: ${emailErr.message}`);
+                }
+            }
+
             const { session, rawRefreshToken } = await createSession(user._id, req);
             setRefreshCookie(res, rawRefreshToken);
+
+            await logSecurityEvent({ action: 'LOGIN_SUCCESS', entityType: 'AUTH', actorId: user._id, req });
 
             res.json({
                 _id: user._id,
@@ -120,6 +152,7 @@ const login = async (req, res, next) => {
             });
         } else {
             await recordFailedLogin(email);
+            await logSecurityEvent({ action: 'LOGIN_FAILURE', entityType: 'AUTH', details: { email }, req });
             return next(new AppError('Invalid email or password', 401, 'UNAUTHORIZED'));
         }
     } catch (error) {
@@ -229,6 +262,8 @@ const resetPassword = async (req, res, next) => {
         clearSessionCache();
         clearRefreshCookie(res);
 
+        await logSecurityEvent({ action: 'PASSWORD_RESET', entityType: 'AUTH', actorId: user._id, req });
+
         res.status(200).json({
             success: true,
             message: 'Password reset successful. Please log in with your new password.'
@@ -268,6 +303,18 @@ const changePassword = async (req, res, next) => {
             );
         }
 
+        await logSecurityEvent({ action: 'PASSWORD_CHANGED', entityType: 'AUTH', actorId: user._id, req });
+
+        try {
+            await sendPasswordChangedEmail(user.email, {
+                name: user.name,
+                time: new Date().toUTCString(),
+                ip: req.ip || req.connection?.remoteAddress
+            });
+        } catch (emailErr) {
+            logger.warn(`Failed to dispatch password changed email: ${emailErr.message}`);
+        }
+
         res.status(200).json({
             success: true,
             message: 'Password changed successfully. All other sessions have been logged out.'
@@ -304,6 +351,7 @@ const refresh = async (req, res, next) => {
                 { $set: { revokedAt: new Date() } }
             );
             clearRefreshCookie(res);
+            await logSecurityEvent({ action: 'REFRESH_REUSE_DETECTED', entityType: 'SESSION', details: { familyId: session.familyId }, req });
             return next(new AppError('Refresh token reuse detected. All sessions revoked for security.', 401, 'REFRESH_TOKEN_REUSE_DETECTED'));
         }
 
@@ -387,6 +435,8 @@ const logoutAll = async (req, res, next) => {
         clearSessionCache();
         clearRefreshCookie(res);
 
+        await logSecurityEvent({ action: 'LOGOUT_ALL', entityType: 'SESSION', actorId: req.user._id, req });
+
         res.json({ success: true, message: 'Logged out of all sessions' });
     } catch (error) {
         next(error);
@@ -433,6 +483,8 @@ const revokeSession = async (req, res, next) => {
 
         invalidateSessionCache(id);
 
+        await logSecurityEvent({ action: 'SESSION_REVOKED', entityType: 'SESSION', actorId: req.user._id, entityId: session._id, req });
+
         res.json({ success: true, message: 'Session revoked successfully' });
     } catch (error) {
         next(error);
@@ -457,6 +509,8 @@ const verifyEmail = async (req, res, next) => {
         user.emailVerificationToken = undefined;
         user.emailVerificationExpires = undefined;
         await user.save();
+
+        await logSecurityEvent({ action: 'EMAIL_VERIFIED', entityType: 'AUTH', actorId: user._id, req });
 
         res.status(200).json({
             success: true,
