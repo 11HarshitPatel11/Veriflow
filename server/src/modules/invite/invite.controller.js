@@ -5,7 +5,7 @@ const Organization = require('../organization/organization.model');
 exports.inviteMember = async (req, res) => {
     try {
         const { email, role, department } = req.body;
-        const orgId = req.orgId || req.params.orgId;
+        const orgId = req.orgId;
         
         // orgId is usually verified in middleware to check if user is admin
         const invite = await inviteService.createInvite({
@@ -38,7 +38,7 @@ exports.acceptInvite = async (req, res) => {
 
 exports.getOrganizationInvites = async (req, res) => {
     try {
-        const orgId = req.orgId || req.params.orgId;
+        const orgId = req.orgId;
         const invites = await Invite.find({ orgId }).populate('invitedBy', 'name email').sort({ createdAt: -1 });
         res.status(200).json({ success: true, data: invites });
     } catch (error) {

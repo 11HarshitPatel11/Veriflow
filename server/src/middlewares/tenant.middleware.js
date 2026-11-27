@@ -24,6 +24,11 @@ const tenantGuard = (req, res, next) => {
         return res.status(403).json({ message: 'You do not belong to this organization' });
     }
 
+    // Reject mismatched URL orgId parameter if present in route params
+    if (req.params && req.params.orgId && req.params.orgId.toString() !== orgId) {
+        return res.status(403).json({ message: 'URL orgId parameter does not match active x-org-id header' });
+    }
+
     req.orgId = orgId;
     req.userRole = userOrg.role;
     next();

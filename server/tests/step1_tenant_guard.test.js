@@ -67,6 +67,16 @@ describe('STEP 1: tenantGuard & Cross-Tenant Isolation', () => {
         expect(usersRes.status).toBe(403);
     });
 
+    it('rejects request when URL :orgId does not match x-org-id header with 403', async () => {
+        const res = await request(app)
+            .get(`/api/orgs/${ctxB.org._id}/invites`)
+            .set('Authorization', `Bearer ${ctxA.userToken}`)
+            .set('x-org-id', ctxA.org._id.toString());
+
+        expect(res.status).toBe(403);
+        expect(res.body.message).toMatch(/URL orgId parameter does not match active x-org-id header/i);
+    });
+
     it('restricts POST /api/communication/announcements to ADMIN only', async () => {
         // Employee in Org A attempts to post announcement
         const res = await request(app)

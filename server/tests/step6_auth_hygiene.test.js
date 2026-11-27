@@ -124,4 +124,57 @@ describe('STEP 6: Auth & Token Hygiene', () => {
             );
         });
     });
+
+    describe('PATCH /api/auth/me profile update (Settings.jsx contract)', () => {
+        it('successfully updates name, delegationActive, and delegatedTo with matching schema', async () => {
+            const delegateUser = await User.create({
+                name: 'Delegate User',
+                email: 'delegate@test.com',
+                password: 'password123',
+                organizations: [{ orgId: ctx.org._id, role: 'EMPLOYEE' }]
+            });
+
+            const res = await request(app)
+                .patch('/api/auth/me')
+                .set('Authorization', `Bearer ${ctx.userToken}`)
+                .send({
+                    name: 'Admin Renamed',
+                    delegationActive: true,
+                    delegatedTo: delegateUser._id.toString()
+                });
+
+            expect(res.status).toBe(200);
+            expect(res.body.name).toBe('Admin Renamed');
+            expect(res.body.delegationActive).toBe(true);
+            expect(res.body.delegatedTo._id.toString()).toBe(delegateUser._id.toString());
+        });
+
+        it('accepts null delegatedTo when clearing delegation', async () => {
+            const res = await request(app)
+                .patch('/api/auth/me')
+                .set('Authorization', `Bearer ${ctx.userToken}`)
+                .send({
+                    name: 'Admin Renamed',
+                    delegationActive: false,
+                    delegatedTo: null
+                });
+
+            expect(res.status).toBe(200);
+            expect(res.body.delegationActive).toBe(false);
+            expect(res.body.delegatedTo).toBeNull();
+        });
+
+        it('rejects rogue unknown keys with 400', async () => {
+            const res = await request(app)
+                .patch('/api/auth/me')
+                .set('Authorization', `Bearer ${ctx.userToken}`)
+                .send({
+                    name: 'Admin Renamed',
+                    hackerKey: 'injected'
+                });
+
+            expect(res.status).toBe(400);
+            expect(res.body.success).toBe(false);
+        });
+    });
 });
