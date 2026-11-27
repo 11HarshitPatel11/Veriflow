@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const User = require('./user.model');
@@ -9,7 +10,8 @@ const {
     sendPasswordResetEmail,
     sendVerificationEmail,
     sendNewDeviceLoginEmail,
-    sendPasswordChangedEmail
+    sendPasswordChangedEmail,
+    sendRegistrationAttemptEmail
 } = require('../../services/email.service');
 const { logSecurityEvent } = require('../audit/audit.service');
 const {
@@ -40,7 +42,39 @@ const register = async (req, res, next) => {
     try {
         const userExists = await User.findOne({ email });
         if (userExists) {
-            return next(new AppError('User already exists', 400, 'BAD_REQUEST'));
+            // Anti-enumeration: notify existing owner via email, log security audit,
+            // equalize timing, and return the identical response shape & status (201)
+            // without mutating the existing user.
+            const ip = req.ip || req.connection?.remoteAddress || '';
+            try {
+                await sendRegistrationAttemptEmail(userExists.email, {
+                    name: userExists.name,
+                    time: new Date().toUTCString(),
+                    ip
+                });
+            } catch (emailErr) {
+                logger.warn(`Failed to dispatch registration attempt email: ${emailErr.message}`);
+            }
+
+            await logSecurityEvent({
+                action: 'REGISTRATION_ATTEMPT_EXISTING_EMAIL',
+                entityType: 'AUTH',
+                details: { email },
+                req
+            });
+
+            await bcrypt.compare(password, DUMMY_HASH);
+
+            const dummyId = new mongoose.Types.ObjectId();
+            const dummySid = new mongoose.Types.ObjectId();
+            return res.status(201).json({
+                _id: dummyId,
+                name,
+                email,
+                emailVerifiedAt: null,
+                organizations: [],
+                token: generateAccessToken(dummyId, dummySid)
+            });
         }
 
         const rawVerificationToken = crypto.randomBytes(32).toString('hex');
@@ -430,16 +464,25 @@ const logoutAll = async (req, res, next) => {
             return next(new AppError('Authentication required', 401, 'UNAUTHORIZED'));
         }
 
+        const keepCurrent = req.query?.keepCurrent === 'true' || req.body?.keepCurrent === true;
+        const filter = { userId: req.user._id, revokedAt: null };
+        if (keepCurrent && req.sid) {
+            filter._id = { $ne: req.sid };
+        }
+
         await Session.updateMany(
-            { userId: req.user._id, revokedAt: null },
+            filter,
             { $set: { revokedAt: new Date() } }
         );
         clearSessionCache();
-        clearRefreshCookie(res);
+
+        if (!keepCurrent) {
+            clearRefreshCookie(res);
+        }
 
         await logSecurityEvent({ action: 'LOGOUT_ALL', entityType: 'SESSION', actorId: req.user._id, req });
 
-        res.json({ success: true, message: 'Logged out of all sessions' });
+        res.json({ success: true, message: keepCurrent ? 'Logged out of all other sessions' : 'Logged out of all sessions' });
     } catch (error) {
         next(error);
     }

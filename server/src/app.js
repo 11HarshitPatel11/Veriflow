@@ -116,7 +116,7 @@ app.use(limiter);
 
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 mins
-    max: 10,
+    max: process.env.NODE_ENV === 'development' ? 50 : 10,
     store: process.env.NODE_ENV === 'production' ? createRateLimitStore('auth') : undefined,
     passOnStoreError: process.env.NODE_ENV !== 'production',
     handler: (req, res, next, options) => {

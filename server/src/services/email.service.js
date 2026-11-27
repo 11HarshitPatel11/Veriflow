@@ -132,6 +132,12 @@ const dispatchEmail = async ({ to, subject, html, idempotencyKey }) => {
 const dispatchEmailViaLog = ({ to, subject, html }) => {
     const sanitizedHtml = redactTokens(html);
     logger.info(`✉️ [EMAIL_DRIVER=log] To: ${to} | Subject: "${subject}"\n--- Redacted Email Body ---\n${sanitizedHtml}\n----------------------------`);
+    if (process.env.NODE_ENV === 'development') {
+        const match = html.match(/href="([^"]+)"/);
+        if (match) {
+            logger.info(`🔗 [DEV LINK] Action URL: ${match[1]}`);
+        }
+    }
     return { id: `log-${Date.now()}`, driver: 'log', status: 'logged' };
 };
 
@@ -304,6 +310,23 @@ const sendPasswordChangedEmail = async (to, { name, time, ip }) => {
     });
 };
 
+const sendRegistrationAttemptEmail = async (to, { name, time, ip }) => {
+    const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <h2 style="color: #0f172a;">Sign-up attempt with your email address</h2>
+        <p>Hello ${name || 'there'},</p>
+        <p>Someone recently attempted to create a new ORBIT account using your email address (${to}) on ${time || new Date().toUTCString()} from IP ${ip || 'Unknown'}.</p>
+        <p>Since you already have an account, no new account was created.</p>
+        <p>If this was you, you can <a href="${appUrl}/login" style="color: #6366f1; text-decoration: underline;">sign in here</a> or <a href="${appUrl}/forgot-password" style="color: #6366f1; text-decoration: underline;">reset your password</a> if you have forgotten it.</p>
+        <p style="color: #64748b; font-size: 14px;">If you did not attempt this registration, you can safely ignore this email. Your existing account remains secure.</p>
+    </div>
+    `;
+    return sendEmail(to, 'Security Notice: Registration attempt for your ORBIT account', html, {
+        idempotencyKey: `reg-attempt:${to}:${Date.now()}`
+    });
+};
+
 const _clearIdempotencyCacheForTesting = () => {
     directIdempotencyCache.clear();
 };
@@ -323,5 +346,6 @@ module.exports = {
     sendVerificationEmail,
     sendNewDeviceLoginEmail,
     sendPasswordChangedEmail,
+    sendRegistrationAttemptEmail,
     _clearIdempotencyCacheForTesting
 };

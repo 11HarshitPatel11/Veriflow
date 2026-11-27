@@ -43,10 +43,11 @@ const hashToken = (rawToken) => {
 };
 
 const generateAccessToken = (userId, sid) => {
+    const ttl = process.env.JWT_EXPIRES_IN || process.env.JWT_ACCESS_EXPIRES_IN || '15m';
     return jwt.sign(
         { id: userId.toString(), sid: sid.toString() },
         process.env.JWT_SECRET,
-        { expiresIn: ACCESS_TOKEN_TTL }
+        { expiresIn: ttl }
     );
 };
 

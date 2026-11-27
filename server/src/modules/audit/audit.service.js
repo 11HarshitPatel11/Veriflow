@@ -1,5 +1,6 @@
 const AuditLog = require('./audit.model');
 const logger = require('../../utils/logger');
+const { redact } = require('../../utils/redact');
 
 const logSecurityEvent = async ({
     action,
@@ -14,12 +15,8 @@ const logSecurityEvent = async ({
         const ipAddress = req?.ip || req?.connection?.remoteAddress || '127.0.0.1';
         const userAgent = req?.headers?.['user-agent'] || 'Unknown';
 
-        // Deep scrub of sensitive keywords (e.g. password) from details
-        const sanitizedDetails = { ...details };
-        delete sanitizedDetails.password;
-        delete sanitizedDetails.currentPassword;
-        delete sanitizedDetails.newPassword;
-        delete sanitizedDetails.token;
+        // Deep scrub of sensitive keywords (passwords, tokens, secrets) from details
+        const sanitizedDetails = redact(details);
 
         const auditData = {
             action,

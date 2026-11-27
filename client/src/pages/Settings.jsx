@@ -182,7 +182,7 @@ export const Settings = () => {
     const handleLogoutAllOther = async () => {
         setLoggingOutAll(true);
         try {
-            await api.post('/auth/logout-all');
+            await api.post('/auth/logout-all?keepCurrent=true');
             toast.success('Logged out of all other sessions');
             fetchSessions();
         } catch (error) {

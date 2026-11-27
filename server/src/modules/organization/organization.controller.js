@@ -131,6 +131,31 @@ const leaveOrganization = async (req, res, next) => {
             $pull: { organizations: { orgId } }
         });
 
+        // Evict any active socket connections for this user from the org room
+        try {
+            const { getIo } = require('../../socket');
+            const io = getIo();
+            if (io) {
+                const userRoom = io.sockets.adapter?.rooms?.get(`user_${user._id.toString()}`);
+                if (userRoom) {
+                    for (const socketId of userRoom) {
+                        const s = io.sockets.sockets.get(socketId);
+                        if (s) {
+                            s.leave(`org_${orgId}`);
+                            if (Array.isArray(s.user?.organizations)) {
+                                s.user.organizations = s.user.organizations.filter(o => {
+                                    const id = o.orgId?._id ? o.orgId._id.toString() : o.orgId?.toString();
+                                    return id !== orgId.toString();
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (socketErr) {
+            // Socket may not be initialized in all environments/tests
+        }
+
         await logSecurityEvent({
             action: 'MEMBER_LEFT',
             entityType: 'ORGANIZATION',
