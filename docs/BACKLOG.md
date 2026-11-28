@@ -1,36 +1,44 @@
 # ORBIT Project Backlog
 
-This document records deferred features, future improvements, and known UI gaps identified during security audits and hardening.
+This document records completed items, deferred features, and planned future enhancements for the ORBIT platform.
 
 ---
 
-## 1. Password Reset Client UI (Confirmed Missing)
-- **Status:** Backend endpoint implemented (`POST /api/auth/forgot-password`, `POST /api/auth/reset-password/:token`); **no frontend page currently exists in `client/src`**.
-- **Scope:**
-  - Create `client/src/pages/ForgotPassword.jsx` (form accepting email, calling `/api/auth/forgot-password`).
-  - Create `client/src/pages/ResetPassword.jsx` (landing page reading token from URL, accepting new password, calling `/api/auth/reset-password/:token`).
-  - Add routes `/forgot-password` and `/reset-password` to `client/src/App.jsx`.
-  - Add "Forgot Password?" link on `client/src/pages/Login.jsx`.
+## Completed in Recent Sprints
+
+### 1. Password Reset Client UI — COMPLETED (v0.4.0)
+- `client/src/pages/ForgotPassword.jsx` and `client/src/pages/ResetPassword.jsx` implemented using React Hook Form + Zod.
+- Integrated strength meter, token stripping from URL bar, and link on `Login.jsx`.
+
+### 2. Organization Switcher UI (UX-20) — COMPLETED (v0.4.0)
+- Linear-style `WorkspaceSwitcher.jsx` integrated into `Sidebar.jsx`.
+- Real-time tenant switching with role badges, React Query cache clearing, and create/join workspace shortcuts.
+
+### 3. Nodemailer Removal & Email Queue — COMPLETED (v0.3.0)
+- `nodemailer` dependency completely removed, achieving 0 high/critical vulnerabilities on `npm audit --omit=dev`.
+- BullMQ email queue (`orbit-emails`) with Resend driver and Mailpit dev driver.
+
+### 4. Distributed Redis Rate Limiting & Health Probes — COMPLETED (v0.3.0)
+- Redis store for `express-rate-limit` with production fail-closed semantics (503 on Redis outage for auth routes).
+- Liveness (`/health`) and readiness (`/ready`) endpoints, graceful SIGTERM draining.
 
 ---
 
-## 2. Organization Switcher UI (UX-20)
-- **Status:** Backend tenant isolation and frontend `useActiveOrg` hook complete; visual dropdown deferred.
-- **Scope:**
-  - Build a visual dropdown menu in `Navbar.jsx` or `Sidebar.jsx` listing all organizations from `user.organizations`.
-  - On change, invoke `authStore.setOrg(selectedOrgId)`, invalidate React Query cache, and update active state across modules.
+## Future Roadmap & Backlog
 
----
+### 1. TaskFlow Core Capabilities
+- Task board / Kanban integration per workspace.
+- Granular task assignments, subtasks, and dependency graphs.
+- Direct association between TaskFlow items and Workflow approval chains.
 
-## 3. Nodemailer Major Version Upgrade
-- **Status:** Verified non-exploitable on current codebase (`nodemailer@8.0.5`); npm audit reports 1 high advisory.
-- **Scope:**
-  - Upgrade `nodemailer` to `>=10.6.1` after vetting potential breaking changes in custom transport configurations and SMTP stream handling.
+### 2. Enterprise Single Sign-On (SSO) & SCIM
+- SAML 2.0 and OIDC integrations (Okta, Google Workspace, Azure AD) for enterprise tenants.
+- SCIM v2 protocol endpoints for automated user provisioning and de-provisioning.
 
----
+### 3. Granular RBAC Permissions Customizer
+- Visual editor for dynamic custom roles within the Roles Matrix.
+- Per-channel and per-workflow granular permission overrides.
 
-## 4. Distributed Rate Limiting & Background Jobs (Redis / BullMQ)
-- **Status:** In-memory rate limiting with `express-rate-limit` and trusted proxy currently implemented.
-- **Scope:**
-  - Add Redis-backed store for distributed rate limiting across multi-instance backend containers.
-  - Offload email notifications and scheduled workflow escalations to BullMQ.
+### 4. Webhook Ingestion & Outbound Notifications
+- Webhook trigger engine for incoming events (GitHub, Jira, Slack).
+- Outbound webhook notifications with HMAC-SHA256 signature verification.

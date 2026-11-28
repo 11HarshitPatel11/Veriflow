@@ -1,6 +1,6 @@
 # Architectural & Security Decisions
 
-This document records the intentional design and security decisions made during the remediation and hardening of the ORBIT platform on branch `fix/security-hotfix`.
+This document records the intentional design and security decisions made during the remediation, hardening, and authentication rebuild of the ORBIT platform.
 
 ---
 
@@ -29,3 +29,40 @@ This document records the intentional design and security decisions made during 
 ## 4. Immutable Audit Logs
 - **Decision:** Implemented Mongoose middleware hooks on `audit.model.js` that actively throw errors on any attempt to update (`updateOne`, `updateMany`, `findOneAndUpdate`) or delete (`deleteOne`, `deleteMany`, `findOneAndDelete`) audit log records.
 - **Rationale:** Audit records must represent an immutable historical ledger for compliance and forensic verification.
+
+---
+
+## 5. In-Memory Access Tokens & httpOnly Refresh Cookie
+- **Context:** Storing JWT access tokens in `localStorage` exposes users to token extraction via Cross-Site Scripting (XSS).
+- **Decision:** The 15-minute access token is kept in memory only within the client application (Zustand store). The 30-day refresh token is delivered and managed strictly as an `httpOnly`, `SameSite=Lax`, `Secure` cookie scoped to `/api/auth`.
+- **Single-Flight Refresh:** On HTTP 401, client Axios interceptors pause outgoing requests and execute a single-flight `POST /api/auth/refresh`. Concurrent requests are queued and replayed upon successful refresh.
+
+---
+
+## 6. Refresh Token Rotation & Token Family Reuse Detection
+- **Decision:** Every refresh invocation rotates the refresh token: the presenting session is marked revoked, and a new session with a fresh 256-bit hashed token is created sharing the same `familyId`.
+- **Reuse Detection:** If an already-rotated or revoked token is presented, the server immediately revokes all active sessions belonging to that `familyId` and returns 401 `REFRESH_TOKEN_REUSE_DETECTED`.
+
+---
+
+## 7. Registration Without Automatic Tenant Binding
+- **Context:** Previously, registration accepted `orgName` and automatically joined existing organizations if the name collided (SEC-21).
+- **Decision:** User registration (`POST /api/auth/register`) strictly registers an individual person with empty `organizations: []`. Creating or joining an organization is separated into explicit subsequent steps (`POST /api/organizations` or `POST /api/invites/accept`).
+
+---
+
+## 8. Email Verification as a Gate for Workspace Participation
+- **Decision:** Unverified users can register and browse non-tenant account settings, but cannot create an organization, send invitations, or accept invitations. Attempting to do so returns 403 `EMAIL_NOT_VERIFIED`.
+
+---
+
+## 9. Account Lockout & Constant-Time Dummy Comparisons
+- **Decision:** Accounts are temporarily locked for 15 minutes after 5 consecutive failed login attempts within a 15-minute window.
+- **Timing Equalization:** When user lookup yields no match or the account is locked, `bcrypt.compare(password, DUMMY_HASH)` executes to ensure constant-time response latency, neutralizing user enumeration side-channel attacks.
+
+---
+
+## 10. Session Revocation Semantics
+- **Password Reset (`POST /api/auth/reset-password/:token`)**: Revokes ALL active sessions for the user across all devices and clears any lockout.
+- **Password Change (`POST /api/auth/change-password`)**: Revokes ALL OTHER active sessions while preserving the current active session.
+- **Last Admin Protection (`POST /api/organizations/:orgId/leave`)**: A user cannot leave an organization if they are the sole remaining `ADMIN` in that organization (returns 400 `CANNOT_LEAVE_AS_LAST_ADMIN`).

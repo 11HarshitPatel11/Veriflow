@@ -1,6 +1,7 @@
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const express = require('express');
+const cookieParser = require('cookie-parser');
 const cors = require('cors');
 const morgan = require('morgan');
 const helmet = require('helmet');
@@ -23,6 +24,7 @@ const roleRoutes = require('./modules/role/role.routes');
 const communicationRoutes = require('./modules/communication/communication.routes');
 const calendarRoutes = require('./modules/calendar/event.routes');
 const inviteRoutes = require('./modules/invite/invite.routes');
+const organizationRoutes = require('./modules/organization/organization.routes');
 
 const app = express();
 
@@ -50,14 +52,26 @@ app.use((req, res, next) => {
 app.use(helmet());
 
 // 2. CORS
+const allowedOrigins = [
+    process.env.FRONTEND_URL || 'http://localhost:5173',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173'
+];
 app.use(cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin)) {
+            callback(null, true);
+        } else {
+            callback(new Error('Not allowed by CORS'));
+        }
+    },
     credentials: true
 }));
 
-// 3. Body parsers with 100kb limit
+// 3. Body parsers with 100kb limit & Cookie parser
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+app.use(cookieParser());
 
 // 4. Mongo Sanitize (must be AFTER express.json)
 app.use(mongoSanitize());
@@ -102,7 +116,7 @@ app.use(limiter);
 
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 mins
-    max: 10,
+    max: process.env.NODE_ENV === 'development' ? 50 : 10,
     store: process.env.NODE_ENV === 'production' ? createRateLimitStore('auth') : undefined,
     passOnStoreError: process.env.NODE_ENV !== 'production',
     handler: (req, res, next, options) => {
@@ -165,6 +179,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/roles', roleRoutes);
 app.use('/api/communication', communicationRoutes);
 app.use('/api/calendar', calendarRoutes);
+app.use('/api/organizations', organizationRoutes);
 app.use('/api/invites', inviteRoutes);
 app.use('/api/orgs/:orgId/invites', inviteRoutes);
 app.use('/api/orgs/:orgId/invite', inviteRoutes);

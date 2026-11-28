@@ -132,6 +132,12 @@ const dispatchEmail = async ({ to, subject, html, idempotencyKey }) => {
 const dispatchEmailViaLog = ({ to, subject, html }) => {
     const sanitizedHtml = redactTokens(html);
     logger.info(`✉️ [EMAIL_DRIVER=log] To: ${to} | Subject: "${subject}"\n--- Redacted Email Body ---\n${sanitizedHtml}\n----------------------------`);
+    if (process.env.NODE_ENV === 'development') {
+        const match = html.match(/href="([^"]+)"/);
+        if (match) {
+            logger.info(`🔗 [DEV LINK] Action URL: ${match[1]}`);
+        }
+    }
     return { id: `log-${Date.now()}`, driver: 'log', status: 'logged' };
 };
 
@@ -144,6 +150,7 @@ const sendEmail = async (to, subject, html, options = {}) => {
         : generateIdempotencyKey(to, subject, html);
 
     if (process.env.NODE_ENV === 'test' && !options.forceSend) {
+        testEmailQueue.push({ to, subject, html, options, idempotencyKey });
         // Idempotency check in test mode
         if (directIdempotencyCache.has(idempotencyKey)) {
             return { messageId: idempotencyKey, status: 'deduplicated' };
@@ -251,8 +258,83 @@ const sendOrganizationInviteEmail = async (to, { orgName, adminName, role, token
     });
 };
 
+const sendVerificationEmail = async (to, { name, token }) => {
+    const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const verifyUrl = `${appUrl}/verify-email?token=${token}`;
+    const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <h2 style="color: #0f172a;">Verify your email address</h2>
+        <p>Hello ${name || 'there'},</p>
+        <p>Welcome to ORBIT. Please verify your email address to unlock full access to workspaces and invitations.</p>
+        <div style="margin: 25px 0;">
+            <a href="${verifyUrl}" style="background-color: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Verify Email</a>
+        </div>
+        <p style="color: #64748b; font-size: 14px;">This link will expire in 24 hours. If you did not create an ORBIT account, please ignore this email.</p>
+    </div>
+    `;
+    return sendEmail(to, 'Verify your email address - ORBIT', html, {
+        idempotencyKey: `verify:${to}:${token.slice(-16)}`
+    });
+};
+
+const sendNewDeviceLoginEmail = async (to, { name, userAgent, ip, time }) => {
+    const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <h2 style="color: #0f172a;">New sign-in to your ORBIT account</h2>
+        <p>Hello ${name || 'there'},</p>
+        <p>We noticed a new sign-in to your account from a device or location we haven't seen recently:</p>
+        <ul>
+            <li><strong>Device / Browser:</strong> ${userAgent || 'Unknown'}</li>
+            <li><strong>IP Address:</strong> ${ip || 'Unknown'}</li>
+            <li><strong>Time:</strong> ${time || new Date().toUTCString()}</li>
+        </ul>
+        <p style="color: #64748b; font-size: 14px;">If this was you, you can ignore this email. If you did not sign in, please change your password immediately and revoke active sessions in Settings > Security.</p>
+    </div>
+    `;
+    return sendEmail(to, 'Security Alert: New sign-in to your ORBIT account', html, {
+        idempotencyKey: `new-device:${to}:${Date.now()}`
+    });
+};
+
+const sendPasswordChangedEmail = async (to, { name, time, ip }) => {
+    const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <h2 style="color: #0f172a;">Your password was changed</h2>
+        <p>Hello ${name || 'there'},</p>
+        <p>This is a confirmation that the password for your ORBIT account was changed successfully on ${time || new Date().toUTCString()} from IP ${ip || 'Unknown'}.</p>
+        <p>All other active sessions have been automatically logged out for your security.</p>
+        <p style="color: #ef4444; font-size: 14px;">If you did not make this change, please reset your password immediately or contact support.</p>
+    </div>
+    `;
+    return sendEmail(to, 'Security Notice: Your ORBIT password was changed', html, {
+        idempotencyKey: `pwd-changed:${to}:${Date.now()}`
+    });
+};
+
+const sendRegistrationAttemptEmail = async (to, { name, time, ip }) => {
+    const appUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <h2 style="color: #0f172a;">Sign-up attempt with your email address</h2>
+        <p>Hello ${name || 'there'},</p>
+        <p>Someone recently attempted to create a new ORBIT account using your email address (${to}) on ${time || new Date().toUTCString()} from IP ${ip || 'Unknown'}.</p>
+        <p>Since you already have an account, no new account was created.</p>
+        <p>If this was you, you can <a href="${appUrl}/login" style="color: #6366f1; text-decoration: underline;">sign in here</a> or <a href="${appUrl}/forgot-password" style="color: #6366f1; text-decoration: underline;">reset your password</a> if you have forgotten it.</p>
+        <p style="color: #64748b; font-size: 14px;">If you did not attempt this registration, you can safely ignore this email. Your existing account remains secure.</p>
+    </div>
+    `;
+    return sendEmail(to, 'Security Notice: Registration attempt for your ORBIT account', html, {
+        idempotencyKey: `reg-attempt:${to}:${Date.now()}`
+    });
+};
+
+let testEmailQueue = [];
+const _getTestEmailQueue = () => testEmailQueue;
+const _clearTestEmailQueue = () => { testEmailQueue = []; };
+
 const _clearIdempotencyCacheForTesting = () => {
     directIdempotencyCache.clear();
+    testEmailQueue = [];
 };
 
 module.exports = {
@@ -267,5 +349,11 @@ module.exports = {
     sendPasswordResetEmail,
     sendInvitationEmail,
     sendOrganizationInviteEmail,
-    _clearIdempotencyCacheForTesting
+    sendVerificationEmail,
+    sendNewDeviceLoginEmail,
+    sendPasswordChangedEmail,
+    sendRegistrationAttemptEmail,
+    _clearIdempotencyCacheForTesting,
+    _getTestEmailQueue,
+    _clearTestEmailQueue
 };

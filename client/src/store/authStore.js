@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import api from '../services/api';
+import api, { refreshClient, setInMemoryToken } from '../services/api';
+import { updateSocketToken } from '../lib/socket';
 
 const resolveActiveOrgId = (userData) => {
     if (!userData || !Array.isArray(userData.organizations) || userData.organizations.length === 0) {
@@ -11,8 +12,7 @@ const resolveActiveOrgId = (userData) => {
         return id && storedOrgId && id === storedOrgId.toString();
     });
     if (matchingOrg) {
-        const matchedId = (matchingOrg.orgId?._id || matchingOrg.orgId).toString();
-        return matchedId;
+        return (matchingOrg.orgId?._id || matchingOrg.orgId).toString();
     }
     const firstOrgId = (userData.organizations[0].orgId?._id || userData.organizations[0].orgId)?.toString();
     return firstOrgId || null;
@@ -20,46 +20,71 @@ const resolveActiveOrgId = (userData) => {
 
 const useAuthStore = create((set) => ({
     user: null,
-    orgId: localStorage.getItem('orgId') || null,
-    token: localStorage.getItem('token') || null,
+    token: null, // IN-MEMORY ONLY
+    orgId: localStorage.getItem('orgId') || null, // UI preference only
     isLoading: true,
+
+    setToken: (token) => {
+        setInMemoryToken(token);
+        set({ token });
+        updateSocketToken(token);
+    },
+
+    setUser: (user) => {
+        const activeOrgId = resolveActiveOrgId(user);
+        if (activeOrgId) {
+            localStorage.setItem('orgId', activeOrgId);
+        } else {
+            localStorage.removeItem('orgId');
+        }
+        set({ user, orgId: activeOrgId });
+    },
 
     login: async (email, password) => {
         const { data } = await api.post('/auth/login', { email, password });
-        localStorage.setItem('token', data.token);
+        setInMemoryToken(data.token);
+        updateSocketToken(data.token);
 
-        const activeOrgId = resolveActiveOrgId(data);
+        const userData = data.user || data;
+        const activeOrgId = resolveActiveOrgId(userData);
         if (activeOrgId) {
             localStorage.setItem('orgId', activeOrgId);
         } else {
             localStorage.removeItem('orgId');
         }
 
-        set({ user: data, token: data.token, orgId: activeOrgId });
+        set({ user: userData, token: data.token, orgId: activeOrgId });
+        return data;
     },
 
-    register: async (name, email, password, orgName) => {
-        const payload = { name, email, password };
-        if (orgName && orgName.trim()) {
-            payload.orgName = orgName.trim();
-        }
-        const { data } = await api.post('/auth/register', payload);
-        localStorage.setItem('token', data.token);
+    register: async (name, email, password) => {
+        const { data } = await api.post('/auth/register', { name, email, password });
+        setInMemoryToken(data.token);
+        updateSocketToken(data.token);
 
-        const activeOrgId = resolveActiveOrgId(data);
+        const userData = data.user || data;
+        const activeOrgId = resolveActiveOrgId(userData);
         if (activeOrgId) {
             localStorage.setItem('orgId', activeOrgId);
         } else {
             localStorage.removeItem('orgId');
         }
 
-        set({ user: data, token: data.token, orgId: activeOrgId });
+        set({ user: userData, token: data.token, orgId: activeOrgId });
+        return data;
     },
 
-    logout: () => {
-        set({ user: null, token: null, orgId: null });
-        localStorage.removeItem('token');
-        localStorage.removeItem('orgId');
+    logout: async () => {
+        try {
+            await api.post('/auth/logout');
+        } catch {
+            // Ignore error during logout
+        } finally {
+            setInMemoryToken(null);
+            updateSocketToken(null);
+            localStorage.removeItem('orgId');
+            set({ user: null, token: null, orgId: null });
+        }
     },
 
     setOrg: (orgId) => {
@@ -74,25 +99,44 @@ const useAuthStore = create((set) => ({
 
     checkAuth: async () => {
         try {
-            const token = localStorage.getItem('token');
-            if (!token) {
-                set({ user: null, token: null, orgId: null, isLoading: false });
-                return;
-            }
-            const { data } = await api.get('/auth/me');
-            const activeOrgId = resolveActiveOrgId(data);
+            // Restore session via httpOnly cookie on boot
+            const { data } = await refreshClient.post('/auth/refresh');
+            const token = data.token;
+            setInMemoryToken(token);
+            updateSocketToken(token);
+
+            const userData = data.user || data;
+            const activeOrgId = resolveActiveOrgId(userData);
             if (activeOrgId) {
                 localStorage.setItem('orgId', activeOrgId);
             } else {
                 localStorage.removeItem('orgId');
             }
-            set({ user: data, orgId: activeOrgId, isLoading: false });
+
+            set({ user: userData, token, orgId: activeOrgId, isLoading: false });
         } catch {
-            localStorage.removeItem('token');
-            localStorage.removeItem('orgId');
+            setInMemoryToken(null);
+            updateSocketToken(null);
             set({ user: null, token: null, orgId: null, isLoading: false });
         }
     },
 }));
+
+// Listen for global auth events dispatched by axios interceptors
+if (typeof window !== 'undefined') {
+    window.addEventListener('orbit:token:refreshed', (e) => {
+        const { token, user } = e.detail;
+        if (token) {
+            useAuthStore.getState().setToken(token);
+            if (user) {
+                useAuthStore.getState().setUser(user);
+            }
+        }
+    });
+
+    window.addEventListener('orbit:auth:logout', () => {
+        useAuthStore.getState().logout();
+    });
+}
 
 export default useAuthStore;

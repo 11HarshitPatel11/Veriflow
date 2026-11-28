@@ -2,7 +2,9 @@ const request = require('supertest');
 const app = require('../src/app');
 const Organization = require('../src/modules/organization/organization.model');
 const User = require('../src/modules/auth/user.model');
-const { connectDB, clearDB, closeDB, createOrg } = require('./helpers');
+const { connectDB, clearDB, closeDB } = require('./helpers');
+const { generateAccessToken } = require('../src/modules/auth/token.service');
+const Session = require('../src/modules/auth/session.model');
 
 describe('STEP 2: Registration Privilege Escalation Prevention', () => {
     beforeAll(async () => {
@@ -17,14 +19,7 @@ describe('STEP 2: Registration Privilege Escalation Prevention', () => {
         await closeDB();
     });
 
-    it('returns 409 Organization name taken when registering with an existing org name (case-insensitive) and does NOT grant membership', async () => {
-        // Create an existing organization
-        const existingOrg = await Organization.create({
-            name: 'Stark Industries',
-            nameLower: 'stark industries'
-        });
-
-        // Attacker attempts to register with existing org name (mixed casing)
+    it('rejects registration with orgName with 400 (orgName removed from register API)', async () => {
         const res = await request(app)
             .post('/api/auth/register')
             .send({
@@ -34,44 +29,75 @@ describe('STEP 2: Registration Privilege Escalation Prevention', () => {
                 orgName: 'STARK INDUSTRIES'
             });
 
-        expect(res.status).toBe(409);
-        expect(res.body.message).toMatch(/Organization name taken/i);
+        expect(res.status).toBe(400);
 
-        // Verify intruder was NOT added as a member of Stark Industries
+        // Verify intruder was NOT created
         const userInDb = await User.findOne({ email: 'intruder@evil.com' });
         expect(userInDb).toBeNull();
     });
 
-    it('ignores any role passed in req.body and always assigns ADMIN to creator of a new org', async () => {
-        const res = await request(app)
-            .post('/api/auth/register')
-            .send({
-                name: 'Legit Founder',
-                email: 'founder@newcorp.com',
-                password: 'Password123!',
-                orgName: 'NewCorp',
-                role: 'EMPLOYEE' // Attempting to pass role
-            });
-
-        expect(res.status).toBe(201);
-        expect(res.body.organizations).toHaveLength(1);
-        expect(res.body.organizations[0].role).toBe('ADMIN');
-
-        const user = await User.findOne({ email: 'founder@newcorp.com' });
-        expect(user.organizations[0].role).toBe('ADMIN');
-    });
-
-    it('creates account without organizations if orgName is not provided, ignoring role parameter', async () => {
+    it('creates account without organizations on registration', async () => {
         const res = await request(app)
             .post('/api/auth/register')
             .send({
                 name: 'Solo User',
                 email: 'solo@solo.com',
-                password: 'Password123!',
-                role: 'ADMIN' // Trying to become admin without an org
+                password: 'Password123!'
             });
 
         expect(res.status).toBe(201);
         expect(res.body.organizations).toHaveLength(0);
+    });
+
+    it('returns 409 when creating workspace with existing name (case-insensitive) and creator is always assigned ADMIN', async () => {
+        // Create an existing organization
+        await Organization.create({
+            name: 'Stark Industries',
+            nameLower: 'stark industries',
+            slug: 'stark-industries'
+        });
+
+        // Create verified user
+        const founder = await User.create({
+            name: 'Legit Founder',
+            email: 'founder@newcorp.com',
+            password: 'Password123!',
+            emailVerifiedAt: new Date(),
+            organizations: []
+        });
+
+        const session = await Session.create({
+            userId: founder._id,
+            tokenHash: 'h_reg_test',
+            familyId: 'fam_1',
+            expiresAt: new Date(Date.now() + 86400000)
+        });
+        const token = generateAccessToken(founder._id, session._id);
+
+        // Attacker attempts to create workspace with existing name (mixed casing)
+        const dupRes = await request(app)
+            .post('/api/organizations')
+            .set('Authorization', `Bearer ${token}`)
+            .send({
+                name: 'STARK INDUSTRIES',
+                slug: 'different-slug'
+            });
+
+        expect(dupRes.status).toBe(409);
+
+        // Create new unique workspace -> always assigns ADMIN to creator
+        const createRes = await request(app)
+            .post('/api/organizations')
+            .set('Authorization', `Bearer ${token}`)
+            .send({
+                name: 'NewCorp Technologies',
+                slug: 'newcorp-tech'
+            });
+
+        expect(createRes.status).toBe(201);
+        expect(createRes.body.role).toBe('ADMIN');
+
+        const userInDb = await User.findById(founder._id);
+        expect(userInDb.organizations[0].role).toBe('ADMIN');
     });
 });

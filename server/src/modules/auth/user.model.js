@@ -44,8 +44,28 @@ const userSchema = new mongoose.Schema({
         type: Boolean,
         default: true
     },
+    emailVerifiedAt: {
+        type: Date,
+        default: null
+    },
+    emailVerificationToken: {
+        type: String,
+        select: false
+    },
+    emailVerificationExpires: {
+        type: Date,
+        select: false
+    },
     resetPasswordToken: String,
-    resetPasswordExpire: Date
+    resetPasswordExpire: Date,
+    failedLoginAttempts: {
+        type: Number,
+        default: 0
+    },
+    lockoutUntil: {
+        type: Date,
+        default: null
+    }
 }, {
     timestamps: true
 });

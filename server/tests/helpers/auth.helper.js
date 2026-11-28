@@ -11,12 +11,14 @@ const createUser = async ({
     email = 'user@test.com',
     password = 'Password123!',
     orgId = null,
-    role = 'EMPLOYEE'
+    role = 'EMPLOYEE',
+    emailVerifiedAt = new Date()
 } = {}) => {
     return await User.create({
         name,
         email,
         password,
+        emailVerifiedAt,
         organizations: orgId ? [{ orgId, role }] : []
     });
 };

@@ -25,18 +25,24 @@ describe('STEP 6: Auth & Token Hygiene', () => {
 
     describe('generateToken', () => {
         it('encodes { id } only and respects JWT_EXPIRES_IN (default 7d)', () => {
-            const token = generateToken(ctx.user._id);
-            const decoded = jwt.decode(token);
+            const originalEnv = process.env.JWT_EXPIRES_IN;
+            try {
+                delete process.env.JWT_EXPIRES_IN;
+                const token = generateToken(ctx.user._id);
+                const decoded = jwt.decode(token);
 
-            expect(decoded).toHaveProperty('id', ctx.user._id.toString());
-            // Must not leak user email, role, or other fields into payload
-            expect(decoded.email).toBeUndefined();
-            expect(decoded.role).toBeUndefined();
-            expect(decoded.organizations).toBeUndefined();
+                expect(decoded).toHaveProperty('id', ctx.user._id.toString());
+                // Must not leak user email, role, or other fields into payload
+                expect(decoded.email).toBeUndefined();
+                expect(decoded.role).toBeUndefined();
+                expect(decoded.organizations).toBeUndefined();
 
-            // Default expiry should be 7 days (~604800s)
-            const lifespanSeconds = decoded.exp - decoded.iat;
-            expect(lifespanSeconds).toBeCloseTo(7 * 24 * 60 * 60, -2);
+                // Default expiry should be 7 days (~604800s)
+                const lifespanSeconds = decoded.exp - decoded.iat;
+                expect(lifespanSeconds).toBeCloseTo(7 * 24 * 60 * 60, -2);
+            } finally {
+                process.env.JWT_EXPIRES_IN = originalEnv;
+            }
         });
 
         it('respects custom JWT_EXPIRES_IN env setting', () => {

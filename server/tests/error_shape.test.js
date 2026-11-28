@@ -104,17 +104,15 @@ describe('Unified Error Response Shape (Item C)', () => {
         expect(res.body.message).toMatch(/Route .* not found/i);
     });
 
-    it('409 CONFLICT: registration duplicate org name returns standardized shape', async () => {
+    it('409 CONFLICT: duplicate organization name returns standardized shape', async () => {
         const res = await request(app)
-            .post('/api/auth/register')
+            .post('/api/organizations')
+            .set(ctxA.adminHeaders)
             .send({
-                name: 'New Person',
-                email: `unique_${Date.now()}@orbit.test`,
-                password: 'password123',
-                orgName: ctxA.org.name.toLowerCase() // existing case-insensitive org
+                name: ctxA.org.name.toLowerCase() // existing case-insensitive org
             });
         assertStandardErrorShape(res, 409, 'CONFLICT');
-        expect(res.body.message).toMatch(/Organization name taken/i);
+        expect(res.body.message).toMatch(/Organization name.*taken/i);
     });
 
     it('429 RATE_LIMIT_EXCEEDED: rate limiter error handler returns standardized shape', async () => {

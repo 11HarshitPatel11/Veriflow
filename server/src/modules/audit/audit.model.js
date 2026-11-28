@@ -4,13 +4,17 @@ const auditLogSchema = new mongoose.Schema({
     orgId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Organization',
-        required: true,
+        required: function () {
+            return !['AUTH', 'SESSION'].includes(this.entityType);
+        },
         index: true
     },
     actorId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
-        required: true
+        required: function () {
+            return !['AUTH', 'SESSION'].includes(this.entityType) && this.action !== 'LOGIN_FAILURE' && this.action !== 'ACCOUNT_LOCKED' && this.action !== 'REFRESH_REUSE_DETECTED';
+        }
     },
     action: {
         type: String,
@@ -18,12 +22,14 @@ const auditLogSchema = new mongoose.Schema({
     },
     entityType: {
         type: String,
-        enum: ['WORKFLOW', 'USER', 'ORGANIZATION', 'INVITE', 'ROLE', 'CHANNEL', 'ANNOUNCEMENT', 'EVENT'],
+        enum: ['WORKFLOW', 'USER', 'ORGANIZATION', 'INVITE', 'ROLE', 'CHANNEL', 'ANNOUNCEMENT', 'EVENT', 'AUTH', 'SESSION'],
         required: true
     },
     entityId: {
         type: mongoose.Schema.Types.ObjectId,
-        required: true
+        required: function () {
+            return !['AUTH', 'SESSION'].includes(this.entityType);
+        }
     },
     details: {
         type: mongoose.Schema.Types.Mixed

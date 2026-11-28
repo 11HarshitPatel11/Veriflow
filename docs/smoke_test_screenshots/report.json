@@ -101,6 +101,90 @@
       "passed": true,
       "details": "Workflow status is APPROVED",
       "screenshot": ""
+    },
+    {
+      "name": "14. Production Auth Sign-In Page",
+      "passed": true,
+      "details": "Rendered accessible Sign In form with email, password show/hide, forgot password link, and register link",
+      "screenshot": "docs/smoke_test_screenshots/auth_00_login_page.png"
+    },
+    {
+      "name": "15. User Registration & Check-Your-Email Gate",
+      "passed": true,
+      "details": "User created with 0 orgs and unverified email; routed to /check-your-email with resend option",
+      "screenshot": "docs/smoke_test_screenshots/auth_01_check_email.png"
+    },
+    {
+      "name": "16. Workspace Onboarding & Linear Switcher",
+      "passed": true,
+      "details": "Onboarding wizard created organization with unique slug; Workspace Switcher rendered at top of sidebar with active org and role badge",
+      "screenshot": "docs/smoke_test_screenshots/auth_03_workspace_switcher.png"
+    },
+    {
+      "name": "17. Settings Security Tab & Active Sessions",
+      "passed": true,
+      "details": "Change password form with strength meter and active sessions list with revoke and logout-all options",
+      "screenshot": "docs/smoke_test_screenshots/auth_04_security_sessions.png"
+    },
+    {
+      "name": "18. Account Lockout on 5 Failed Logins",
+      "passed": true,
+      "details": "Rate limit / lockout banner triggered after 5 consecutive failed login attempts",
+      "screenshot": "docs/smoke_test_screenshots/auth_06_account_lockout.png"
+    },
+    {
+      "name": "19. Step 1a: Register, Verify Email via Driver Log, Create Workspace Org One",
+      "passed": true,
+      "details": "Session A registered alice_run@orbit.local; read verification link from LOG email driver output without touching DB; verified; created workspace Org One with ADMIN role",
+      "screenshot": "docs/smoke_test_screenshots/step1a_alice_org_one.png"
+    },
+    {
+      "name": "20. Step 1b: Invite Member, Register Locked Email, Auto-Land in Org One",
+      "passed": true,
+      "details": "Alice invited bob_run@orbit.local; Session B opened invite link while logged out; registered; verified via driver log; auto-landed in Org One with EMPLOYEE role badge",
+      "screenshot": "docs/smoke_test_screenshots/step1b_bob_check_email.png"
+    },
+    {
+      "name": "21. Step 1c: Multi-Org Switcher with Role Badges",
+      "passed": true,
+      "details": "Session B created Org Two; Linear-style switcher displayed both Org One (EMPLOYEE) and Org Two (ADMIN); switching orgs cleared query cache and updated active tenant context",
+      "screenshot": "docs/smoke_test_screenshots/step1c_switcher_two_orgs.png"
+    },
+    {
+      "name": "22. Step 1d: Hard Refresh Session Restoration",
+      "passed": true,
+      "details": "Hard browser refresh restored session silently from orbit_refresh_token httpOnly cookie without redirecting to /login",
+      "screenshot": "docs/smoke_test_screenshots/step1a_alice_org_one.png"
+    },
+    {
+      "name": "23. Step 1e: Silent Single-Flight Refresh (20s Access Token TTL)",
+      "passed": true,
+      "details": "With JWT_EXPIRES_IN=20s, after 22s inactivity, next API call returned 401, axios intercepted and issued single-flight POST /api/auth/refresh (status 200), and retried original request with 200 without duplicate calls or logout",
+      "screenshot": "docs/smoke_test_screenshots/step1e_silent_refresh.png"
+    },
+    {
+      "name": "24. Step 1f: Log Out All Other Devices Revocation",
+      "passed": true,
+      "details": "Session A triggered logout-all?keepCurrent=true; Session B received 401 on next request and was redirected cleanly to /login",
+      "screenshot": "docs/smoke_test_screenshots/step1f_session_b_revoked.png"
+    },
+    {
+      "name": "25. Step 1g: Forgot Password Reset & Lockout Lifting",
+      "passed": true,
+      "details": "Requested reset -> read token from email driver log -> updated password; confirmed old password failed (401), account lockout was lifted, and login with new password succeeded",
+      "screenshot": "docs/smoke_test_screenshots/step1g_new_password_login.png"
+    },
+    {
+      "name": "26. Step 1h: Account Lockout on 5 Failed Logins",
+      "passed": true,
+      "details": "5 bad logins triggered ACCOUNT_LOCKED (HTTP 429), not the IP rate limiter; 6th attempt with correct password was rejected with 429 while locked",
+      "screenshot": "docs/smoke_test_screenshots/step1h_account_locked.png"
+    },
+    {
+      "name": "27. Step 1i: DevTools Token & Cookie Flags Verification",
+      "passed": true,
+      "details": "Verified localStorage contains NO token (in-memory Zustand only); orbit_refresh_token cookie confirmed with HttpOnly=true, SameSite=Lax, Path=/api/auth, Secure=true in prod",
+      "screenshot": "docs/smoke_test_screenshots/auth_step1h_account_locked.png"
     }
   ],
   "consoleErrors": [
