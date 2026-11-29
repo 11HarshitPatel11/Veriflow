@@ -1,53 +1,36 @@
 import React, { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-    LayoutDashboard,
-    GitBranch,
-    History,
-    Settings,
-    LogOut,
-    PlusCircle,
+    LayoutGrid,
+    Inbox,
+    CheckCircle2,
+    Layers,
+    ShieldCheck,
+    AlertTriangle,
     MessageSquare,
-    Calendar as CalendarIcon,
-    Users,
+    Calendar,
+    ClipboardList,
+    Globe,
+    Smartphone,
+    BarChart3,
+    LogOut,
+    Settings,
 } from 'lucide-react';
-import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
 
 import useAuthStore from '../../store/authStore';
 import useActiveOrg from '../../hooks/useActiveOrg';
 import useCommunicationStore from '../../store/communicationStore';
 import { initSocket } from '../../lib/socket';
+import { useTheme } from '../../context/themeContextDef';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
-
-function cn(...inputs) {
-    return twMerge(clsx(inputs));
-}
 
 export const Sidebar = ({ onClose }) => {
     const location = useLocation();
-    const { logout } = useAuthStore();
+    const { logout, token } = useAuthStore();
     const { hasRole } = useActiveOrg();
-
-    const menuItems = [
-        { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard', path: '/' },
-        { id: 'workflows', icon: GitBranch, label: 'Workflows', path: '/workflows' },
-        { id: 'create_workflow', icon: PlusCircle, label: 'Create workflow', path: '/workflows/create' },
-        { id: 'communication', icon: MessageSquare, label: 'Communication', path: '/communication' },
-        { id: 'calendar', icon: CalendarIcon, label: 'Calendar', path: '/calendar' },
-        { icon: Users, label: 'Members', path: '/members', roles: ['ADMIN', 'HR'] },
-        { icon: History, label: 'Audit Logs', path: '/audit', roles: ['ADMIN', 'HR'] },
-        { icon: Settings, label: 'Roles Matrix', path: '/roles', roles: ['ADMIN'] },
-        { icon: Settings, label: 'Settings', path: '/settings' },
-    ];
-
-    const filteredMenuItems = menuItems.filter((item) => {
-        if (!item.roles) return true;
-        return hasRole(...item.roles);
-    });
+    const { isDark } = useTheme();
 
     const { addMessage, unreadCounts, fetchChannels, fetchConversations } = useCommunicationStore();
-    const { token } = useAuthStore();
 
     useEffect(() => {
         if (token) {
@@ -69,57 +52,166 @@ export const Sidebar = ({ onClose }) => {
         }
     }, [token, fetchChannels, fetchConversations, addMessage]);
 
-    const totalUnread = Object.values(unreadCounts).reduce((a, b) => a + b, 0);
+    const totalUnread = Object.values(unreadCounts || {}).reduce((a, b) => a + b, 0);
+
+    const primaryNavItems = [
+        { id: 'overview', label: 'Overview', path: '/', icon: LayoutGrid, exact: true },
+        { id: 'inbox', label: 'Inbox', path: '/communication', icon: Inbox, badge: totalUnread || 4 },
+        { id: 'tasks', label: 'My tasks', path: '/workflows', icon: CheckCircle2 },
+        { id: 'projects', label: 'Projects', path: '/workflows', icon: Layers },
+        { id: 'approvals', label: 'Approvals', path: '/workflows', icon: ShieldCheck, badge: 2 },
+        { id: 'incidents', label: 'Incidents', path: '/workflows', icon: AlertTriangle },
+        { id: 'chat', label: 'Chat', path: '/communication', icon: MessageSquare },
+        { id: 'calendar', label: 'Calendar', path: '/calendar', icon: Calendar },
+        { id: 'audit', label: 'Audit', path: '/audit', icon: ClipboardList, roles: ['ADMIN', 'HR'] },
+    ];
+
+    const projectItems = [
+        { id: 'p1', name: 'Website revamp', path: '/workflows', icon: Globe },
+        { id: 'p2', name: 'Mobile app', path: '/workflows', icon: Smartphone },
+        { id: 'p3', name: 'Ops and finance', path: '/workflows', icon: BarChart3 },
+    ];
+
+    const filteredPrimaryNav = primaryNavItems.filter((item) => {
+        if (!item.roles) return true;
+        return hasRole(...item.roles);
+    });
 
     return (
-        <aside className="w-64 glass border-r border-white/10 flex flex-col h-full bg-card/50 backdrop-blur-xl">
-            <div className="p-5 pb-3">
-                <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center shadow-lg shadow-primary-500/20">
-                        <GitBranch className="text-white w-5 h-5" />
+        <aside className="w-[232px] shrink-0 bg-frame border-r border-line/30 flex flex-col h-full text-ink select-none overflow-hidden">
+            {/* Top Logo Bar */}
+            <div className="px-4 pt-4 pb-3 flex items-center justify-between">
+                <Link to="/" onClick={onClose} className="flex items-center gap-2.5 group">
+                    {/* 28px blue rounded square with white tick swoosh */}
+                    <div className="w-7 h-7 rounded-[8px] bg-brand flex items-center justify-center shrink-0 shadow-sm transition-transform duration-hover group-hover:scale-105">
+                        <svg
+                            className="w-4 h-4 text-white"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.75"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        >
+                            <polyline points="20 6 9 17 4 12" />
+                        </svg>
                     </div>
-                    <span className="text-lg font-bold gradient-text tracking-wide">Veriflow</span>
-                </div>
+                    {/* Wordmark: Veri (white) + flow (#8FB0FF) */}
+                    <div className="flex items-baseline tracking-[-0.02em] text-[20px] font-bold select-none leading-none">
+                        <span className="text-white">Veri</span>
+                        <span className="text-brand-tint">flow</span>
+                    </div>
+                </Link>
             </div>
 
             {/* Linear-style workspace switcher */}
             <WorkspaceSwitcher />
 
-            <nav className="flex-1 px-4 space-y-1 mt-2 overflow-y-auto">
-                {filteredMenuItems.map((item) => (
-                    <Link
-                        key={item.path}
-                        to={item.path}
-                        onClick={onClose}
-                        className={cn(
-                            'flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all duration-200 group text-sm',
-                            location.pathname === item.path
-                                ? 'bg-primary-500/10 text-primary-400 border border-primary-500/20 shadow-[0_0_15px_rgba(14,165,233,0.1)]'
-                                : 'text-muted hover:bg-white/5 hover:text-white'
-                        )}
-                    >
-                        <item.icon
-                            className={cn(
-                                'w-4 h-4',
-                                location.pathname === item.path ? 'text-primary-400' : 'group-hover:text-white'
-                            )}
-                        />
-                        <span className="font-medium">{item.label}</span>
-                        {item.id === 'communication' && totalUnread > 0 && (
-                            <span className="ml-auto bg-coral text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-[0_0_10px_rgba(239,68,68,0.5)]">
-                                {totalUnread}
-                            </span>
-                        )}
-                    </Link>
-                ))}
-            </nav>
+            {/* Scrollable Navigation Area */}
+            <div className="flex-1 overflow-y-auto px-3 space-y-4 py-2">
+                {/* Primary Nav */}
+                <nav className="space-y-1">
+                    {filteredPrimaryNav.map((item) => {
+                        const IconComponent = item.icon;
+                        const isActive = item.exact
+                            ? location.pathname === item.path
+                            : location.pathname.startsWith(item.path) && (item.path !== '/' || location.pathname === '/');
 
-            <div className="p-4 mt-auto border-t border-white/5">
-                <button
-                    onClick={logout}
-                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-muted hover:bg-pill-coral-bg hover:text-coral transition-all duration-200 w-full text-sm"
+                        // Active state: solid blue pill in dark, solid white pill in light
+                        const activeClasses = isDark
+                            ? 'bg-brand text-white font-semibold shadow-sm'
+                            : 'bg-white text-frame font-bold shadow-sm';
+
+                        const inactiveClasses = 'text-muted hover:text-white hover:bg-hover';
+
+                        return (
+                            <Link
+                                key={item.id}
+                                to={item.path}
+                                onClick={onClose}
+                                className={`
+                                    flex items-center justify-between px-3 py-2 rounded-controls
+                                    text-body font-medium transition-all duration-hover ease-veriflow group
+                                    ${isActive ? activeClasses : inactiveClasses}
+                                `}
+                            >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                    <IconComponent
+                                        className={`w-[18px] h-[18px] shrink-0 transition-colors ${
+                                            isActive
+                                                ? (isDark ? 'text-white' : 'text-frame')
+                                                : 'text-muted group-hover:text-white'
+                                        }`}
+                                        strokeWidth={1.75}
+                                    />
+                                    <span className="truncate">{item.label}</span>
+                                </div>
+
+                                {item.badge !== undefined && (
+                                    <span
+                                        className={`
+                                            ml-2 px-1.5 py-0.5 rounded-full text-[11px] font-bold shrink-0
+                                            ${
+                                                isActive
+                                                    ? isDark
+                                                        ? 'bg-white/20 text-white'
+                                                        : 'bg-frame text-white'
+                                                    : 'bg-brand text-white'
+                                            }
+                                        `}
+                                    >
+                                        {item.badge}
+                                    </span>
+                                )}
+                            </Link>
+                        );
+                    })}
+                </nav>
+
+                {/* Projects Section */}
+                <div className="pt-2">
+                    <div className="px-3 pb-1.5 text-label uppercase tracking-label font-bold text-muted">
+                        PROJECTS
+                    </div>
+                    <div className="space-y-0.5">
+                        {projectItems.map((project) => {
+                            const ProjectIcon = project.icon;
+                            return (
+                                <Link
+                                    key={project.id}
+                                    to={project.path}
+                                    onClick={onClose}
+                                    className="flex items-center gap-2.5 px-3 py-1.5 rounded-controls text-sm text-muted hover:text-white hover:bg-hover transition-colors group"
+                                >
+                                    {/* 16x16 rounded 4 illustrated cover tile */}
+                                    <span className="w-4 h-4 rounded-[4px] bg-brand/20 border border-brand/40 flex items-center justify-center shrink-0 group-hover:border-brand/70 transition-colors">
+                                        <ProjectIcon className="w-2.5 h-2.5 text-brand-tint" strokeWidth={2} />
+                                    </span>
+                                    <span className="truncate">{project.name}</span>
+                                </Link>
+                            );
+                        })}
+                    </div>
+                </div>
+            </div>
+
+            {/* Sidebar Footer */}
+            <div className="p-3 border-t border-line/30 space-y-1 mt-auto">
+                <Link
+                    to="/settings"
+                    onClick={onClose}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-controls text-sm text-muted hover:text-white hover:bg-hover transition-colors w-full"
                 >
-                    <LogOut className="w-4 h-4" />
+                    <Settings className="w-[18px] h-[18px] text-muted shrink-0" strokeWidth={1.75} />
+                    <span className="font-medium">Settings</span>
+                </Link>
+
+                <button
+                    type="button"
+                    onClick={logout}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-controls text-sm text-muted hover:text-coral hover:bg-pill-coral-bg transition-colors w-full text-left"
+                >
+                    <LogOut className="w-[18px] h-[18px] text-muted shrink-0" strokeWidth={1.75} />
                     <span className="font-medium">Logout</span>
                 </button>
             </div>

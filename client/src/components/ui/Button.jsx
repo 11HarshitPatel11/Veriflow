@@ -65,8 +65,8 @@ export const Button = React.forwardRef(function Button(
         `,
         'hero-inverse': `
             bg-white text-frame border border-transparent font-bold
-            hover:bg-slate-100 shadow-sm
-            active:bg-slate-200
+            hover:bg-white/90 shadow-sm
+            active:bg-white/80
         `,
         danger: `
             bg-coral text-white border border-transparent

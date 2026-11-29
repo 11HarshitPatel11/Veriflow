@@ -42,3 +42,13 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-hover);
 }
+
+/* Hide scrollbars where requested */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+

@@ -1,18 +1,52 @@
-import { useState, useRef, useEffect } from 'react';
-import { Bell, Search, User, Menu, X, CheckCircle2, AlertCircle, Info } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
+import {
+    Search,
+    Bell,
+    Menu,
+    LogOut,
+    Settings,
+    Shield,
+    CheckCircle2,
+    AlertCircle,
+    Info,
+} from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../services/api';
 import useAuthStore from '../../store/authStore';
 import useActiveOrg from '../../hooks/useActiveOrg';
-import { useNavigate } from 'react-router-dom';
+import { ThemeToggle } from '../ui/ThemeToggle';
+import { Avatar } from '../ui/Avatar';
 
-const Navbar = ({ onMenuClick }) => {
-    const { user } = useAuthStore();
-    const { role, orgName } = useActiveOrg();
+export const Navbar = ({ onMenuClick }) => {
+    const { user, logout } = useAuthStore();
+    const { orgName } = useActiveOrg();
+    const location = useLocation();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
+
     const [showNotifications, setShowNotifications] = useState(false);
+    const [showUserMenu, setShowUserMenu] = useState(false);
     const notificationRef = useRef(null);
+    const userMenuRef = useRef(null);
+
+    // Resolve current title from route path
+    const getPageTitle = (path) => {
+        if (path === '/' || path === '') return 'Overview';
+        if (path.startsWith('/workflows/create')) return 'Create Workflow';
+        if (path.startsWith('/workflows/')) return 'Workflow Details';
+        if (path.startsWith('/workflows')) return 'Workflows';
+        if (path.startsWith('/communication')) return 'Communication';
+        if (path.startsWith('/calendar')) return 'Calendar';
+        if (path.startsWith('/audit')) return 'Audit Logs';
+        if (path.startsWith('/members')) return 'Members';
+        if (path.startsWith('/roles')) return 'Roles Matrix';
+        if (path.startsWith('/settings')) return 'Settings';
+        if (path.startsWith('/dev/design')) return 'Design System';
+        return 'Overview';
+    };
+
+    const currentTitle = getPageTitle(location.pathname);
 
     const { data: notifications = [] } = useQuery({
         queryKey: ['notifications'],
@@ -20,7 +54,7 @@ const Navbar = ({ onMenuClick }) => {
             const { data } = await api.get('/notifications');
             return data;
         },
-        refetchInterval: 15000 // Refetch every 15 seconds
+        refetchInterval: 15000,
     });
 
     const readMutation = useMutation({
@@ -29,7 +63,7 @@ const Navbar = ({ onMenuClick }) => {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['notifications'] });
-        }
+        },
     });
 
     const readAllMutation = useMutation({
@@ -38,31 +72,42 @@ const Navbar = ({ onMenuClick }) => {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['notifications'] });
-        }
+        },
     });
 
-    // Close notification dropdown when clicked outside
+    // Close popovers on click outside or Escape
     useEffect(() => {
         const handleClickOutside = (event) => {
             if (notificationRef.current && !notificationRef.current.contains(event.target)) {
                 setShowNotifications(false);
             }
+            if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
+                setShowUserMenu(false);
+            }
         };
 
-        if (showNotifications) {
-            document.addEventListener('mousedown', handleClickOutside);
-        }
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                setShowNotifications(false);
+                setShowUserMenu(false);
+            }
+            // Global Ctrl+K / Cmd+K search shortcut placeholder
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+                event.preventDefault();
+                navigate('/workflows');
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        document.addEventListener('keydown', handleKeyDown);
         return () => {
             document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('keydown', handleKeyDown);
         };
-    }, [showNotifications]);
+    }, [navigate]);
 
-    const handleSearch = (e) => {
-        if (e.key === 'Enter' && e.target.value.trim()) {
-            navigate(`/workflows?search=${encodeURIComponent(e.target.value.trim())}`);
-            e.target.value = '';
-        }
-    };
+    const displayList = notifications.filter((n) => !n.isRead);
+    const unreadCount = displayList.length;
 
     const handleNotificationClick = (notif) => {
         if (!notif.isRead) {
@@ -74,103 +119,181 @@ const Navbar = ({ onMenuClick }) => {
         }
     };
 
-    // Filter to only show unread notifications
-    const displayList = notifications.filter(n => !n.isRead);
-    const unreadCount = displayList.length;
-
     return (
-        <header className="h-16 md:h-20 border-b border-white/10 px-4 md:px-8 flex items-center justify-between bg-frame/50 backdrop-blur-md sticky top-0 z-10">
-            <div className="flex items-center gap-3 md:gap-4">
-                <button 
+        <header className="h-16 shrink-0 bg-frame px-4 lg:px-6 flex items-center justify-between text-ink select-none relative z-20">
+            {/* Left: Mobile hamburger + Breadcrumb */}
+            <div className="flex items-center gap-3">
+                <button
+                    type="button"
                     onClick={onMenuClick}
-                    className="p-2 -ml-2 lg:hidden text-muted hover:text-white transition-colors"
+                    aria-label="Open sidebar"
+                    className="p-2 -ml-1.5 lg:hidden text-muted hover:text-white rounded-controls hover:bg-hover transition-colors"
                 >
-                    <Menu className="w-6 h-6" />
+                    <Menu className="w-5 h-5" />
                 </button>
-                <div className="hidden lg:flex items-center bg-white/5 border border-white/10 rounded-full px-4 py-2 w-96">
-                    <Search className="w-4 h-4 text-muted" />
-                    <input
-                        type="text"
-                        onKeyDown={handleSearch}
-                        placeholder="Search tasks, workflows..."
-                        className="bg-transparent border-none outline-none text-sm ml-3 w-full text-ink placeholder:text-muted"
-                    />
+
+                {/* Breadcrumb: PixelCraft / Overview */}
+                <div className="flex items-center gap-2 text-sm">
+                    <span className="text-muted font-medium hover:text-white transition-colors cursor-default">
+                        {orgName || 'PixelCraft'}
+                    </span>
+                    <span className="text-muted/60">/</span>
+                    <span className="text-white font-medium">
+                        {currentTitle}
+                    </span>
                 </div>
             </div>
 
-            <div className="flex items-center gap-4 md:gap-6">
-                <div className="hidden md:flex flex-col items-end">
-                    <span className="text-sm font-medium text-ink">{user?.name}</span>
-                    <span className="text-xs text-primary-400 font-semibold">{role} @ {orgName}</span>
-                </div>
+            {/* Center/Right: Search + ThemeToggle + Notifications + User Avatar */}
+            <div className="flex items-center gap-3 md:gap-4">
+                {/* Search trigger button */}
+                <button
+                    type="button"
+                    onClick={() => navigate('/workflows')}
+                    className="hidden md:flex items-center gap-2.5 px-3 py-1.5 h-9 rounded-full bg-card/60 hover:bg-card border border-line/60 hover:border-line text-sm text-muted hover:text-ink transition-all duration-hover ease-veriflow w-56 lg:w-72"
+                >
+                    <Search className="w-3.5 h-3.5 shrink-0 text-muted" />
+                    <span className="flex-1 text-left text-xs truncate">Search or jump to...</span>
+                    <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded border border-line/60 bg-frame text-[10px] font-mono text-muted">
+                        Ctrl K
+                    </kbd>
+                </button>
 
-                <div className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-card border border-white/10 flex items-center justify-center p-0.5 overflow-hidden">
-                    <div className="w-full h-full rounded-full bg-gradient-to-br from-primary-500 to-brand flex items-center justify-center text-white font-bold text-xs md:text-sm">
-                        {user?.name?.charAt(0)}
-                    </div>
-                </div>
+                {/* Theme Toggle Moon/Sun Switch */}
+                <ThemeToggle />
 
+                {/* Notifications Pill / Bell */}
                 <div className="relative" ref={notificationRef}>
-                    <button 
-                        onClick={() => setShowNotifications(!showNotifications)}
-                        className="relative p-2 text-muted hover:text-white transition-colors"
+                    <button
+                        type="button"
+                        onClick={() => setShowNotifications((prev) => !prev)}
+                        aria-label="View notifications"
+                        aria-expanded={showNotifications}
+                        className="relative p-2 rounded-full text-muted hover:text-white hover:bg-hover transition-colors"
                     >
-                        <Bell className="w-5 h-5" />
+                        <Bell className="w-4 h-4" />
                         {unreadCount > 0 && (
-                            <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-coral rounded-full border-2 border-frame"></span>
+                            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-coral rounded-full ring-2 ring-frame" />
                         )}
                     </button>
 
                     {showNotifications && (
-                        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-card border border-line shadow-2xl rounded-2xl overflow-hidden z-50 animate-slide-up">
-                            <div className="p-4 border-b border-line flex justify-between items-center bg-card/80">
-                                <h3 className="font-bold text-white">Notifications</h3>
+                        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-card border border-line rounded-card shadow-2xl overflow-hidden z-50 animate-in fade-in duration-hover">
+                            <div className="p-3.5 border-b border-line flex justify-between items-center bg-card">
+                                <h3 className="font-semibold text-white text-sm">Notifications</h3>
                                 {unreadCount > 0 && (
-                                    <button 
+                                    <button
+                                        type="button"
                                         onClick={() => readAllMutation.mutate()}
-                                        className="text-xs text-primary-400 hover:text-primary-300 font-medium"
+                                        className="text-xs text-brand hover:text-brand-tint font-medium transition-colors"
                                     >
                                         Mark all read
                                     </button>
                                 )}
                             </div>
-                            <div className="max-h-96 overflow-y-auto">
+
+                            <div className="max-h-80 overflow-y-auto divide-y divide-line/60">
                                 {displayList.length === 0 ? (
-                                    <div className="p-8 text-center text-muted text-sm bg-card">
-                                        No new notifications right now.
+                                    <div className="p-6 text-center text-muted text-xs">
+                                        No unread notifications
                                     </div>
                                 ) : (
-                                    <div className="divide-y divide-line bg-card">
-                                        {displayList.map((notif) => (
-                                            <div 
-                                                key={notif._id} 
-                                                onClick={() => handleNotificationClick(notif)}
-                                                className="p-4 hover:bg-card transition-colors cursor-pointer flex gap-3 bg-primary-500/5"
+                                    displayList.map((notif) => (
+                                        <div
+                                            key={notif._id}
+                                            onClick={() => handleNotificationClick(notif)}
+                                            className="p-3.5 hover:bg-hover transition-colors cursor-pointer flex gap-3 text-left"
+                                        >
+                                            <div
+                                                className={`mt-0.5 shrink-0 w-7 h-7 rounded-full flex items-center justify-center ${
+                                                    notif.type === 'SUCCESS'
+                                                        ? 'bg-pill-blue-bg text-pill-blue-text'
+                                                        : notif.type === 'ACTION_REQUIRED'
+                                                        ? 'bg-pill-coral-bg text-pill-coral-text'
+                                                        : 'bg-hover text-muted'
+                                                }`}
                                             >
-                                                <div className={`mt-0.5 shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
-                                                    notif.type === 'SUCCESS' ? 'bg-pill-blue-bg text-pill-blue-text' :
-                                                    notif.type === 'WARNING' ? 'bg-amber-500/20 text-amber-400' :
-                                                    notif.type === 'ACTION_REQUIRED' ? 'bg-pill-coral-bg text-pill-coral-text' :
-                                                    'bg-primary-500/20 text-primary-400'
-                                                }`}>
-                                                    {notif.type === 'SUCCESS' ? <CheckCircle2 className="w-4 h-4" /> :
-                                                     notif.type === 'WARNING' || notif.type === 'ACTION_REQUIRED' ? <AlertCircle className="w-4 h-4" /> :
-                                                     <Info className="w-4 h-4" />}
-                                                </div>
-                                                <div>
-                                                    <p className="text-sm text-white font-medium">
-                                                        {notif.message}
-                                                    </p>
-                                                    <span className="text-[10px] text-muted mt-1 block">
-                                                        {new Date(notif.createdAt).toLocaleString()}
-                                                    </span>
-                                                </div>
-                                                <div className="w-2 h-2 rounded-full bg-primary-500 mt-2 shrink-0"></div>
+                                                {notif.type === 'SUCCESS' ? (
+                                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                                ) : notif.type === 'ACTION_REQUIRED' ? (
+                                                    <AlertCircle className="w-3.5 h-3.5" />
+                                                ) : (
+                                                    <Info className="w-3.5 h-3.5" />
+                                                )}
                                             </div>
-                                        ))}
-                                    </div>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-xs text-white font-medium line-clamp-2">
+                                                    {notif.message}
+                                                </p>
+                                                <span className="text-[10px] text-muted mt-1 block">
+                                                    {new Date(notif.createdAt).toLocaleTimeString([], {
+                                                        hour: '2-digit',
+                                                        minute: '2-digit',
+                                                    })}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    ))
                                 )}
                             </div>
+                        </div>
+                    )}
+                </div>
+
+                {/* User Avatar Menu */}
+                <div className="relative" ref={userMenuRef}>
+                    <button
+                        type="button"
+                        onClick={() => setShowUserMenu((prev) => !prev)}
+                        aria-label="User menu"
+                        aria-expanded={showUserMenu}
+                        className="rounded-full ring-2 ring-line/50 hover:ring-brand focus:outline-none transition-all duration-hover"
+                    >
+                        <Avatar
+                            name={user?.name || 'User'}
+                            variant="illustrated"
+                            index={0}
+                            size={32}
+                            showBorder={false}
+                        />
+                    </button>
+
+                    {showUserMenu && (
+                        <div className="absolute right-0 mt-2 w-56 bg-card border border-line rounded-card shadow-2xl p-1.5 z-50 animate-in fade-in duration-hover space-y-1">
+                            <div className="px-3 py-2 border-b border-line/60">
+                                <p className="text-xs font-semibold text-white truncate">{user?.name}</p>
+                                <p className="text-[11px] text-muted truncate">{user?.email}</p>
+                            </div>
+
+                            <Link
+                                to="/settings"
+                                onClick={() => setShowUserMenu(false)}
+                                className="flex items-center gap-2 px-3 py-2 rounded-controls text-xs text-ink hover:text-white hover:bg-hover transition-colors"
+                            >
+                                <Settings className="w-4 h-4 text-muted" />
+                                <span>Settings</span>
+                            </Link>
+
+                            <Link
+                                to="/roles"
+                                onClick={() => setShowUserMenu(false)}
+                                className="flex items-center gap-2 px-3 py-2 rounded-controls text-xs text-ink hover:text-white hover:bg-hover transition-colors"
+                            >
+                                <Shield className="w-4 h-4 text-muted" />
+                                <span>Roles Matrix</span>
+                            </Link>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowUserMenu(false);
+                                    logout();
+                                }}
+                                className="flex items-center gap-2 w-full px-3 py-2 rounded-controls text-xs text-coral hover:bg-pill-coral-bg transition-colors text-left"
+                            >
+                                <LogOut className="w-4 h-4 text-coral" />
+                                <span>Log Out</span>
+                            </button>
                         </div>
                     )}
                 </div>
