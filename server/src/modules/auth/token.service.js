@@ -2,7 +2,8 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const Session = require('./session.model');
 
-const COOKIE_NAME = 'orbit_refresh_token';
+const COOKIE_NAME = 'veriflow_refresh_token';
+const LEGACY_COOKIE_NAME = 'orbit_refresh_token';
 const ACCESS_TOKEN_TTL = process.env.JWT_ACCESS_EXPIRES_IN || '15m';
 const REFRESH_TOKEN_DAYS = 30;
 
@@ -112,6 +113,13 @@ const clearRefreshCookie = (res) => {
         sameSite: 'lax',
         path: '/api/auth'
     });
+    // Backward compatibility: clear legacy cookie as well
+    res.clearCookie(LEGACY_COOKIE_NAME, {
+        httpOnly: true,
+        secure: isProd,
+        sameSite: 'lax',
+        path: '/api/auth'
+    });
 };
 
 const verifyCsrf = (req) => {
@@ -149,6 +157,7 @@ const verifyCsrf = (req) => {
 
 module.exports = {
     COOKIE_NAME,
+    LEGACY_COOKIE_NAME,
     hashToken,
     generateAccessToken,
     createSession,

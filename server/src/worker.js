@@ -5,7 +5,7 @@ const { createEmailWorker, closeQueue: closeEmailQueue } = require('./queues/ema
 const { createReminderWorker, scheduleDailyReminderJob, closeReminderQueue } = require('./queues/reminder.queue');
 const { dispatchEmail } = require('./services/email.service');
 
-logger.info('[Worker] Initializing ORBIT background worker process...');
+logger.info('[Worker] Initializing Veriflow background worker process...');
 
 connectDB().then(async () => {
     logger.info('[Worker] MongoDB connection established');

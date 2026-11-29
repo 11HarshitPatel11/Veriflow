@@ -124,7 +124,7 @@ const useAuthStore = create((set) => ({
 
 // Listen for global auth events dispatched by axios interceptors
 if (typeof window !== 'undefined') {
-    window.addEventListener('orbit:token:refreshed', (e) => {
+    window.addEventListener('veriflow:token:refreshed', (e) => {
         const { token, user } = e.detail;
         if (token) {
             useAuthStore.getState().setToken(token);
@@ -134,7 +134,7 @@ if (typeof window !== 'undefined') {
         }
     });
 
-    window.addEventListener('orbit:auth:logout', () => {
+    window.addEventListener('veriflow:auth:logout', () => {
         useAuthStore.getState().logout();
     });
 }

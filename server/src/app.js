@@ -185,7 +185,7 @@ app.use('/api/orgs/:orgId/invites', inviteRoutes);
 app.use('/api/orgs/:orgId/invite', inviteRoutes);
 
 app.get('/', (req, res) => {
-    res.send('ORBIT API is running securely...');
+    res.send('Veriflow API is running securely...');
 });
 
 // 7. 404 handler

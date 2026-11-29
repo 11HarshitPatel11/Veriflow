@@ -78,7 +78,7 @@ export const Sidebar = ({ onClose }) => {
                     <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center shadow-lg shadow-primary-500/20">
                         <GitBranch className="text-white w-5 h-5" />
                     </div>
-                    <span className="text-lg font-bold gradient-text tracking-wide">ORBIT</span>
+                    <span className="text-lg font-bold gradient-text tracking-wide">Veriflow</span>
                 </div>
             </div>
 

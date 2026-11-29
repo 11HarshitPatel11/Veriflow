@@ -73,7 +73,7 @@ const dispatchEmail = async ({ to, subject, html, idempotencyKey }) => {
     }
 
     const driver = getDriver();
-    const fromEmail = process.env.EMAIL_FROM || 'noreply@orbit.com';
+    const fromEmail = process.env.EMAIL_FROM || 'noreply@veriflow.com';
 
     try {
         if (driver === 'resend') {
@@ -83,7 +83,7 @@ const dispatchEmail = async ({ to, subject, html, idempotencyKey }) => {
                 return dispatchEmailViaLog({ to, subject, html });
             }
             const data = await client.emails.send({
-                from: `ORBIT <${fromEmail}>`,
+                from: `Veriflow <${fromEmail}>`,
                 to: [to],
                 subject: subject,
                 html: html
@@ -101,7 +101,7 @@ const dispatchEmail = async ({ to, subject, html, idempotencyKey }) => {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    From: { Email: fromEmail, Name: 'ORBIT' },
+                    From: { Email: fromEmail, Name: 'Veriflow' },
                     To: [{ Email: to }],
                     Subject: subject,
                     HTML: html
@@ -265,14 +265,14 @@ const sendVerificationEmail = async (to, { name, token }) => {
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
         <h2 style="color: #0f172a;">Verify your email address</h2>
         <p>Hello ${name || 'there'},</p>
-        <p>Welcome to ORBIT. Please verify your email address to unlock full access to workspaces and invitations.</p>
+        <p>Welcome to Veriflow. Please verify your email address to unlock full access to workspaces and invitations.</p>
         <div style="margin: 25px 0;">
             <a href="${verifyUrl}" style="background-color: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Verify Email</a>
         </div>
-        <p style="color: #64748b; font-size: 14px;">This link will expire in 24 hours. If you did not create an ORBIT account, please ignore this email.</p>
+        <p style="color: #64748b; font-size: 14px;">This link will expire in 24 hours. If you did not create a Veriflow account, please ignore this email.</p>
     </div>
     `;
-    return sendEmail(to, 'Verify your email address - ORBIT', html, {
+    return sendEmail(to, 'Verify your email address - Veriflow', html, {
         idempotencyKey: `verify:${to}:${token.slice(-16)}`
     });
 };
@@ -280,7 +280,7 @@ const sendVerificationEmail = async (to, { name, token }) => {
 const sendNewDeviceLoginEmail = async (to, { name, userAgent, ip, time }) => {
     const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
-        <h2 style="color: #0f172a;">New sign-in to your ORBIT account</h2>
+        <h2 style="color: #0f172a;">New sign-in to your Veriflow account</h2>
         <p>Hello ${name || 'there'},</p>
         <p>We noticed a new sign-in to your account from a device or location we haven't seen recently:</p>
         <ul>
@@ -291,7 +291,7 @@ const sendNewDeviceLoginEmail = async (to, { name, userAgent, ip, time }) => {
         <p style="color: #64748b; font-size: 14px;">If this was you, you can ignore this email. If you did not sign in, please change your password immediately and revoke active sessions in Settings > Security.</p>
     </div>
     `;
-    return sendEmail(to, 'Security Alert: New sign-in to your ORBIT account', html, {
+    return sendEmail(to, 'Security Alert: New sign-in to your Veriflow account', html, {
         idempotencyKey: `new-device:${to}:${Date.now()}`
     });
 };
@@ -301,12 +301,12 @@ const sendPasswordChangedEmail = async (to, { name, time, ip }) => {
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
         <h2 style="color: #0f172a;">Your password was changed</h2>
         <p>Hello ${name || 'there'},</p>
-        <p>This is a confirmation that the password for your ORBIT account was changed successfully on ${time || new Date().toUTCString()} from IP ${ip || 'Unknown'}.</p>
+        <p>This is a confirmation that the password for your Veriflow account was changed successfully on ${time || new Date().toUTCString()} from IP ${ip || 'Unknown'}.</p>
         <p>All other active sessions have been automatically logged out for your security.</p>
         <p style="color: #ef4444; font-size: 14px;">If you did not make this change, please reset your password immediately or contact support.</p>
     </div>
     `;
-    return sendEmail(to, 'Security Notice: Your ORBIT password was changed', html, {
+    return sendEmail(to, 'Security Notice: Your Veriflow password was changed', html, {
         idempotencyKey: `pwd-changed:${to}:${Date.now()}`
     });
 };
@@ -317,13 +317,13 @@ const sendRegistrationAttemptEmail = async (to, { name, time, ip }) => {
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
         <h2 style="color: #0f172a;">Sign-up attempt with your email address</h2>
         <p>Hello ${name || 'there'},</p>
-        <p>Someone recently attempted to create a new ORBIT account using your email address (${to}) on ${time || new Date().toUTCString()} from IP ${ip || 'Unknown'}.</p>
+        <p>Someone recently attempted to create a new Veriflow account using your email address (${to}) on ${time || new Date().toUTCString()} from IP ${ip || 'Unknown'}.</p>
         <p>Since you already have an account, no new account was created.</p>
         <p>If this was you, you can <a href="${appUrl}/login" style="color: #6366f1; text-decoration: underline;">sign in here</a> or <a href="${appUrl}/forgot-password" style="color: #6366f1; text-decoration: underline;">reset your password</a> if you have forgotten it.</p>
         <p style="color: #64748b; font-size: 14px;">If you did not attempt this registration, you can safely ignore this email. Your existing account remains secure.</p>
     </div>
     `;
-    return sendEmail(to, 'Security Notice: Registration attempt for your ORBIT account', html, {
+    return sendEmail(to, 'Security Notice: Registration attempt for your Veriflow account', html, {
         idempotencyKey: `reg-attempt:${to}:${Date.now()}`
     });
 };

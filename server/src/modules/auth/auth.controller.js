@@ -15,6 +15,8 @@ const {
 } = require('../../services/email.service');
 const { logSecurityEvent } = require('../audit/audit.service');
 const {
+    COOKIE_NAME,
+    LEGACY_COOKIE_NAME,
     hashToken,
     generateAccessToken,
     createSession,
@@ -366,7 +368,7 @@ const refresh = async (req, res, next) => {
             return next(new AppError('CSRF protection check failed', 403, 'CSRF_PROTECTION_FAILED'));
         }
 
-        const rawToken = req.cookies?.orbit_refresh_token;
+        const rawToken = req.cookies?.[COOKIE_NAME] || req.cookies?.[LEGACY_COOKIE_NAME];
         if (!rawToken) {
             return next(new AppError('No refresh token provided', 401, 'NO_REFRESH_TOKEN'));
         }
@@ -403,6 +405,17 @@ const refresh = async (req, res, next) => {
         const { newSession, rawRefreshToken } = await rotateSession(session, req);
         setRefreshCookie(res, rawRefreshToken);
 
+        // Backward compatibility: If client sent legacy cookie, clear it so client smoothly migrates to new cookie
+        if (req.cookies?.[LEGACY_COOKIE_NAME]) {
+            const isProd = process.env.NODE_ENV === 'production';
+            res.clearCookie(LEGACY_COOKIE_NAME, {
+                httpOnly: true,
+                secure: isProd,
+                sameSite: 'lax',
+                path: '/api/auth'
+            });
+        }
+
         const user = await User.findById(session.userId).populate('organizations.orgId');
         if (!user || !user.isActive) {
             clearRefreshCookie(res);
@@ -436,7 +449,7 @@ const logout = async (req, res, next) => {
             invalidateSessionCache(sid);
         }
 
-        const rawToken = req.cookies?.orbit_refresh_token;
+        const rawToken = req.cookies?.[COOKIE_NAME] || req.cookies?.[LEGACY_COOKIE_NAME];
         if (rawToken) {
             const tokenHash = hashToken(rawToken);
             const session = await Session.findOne({ tokenHash });

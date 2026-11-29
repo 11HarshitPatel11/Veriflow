@@ -1,7 +1,7 @@
 services:
-  # ORBIT API Web Service (Express REST + WebSockets)
+  # Veriflow API Web Service (Express REST + WebSockets)
   - type: web
-    name: orbit-api
+    name: veriflow-api
     runtime: node
     plan: starter
     rootDir: server
@@ -26,15 +26,15 @@ services:
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM
-        value: noreply@orbit.com
+        value: noreply@veriflow.com
       - key: FRONTEND_URL
         sync: false
       - key: API_BASE_URL
         sync: false
 
-  # ORBIT Background Worker (BullMQ email & queue processing)
+  # Veriflow Background Worker (BullMQ email & queue processing)
   - type: worker
-    name: orbit-worker
+    name: veriflow-worker
     runtime: node
     plan: starter
     rootDir: server

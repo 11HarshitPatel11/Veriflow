@@ -97,7 +97,7 @@ api.interceptors.response.use(
 
             // Notify socket and other listeners
             if (typeof window !== 'undefined') {
-                window.dispatchEvent(new CustomEvent('orbit:token:refreshed', { detail: { token: newToken, user: data.user || data } }));
+                window.dispatchEvent(new CustomEvent('veriflow:token:refreshed', { detail: { token: newToken, user: data.user || data } }));
             }
 
             processQueue(null, newToken);
@@ -108,7 +108,7 @@ api.interceptors.response.use(
             processQueue(refreshErr, null);
             setInMemoryToken(null);
             if (typeof window !== 'undefined') {
-                window.dispatchEvent(new CustomEvent('orbit:auth:logout'));
+                window.dispatchEvent(new CustomEvent('veriflow:auth:logout'));
             }
             return Promise.reject(refreshErr);
         } finally {

@@ -1,8 +1,8 @@
-# Authentication & Multi-Tenancy Architecture (ORBIT)
+# Authentication & Multi-Tenancy Architecture (Veriflow)
 
 ## 1. Overview & Security Model
 
-ORBIT implements an enterprise-grade authentication, session management, and multi-tenancy architecture designed to eliminate credential theft, session hijacking, replay attacks, and cross-tenant data leakage.
+Veriflow implements an enterprise-grade authentication, session management, and multi-tenancy architecture designed to eliminate credential theft, session hijacking, replay attacks, and cross-tenant data leakage.
 
 ```
 +-----------------------------------------------------------------------------------------+
@@ -183,7 +183,7 @@ sequenceDiagram
     Server->>SessionDB: Create User (emailVerifiedAt: null, organizations: [])
     Server->>Mail: Queue Verification Email (token=<rawToken>)
     Server->>SessionDB: Create Session #1 (familyId: F1)
-    Server-->>Client: 201 Created (Token in memory, Set-Cookie: orbit_refresh_token)
+    Server-->>Client: 201 Created (Token in memory, Set-Cookie: veriflow_refresh_token)
     Client->>Client: Redirect to /check-your-email
 
     User->>Client: Clicks verification link in email
@@ -202,7 +202,7 @@ sequenceDiagram
 
     Note over User,Client: 3. Session Refresh & Rotation Flow
     Client->>Server: API Request (15m Access Token Expired -> 401)
-    Client->>Server: POST /api/auth/refresh (Cookie: orbit_refresh_token #1, X-Requested-With)
+    Client->>Server: POST /api/auth/refresh (Cookie: veriflow_refresh_token #1, X-Requested-With)
     Server->>SessionDB: Hash token, find Session #1
     alt Token Reused (Already Revoked)
         Server->>SessionDB: Revoke all sessions with familyId: F1
@@ -210,7 +210,7 @@ sequenceDiagram
         Client->>Client: Clean logout & redirect to /login
     else Valid Token
         Server->>SessionDB: Revoke Session #1, Create Session #2 (familyId: F1)
-        Server-->>Client: 200 OK { token: AccessToken2 }, Set-Cookie: orbit_refresh_token #2
+        Server-->>Client: 200 OK { token: AccessToken2 }, Set-Cookie: veriflow_refresh_token #2
         Client->>Server: Retry original queued requests with AccessToken2
     end
 

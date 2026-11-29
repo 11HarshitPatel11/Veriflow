@@ -9,6 +9,7 @@ const COMMON_PASSWORDS = new Set([
     'qwertyuiop',
     'admin12345',
     'orbit12345',
+    'veriflow12345',
     'letmein123',
     'welcome123',
     'iloveyou123'

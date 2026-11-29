@@ -18,6 +18,6 @@ describe('Sanity & Test Harness', () => {
     it('should respond to GET / with 200 OK without opening a port', async () => {
         const res = await request(app).get('/');
         expect(res.status).toBe(200);
-        expect(res.text).toContain('ORBIT API is running securely');
+        expect(res.text).toContain('Veriflow API is running securely');
     });
 });

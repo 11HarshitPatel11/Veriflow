@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const app = require('../src/app');
 const User = require('../src/modules/auth/user.model');
 const Session = require('../src/modules/auth/session.model');
+const { hashToken } = require('../src/modules/auth/token.service');
 const { connectDB, clearDB, closeDB } = require('./helpers');
 
 describe('STEP 1: Token Model & Session Management', () => {
@@ -53,7 +54,7 @@ describe('STEP 1: Token Model & Session Management', () => {
         // Verify cookie
         const cookies = res.headers['set-cookie'];
         expect(cookies).toBeDefined();
-        const refreshCookie = cookies.find(c => c.startsWith('orbit_refresh_token='));
+        const refreshCookie = cookies.find(c => c.startsWith('veriflow_refresh_token='));
         expect(refreshCookie).toBeDefined();
         expect(refreshCookie).toMatch(/HttpOnly/i);
         expect(refreshCookie).toMatch(/SameSite=Lax/i);
@@ -94,7 +95,7 @@ describe('STEP 1: Token Model & Session Management', () => {
 
         // Verify new cookie was set
         const newCookies = refreshRes.headers['set-cookie'];
-        const newRefreshCookie = newCookies.find(c => c.startsWith('orbit_refresh_token='));
+        const newRefreshCookie = newCookies.find(c => c.startsWith('veriflow_refresh_token='));
         expect(newRefreshCookie).toBeDefined();
     });
 
@@ -153,7 +154,7 @@ describe('STEP 1: Token Model & Session Management', () => {
 
         const res = await request(app)
             .post('/api/auth/refresh')
-            .set('Cookie', [`orbit_refresh_token=${rawToken}`])
+            .set('Cookie', [`veriflow_refresh_token=${rawToken}`])
             .set('X-Requested-With', 'XMLHttpRequest');
 
         expect(res.status).toBe(401);
@@ -211,6 +212,7 @@ describe('STEP 1: Token Model & Session Management', () => {
 
         // Verify cookie cleared
         const setCookies = logoutRes.headers['set-cookie'];
+        expect(setCookies.some(c => c.startsWith('veriflow_refresh_token=;') || c.includes('Max-Age=0'))).toBe(true);
         expect(setCookies.some(c => c.startsWith('orbit_refresh_token=;') || c.includes('Max-Age=0'))).toBe(true);
     });
 
@@ -295,5 +297,119 @@ describe('STEP 1: Token Model & Session Management', () => {
 
         expect(res.status).toBe(403);
         expect(res.body.error.code).toBe('CSRF_PROTECTION_FAILED');
+    });
+
+    describe('Step 3: Cookie Backward Compatibility (orbit_refresh_token -> veriflow_refresh_token)', () => {
+        it('accepts legacy orbit_refresh_token once, rotates into veriflow_refresh_token, and clears the legacy cookie', async () => {
+            // Seed a session with a known raw token
+            const rawToken = crypto.randomBytes(32).toString('hex');
+            const tokenHash = hashToken(rawToken);
+            const session = await Session.create({
+                userId: testUser._id,
+                tokenHash,
+                familyId: crypto.randomUUID(),
+                expiresAt: new Date(Date.now() + 86400000)
+            });
+
+            // Client presents legacy cookie orbit_refresh_token
+            const res = await request(app)
+                .post('/api/auth/refresh')
+                .set('Cookie', [`orbit_refresh_token=${rawToken}`])
+                .set('X-Requested-With', 'XMLHttpRequest');
+
+            expect(res.status).toBe(200);
+            expect(res.body).toHaveProperty('token');
+
+            // Response must issue veriflow_refresh_token AND clear orbit_refresh_token
+            const cookies = res.headers['set-cookie'];
+            expect(cookies).toBeDefined();
+
+            const newCookie = cookies.find(c => c.startsWith('veriflow_refresh_token='));
+            expect(newCookie).toBeDefined();
+            expect(newCookie).toMatch(/HttpOnly/i);
+
+            // Legacy cookie must be cleared (Max-Age=0 or Expires in past)
+            const clearedLegacyCookie = cookies.find(c => c.startsWith('orbit_refresh_token='));
+            expect(clearedLegacyCookie).toBeDefined();
+            expect(clearedLegacyCookie).toMatch(/Max-Age=0|Expires=/i);
+
+            // Old session is marked revoked and replaced
+            const oldSession = await Session.findById(session._id);
+            expect(oldSession.revokedAt).not.toBeNull();
+            expect(oldSession.replacedBy).toBeDefined();
+        });
+
+        it('subsequent refresh works seamlessly with the new veriflow_refresh_token, and re-presenting the old legacy token triggers reuse detection', async () => {
+            // 1. Initial session with legacy token
+            const rawLegacyToken = crypto.randomBytes(32).toString('hex');
+            const tokenHash = hashToken(rawLegacyToken);
+            const initialSession = await Session.create({
+                userId: testUser._id,
+                tokenHash,
+                familyId: crypto.randomUUID(),
+                expiresAt: new Date(Date.now() + 86400000)
+            });
+
+            // 2. Rotate from legacy to new
+            const firstRefresh = await request(app)
+                .post('/api/auth/refresh')
+                .set('Cookie', [`orbit_refresh_token=${rawLegacyToken}`])
+                .set('X-Requested-With', 'XMLHttpRequest');
+
+            expect(firstRefresh.status).toBe(200);
+            const cookies = firstRefresh.headers['set-cookie'];
+            const newCookieHeader = cookies.find(c => c.startsWith('veriflow_refresh_token='));
+            const newRawToken = newCookieHeader.split(';')[0];
+
+            // 3. Subsequent refresh with the new veriflow_refresh_token works
+            const secondRefresh = await request(app)
+                .post('/api/auth/refresh')
+                .set('Cookie', [newRawToken])
+                .set('X-Requested-With', 'XMLHttpRequest');
+
+            expect(secondRefresh.status).toBe(200);
+            expect(secondRefresh.body).toHaveProperty('token');
+
+            // 4. Presenting the old legacy token again triggers reuse detection
+            const reuseRes = await request(app)
+                .post('/api/auth/refresh')
+                .set('Cookie', [`orbit_refresh_token=${rawLegacyToken}`])
+                .set('X-Requested-With', 'XMLHttpRequest');
+
+            expect(reuseRes.status).toBe(401);
+            expect(reuseRes.body.error.code).toBe('REFRESH_TOKEN_REUSE_DETECTED');
+
+            // Entire family should be revoked
+            const activeSessions = await Session.countDocuments({
+                familyId: initialSession.familyId,
+                revokedAt: null
+            });
+            expect(activeSessions).toBe(0);
+        });
+
+        it('POST /auth/logout clears BOTH veriflow_refresh_token and legacy orbit_refresh_token', async () => {
+            const loginRes = await request(app)
+                .post('/api/auth/login')
+                .send({ email: testUser.email, password: testPassword });
+
+            const token = loginRes.body.token;
+
+            const logoutRes = await request(app)
+                .post('/api/auth/logout')
+                .set('Authorization', `Bearer ${token}`)
+                .set('X-Requested-With', 'XMLHttpRequest');
+
+            expect(logoutRes.status).toBe(200);
+            const cookies = logoutRes.headers['set-cookie'];
+            expect(cookies).toBeDefined();
+
+            // Veriflow cookie cleared
+            const veriflowClear = cookies.find(c => c.startsWith('veriflow_refresh_token='));
+            expect(veriflowClear).toMatch(/Max-Age=0|Expires=/i);
+
+            // Legacy orbit cookie cleared
+            const orbitClear = cookies.find(c => c.startsWith('orbit_refresh_token='));
+            expect(orbitClear).toMatch(/Max-Age=0|Expires=/i);
+        });
     });
 });

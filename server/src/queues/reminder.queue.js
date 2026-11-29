@@ -6,7 +6,7 @@ const Notification = require('../modules/notification/notification.model');
 const { sendApprovalRequestEmail } = require('../services/email.service');
 const { WorkflowStates } = require('../modules/workflow/workflow.engine');
 
-const QUEUE_NAME = 'orbit-reminders';
+const QUEUE_NAME = 'veriflow-reminders';
 let reminderQueue = null;
 let reminderWorker = null;
 

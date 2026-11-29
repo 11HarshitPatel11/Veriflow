@@ -20,8 +20,8 @@ describe('BullMQ Reminder Processor (Step 3)', () => {
         await closeDB();
     });
 
-    test('Queue name is orbit-reminders', () => {
-        expect(QUEUE_NAME).toBe('orbit-reminders');
+    test('Queue name is veriflow-reminders', () => {
+        expect(QUEUE_NAME).toBe('veriflow-reminders');
     });
 
     test('returns 0 when no submitted workflows are pending', async () => {

@@ -37,7 +37,7 @@ describe('STEP 5: Audit Log & Security Events', () => {
     it('logs LOGIN_SUCCESS with ip and userAgent on successful login', async () => {
         const res = await request(app)
             .post('/api/auth/login')
-            .set('User-Agent', 'OrbitTestBrowser/1.0')
+            .set('User-Agent', 'VeriflowTestBrowser/1.0')
             .send({ email: userEmail, password: testPassword });
 
         expect(res.status).toBe(200);
@@ -48,21 +48,21 @@ describe('STEP 5: Audit Log & Security Events', () => {
         });
         expect(audit).not.toBeNull();
         expect(audit.entityType).toBe('AUTH');
-        expect(audit.userAgent).toBe('OrbitTestBrowser/1.0');
+        expect(audit.userAgent).toBe('VeriflowTestBrowser/1.0');
         expect(audit.ipAddress).toBeDefined();
     });
 
     it('logs LOGIN_FAILURE with email, ip, userAgent and NO PASSWORD on failed login', async () => {
         const res = await request(app)
             .post('/api/auth/login')
-            .set('User-Agent', 'OrbitAttacker/2.0')
+            .set('User-Agent', 'VeriflowAttacker/2.0')
             .send({ email: userEmail, password: 'SuperSecretLeakedPassword!' });
 
         expect(res.status).toBe(401);
 
         const audit = await AuditLog.findOne({
             action: 'LOGIN_FAILURE',
-            userAgent: 'OrbitAttacker/2.0'
+            userAgent: 'VeriflowAttacker/2.0'
         });
         expect(audit).not.toBeNull();
         expect(audit.entityType).toBe('AUTH');
