@@ -14,7 +14,7 @@ const getApprovalRequestTemplate = (user, workflow, approveUrl, rejectUrl, appUr
             <a href="${rejectUrl}" style="display: inline-block; background-color: #dc2626; color: white; text-decoration: none; padding: 14px 28px; border-radius: 6px; font-weight: bold;">Reject Action</a>
         </div>
         <p style="margin-top: 35px; font-size: 13px; color: #6b7280; text-align: center; border-top: 1px solid #eaeaea; padding-top: 20px;">
-            For more details, please view the request in the <a href="${appUrl}/workflows/${workflow._id}" style="color: #4f46e5; text-decoration: underline;">ORBIT Dashboard</a>.
+            For more details, please view the request in the <a href="${appUrl}/workflows/${workflow._id}" style="color: #4f46e5; text-decoration: underline;">Veriflow Dashboard</a>.
         </p>
     </div>
 </div>
@@ -73,7 +73,7 @@ const getInvitationTemplate = (email, orgName, inviteUrl) => `
     </div>
     <div style="padding: 30px;">
         <p style="font-size: 16px; color: #333;">Hello,</p>
-        <p style="font-size: 16px; color: #333;">You've been invited to join <strong>${orgName}</strong> on ORBIT.</p>
+        <p style="font-size: 16px; color: #333;">You've been invited to join <strong>${orgName}</strong> on Veriflow.</p>
         <div style="text-align: center; margin-top: 30px;">
             <a href="${inviteUrl}" style="display: inline-block; background-color: #4f46e5; color: white; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: bold;">Join Organization</a>
         </div>
@@ -95,7 +95,7 @@ const getRealInvitationTemplate = (orgName, adminName, role, inviteUrl) => `
         <p style="margin-top: 30px; font-size: 14px; color: #555;">This link expires in 7 days.</p>
         <p style="margin-top: 15px; font-size: 14px; color: #555;">If you did not expect this invite, ignore this email.</p>
         <div style="margin-top: 30px; border-top: 1px solid #eaeaea; padding-top: 15px; text-align: center;">
-            <p style="font-size: 12px; color: #999;">Sent by ORBIT</p>
+            <p style="font-size: 12px; color: #999;">Sent by Veriflow</p>
         </div>
     </div>
 </div>

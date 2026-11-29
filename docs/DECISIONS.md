@@ -1,6 +1,6 @@
 # Architectural & Security Decisions
 
-This document records the intentional design and security decisions made during the remediation, hardening, and authentication rebuild of the ORBIT platform.
+This document records the intentional design and security decisions made during the remediation, hardening, authentication rebuild, and rebranding of the Veriflow platform.
 
 ---
 

@@ -1,6 +1,6 @@
-# ORBIT – Enterprise Workflow & Internal Operations Platform
+# Veriflow – Enterprise Workflow & Internal Operations Platform
 
-ORBIT is a workflow-first internal operations platform built to manage structured company processes like approvals, incident tracking, and multi-level decision making with role-based enforcement and immutable audit logging.
+Veriflow is a workflow-first internal operations platform built to manage structured company processes like approvals, incident tracking, and multi-level decision making with role-based enforcement and immutable audit logging.
 
 ## 🚀 Key Features
 

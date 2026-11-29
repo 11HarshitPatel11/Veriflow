@@ -125,7 +125,7 @@ export const VerifyEmail = () => {
                                 onClick={handleContinue}
                                 className="w-full"
                             >
-                                Continue to ORBIT
+                                Continue to Veriflow
                             </LoadingButton>
                         </div>
                     )}

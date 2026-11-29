@@ -1,6 +1,6 @@
-# ORBIT Security & Vulnerability Remediation Matrix
+# Veriflow Security & Vulnerability Remediation Matrix
 
-This document tracks the verified status of all vulnerabilities and bugs from the original audit ([docs/AUDIT_REPORT.md](file:///c:/Users/Harshit%20Patel/Desktop/ORBIT/docs/AUDIT_REPORT.md)), additional security findings, and subsequent architectural improvements.
+This document tracks the verified status of all vulnerabilities and bugs from the original audit ([docs/AUDIT_REPORT.md](file:///c:/Users/Harshit%20Patel/Desktop/ORBIT/docs/AUDIT_REPORT.md)), additional security findings, and subsequent architectural improvements for Veriflow.
 
 ---
 

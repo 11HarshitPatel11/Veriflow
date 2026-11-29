@@ -89,7 +89,7 @@ export const ResetPassword = () => {
                     <div className="inline-flex items-center justify-center p-3 rounded-2xl bg-gradient-to-br from-primary-400 to-primary-600 mb-4 group transition-transform hover:scale-105 duration-300 shadow-lg shadow-primary-500/20">
                         <GitBranch className="text-white w-10 h-10" />
                     </div>
-                    <h1 className="text-4xl font-bold text-white tracking-tight">ORBIT</h1>
+                    <h1 className="text-4xl font-bold text-white tracking-tight">Veriflow</h1>
                 </div>
 
                 <div className="glass-card">

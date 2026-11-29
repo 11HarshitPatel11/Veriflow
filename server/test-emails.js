@@ -37,11 +37,11 @@ async function runTests() {
         await sendPasswordResetEmail(toEmail, testUser, 'reset-token-789');
 
         console.log('\n5. Testing sendInvitationEmail...');
-        await sendInvitationEmail(toEmail, 'ORBIT Enterprise', 'invite-token-abc');
+        await sendInvitationEmail(toEmail, 'Veriflow Enterprise', 'invite-token-abc');
 
         console.log('\n6. Testing sendOrganizationInviteEmail...');
         await sendOrganizationInviteEmail(toEmail, {
-            orgName: 'ORBIT Enterprise',
+            orgName: 'Veriflow Enterprise',
             adminName: 'Harshit Patel',
             role: 'Admin',
             token: 'org-invite-token-xyz'

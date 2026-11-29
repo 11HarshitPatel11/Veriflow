@@ -140,7 +140,7 @@ export const Onboarding = () => {
                     </div>
                     <h1 className="text-3xl font-bold text-white tracking-tight">Setup your Workspace</h1>
                     <p className="text-slate-400 text-sm mt-1">
-                        Get started with ORBIT by creating a new workspace or joining your team.
+                        Get started with Veriflow by creating a new workspace or joining your team.
                     </p>
                 </div>
 
@@ -230,7 +230,7 @@ export const Onboarding = () => {
                             >
                                 <div className="flex rounded-xl bg-slate-900 border border-white/10 focus-within:border-primary-500/50 overflow-hidden">
                                     <span className="inline-flex items-center px-3.5 text-xs text-slate-500 bg-white/5 border-r border-white/10 select-none">
-                                        orbit.app/
+                                        veriflow.app/
                                     </span>
                                     <input
                                         {...registerCreate('slug')}

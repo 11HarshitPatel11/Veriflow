@@ -20,7 +20,7 @@ const envSchema = z.object({
     EMAIL_DRIVER: z.enum(['log', 'resend', 'mailpit']).default('log'),
     RESEND_API_KEY: z.string().optional(),
     EMAIL_PROVIDER_API_KEY: z.string().optional(),
-    EMAIL_FROM: z.string().default('noreply@orbit.com'),
+    EMAIL_FROM: z.string().default('noreply@veriflow.com'),
     WORKER_INLINE: z.union([
         z.boolean(),
         z.enum(['true', 'false', '1', '0']).transform(v => v === 'true' || v === '1')

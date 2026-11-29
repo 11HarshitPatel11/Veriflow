@@ -1,4 +1,4 @@
-# ORBIT API & WebSocket Contract Table
+# Veriflow API & WebSocket Contract Table
 
 This document provides the full contract mapping between client-side API/WebSocket calls in `client/src` and backend routes/schemas in `server/src`.
 All endpoints requiring authentication enforce `protect` and `tenantGuard` (via `x-org-id` header), with requests validated using strict Zod schemas.

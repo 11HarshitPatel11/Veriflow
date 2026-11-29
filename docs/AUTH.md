@@ -1,8 +1,8 @@
-# Authentication & Multi-Tenancy Architecture (ORBIT)
+# Authentication & Multi-Tenancy Architecture (Veriflow)
 
 ## 1. Overview & Security Model
 
-ORBIT implements an enterprise-grade authentication, session management, and multi-tenancy architecture designed to eliminate credential theft, session hijacking, replay attacks, and cross-tenant data leakage.
+Veriflow implements an enterprise-grade authentication, session management, and multi-tenancy architecture designed to eliminate credential theft, session hijacking, replay attacks, and cross-tenant data leakage.
 
 ```
 +-----------------------------------------------------------------------------------------+

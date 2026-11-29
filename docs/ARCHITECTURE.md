@@ -1,12 +1,12 @@
-# ORBIT System Architecture (`ARCHITECTURE.md`)
+# Veriflow System Architecture (`ARCHITECTURE.md`)
 
-This document outlines the real physical and logical architecture of the ORBIT platform, details each core module, and documents the roadmap from the current baseline to the planned TaskFlow engine.
+This document outlines the real physical and logical architecture of the Veriflow platform, details each core module, and documents the roadmap from the current baseline to the planned TaskFlow engine.
 
 ---
 
 ## 1. System Topology & Runtime Components
 
-ORBIT is designed as a modular, horizontally scalable multi-tenant platform.
+Veriflow is designed as a modular, horizontally scalable multi-tenant platform.
 
 ```
 ┌────────────────────────────────────────────────────────┐

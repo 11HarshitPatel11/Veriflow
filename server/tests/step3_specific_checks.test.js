@@ -106,7 +106,7 @@ describe('STEP 3: Specific Security & Edge Case Checks', () => {
     describe('3c: Sensitive Token Redaction', () => {
         it('never leaks verification, reset, or invite tokens in audit logs or email bodies', async () => {
             const rawToken = 'raw_super_secret_token_abcdef123456';
-            const emailHtml = `<a href="https://app.orbit.local/verify?token=${rawToken}">Click here</a>`;
+            const emailHtml = `<a href="https://app.veriflow.local/verify?token=${rawToken}">Click here</a>`;
 
             const redactedHtml = redactTokens(emailHtml);
             expect(redactedHtml).not.toContain(rawToken);

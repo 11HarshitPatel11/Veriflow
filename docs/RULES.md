@@ -1,12 +1,12 @@
-# ORBIT Engineering Constitution & Architectural Rules (`RULES.md`)
+# Veriflow Engineering Constitution & Architectural Rules (`RULES.md`)
 
-This document serves as the authoritative engineering standard for the ORBIT platform. All new code, refactors, and feature additions (including TaskFlow) must comply with these non-negotiable rules.
+This document serves as the authoritative engineering standard for the Veriflow platform. All new code, refactors, and feature additions (including TaskFlow) must comply with these non-negotiable rules.
 
 ---
 
 ## 1. Multi-Tenancy & Data Isolation
 
-ORBIT is a strictly isolated multi-tenant system. Data leakage across organizations is considered a critical security vulnerability (P0).
+Veriflow is a strictly isolated multi-tenant system. Data leakage across organizations is considered a critical security vulnerability (P0).
 
 - **Tenant Identification**: Every organization-scoped request must resolve tenant context via `protect` and `tenantGuard` middlewares.
 - **Header & Token Matching**: The incoming `x-org-id` header must match one of the verified organization memberships in `req.user.organizations`.
