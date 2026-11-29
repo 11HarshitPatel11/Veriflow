@@ -9,7 +9,7 @@ function cn(...inputs) {
 
 function calculatePasswordStrength(password = '') {
     if (!password) {
-        return { score: 0, label: '', color: 'bg-slate-700' };
+        return { score: 0, label: '', color: 'bg-hover' };
     }
 
     let score = 0;
@@ -21,7 +21,7 @@ function calculatePasswordStrength(password = '') {
 
     // Normalize to 1-4
     if (password.length < 10) {
-        return { score: 1, label: 'Weak (min 10 chars)', color: 'bg-red-500' };
+        return { score: 1, label: 'Weak (min 10 chars)', color: 'bg-coral' };
     }
 
     if (score <= 2) {
@@ -30,7 +30,7 @@ function calculatePasswordStrength(password = '') {
     if (score === 3 || score === 4) {
         return { score: 3, label: 'Good', color: 'bg-blue-500' };
     }
-    return { score: 4, label: 'Strong', color: 'bg-emerald-500' };
+    return { score: 4, label: 'Strong', color: 'bg-brand' };
 }
 
 export const PasswordInput = forwardRef(function PasswordInput(
@@ -50,7 +50,7 @@ export const PasswordInput = forwardRef(function PasswordInput(
     return (
         <div className="w-full space-y-2">
             <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none" />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted pointer-events-none" />
                 <input
                     ref={ref}
                     id={id}
@@ -58,7 +58,7 @@ export const PasswordInput = forwardRef(function PasswordInput(
                     value={value}
                     placeholder={placeholder}
                     className={cn(
-                        'w-full bg-slate-900 border border-white/10 rounded-xl py-3 pl-11 pr-11 text-white outline-none focus:border-primary-500/50 transition-colors',
+                        'w-full bg-card border border-white/10 rounded-xl py-3 pl-11 pr-11 text-white outline-none focus:border-primary-500/50 transition-colors',
                         className
                     )}
                     {...props}
@@ -69,7 +69,7 @@ export const PasswordInput = forwardRef(function PasswordInput(
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     aria-pressed={showPassword}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 focus:outline-none p-1 rounded-lg"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink focus:outline-none p-1 rounded-lg"
                 >
                     {showPassword ? (
                         <EyeOff className="w-4 h-4" />
@@ -89,20 +89,20 @@ export const PasswordInput = forwardRef(function PasswordInput(
                                     'h-full flex-1 rounded-full transition-colors duration-300',
                                     strength.score >= step
                                         ? strength.color
-                                        : 'bg-slate-800'
+                                        : 'bg-card'
                                 )}
                             />
                         ))}
                     </div>
-                    <div className="flex justify-between items-center text-xs text-slate-400">
+                    <div className="flex justify-between items-center text-xs text-muted">
                         <span>Password strength:</span>
                         <span
                             className={cn(
                                 'font-medium',
-                                strength.score === 1 && 'text-red-400',
+                                strength.score === 1 && 'text-coral',
                                 strength.score === 2 && 'text-amber-400',
                                 strength.score === 3 && 'text-blue-400',
-                                strength.score === 4 && 'text-emerald-400'
+                                strength.score === 4 && 'text-pill-blue-text'
                             )}
                         >
                             {strength.label}

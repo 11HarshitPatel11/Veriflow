@@ -79,33 +79,33 @@ const Navbar = ({ onMenuClick }) => {
     const unreadCount = displayList.length;
 
     return (
-        <header className="h-16 md:h-20 border-b border-white/10 px-4 md:px-8 flex items-center justify-between bg-slate-950/50 backdrop-blur-md sticky top-0 z-10">
+        <header className="h-16 md:h-20 border-b border-white/10 px-4 md:px-8 flex items-center justify-between bg-frame/50 backdrop-blur-md sticky top-0 z-10">
             <div className="flex items-center gap-3 md:gap-4">
                 <button 
                     onClick={onMenuClick}
-                    className="p-2 -ml-2 lg:hidden text-slate-400 hover:text-white transition-colors"
+                    className="p-2 -ml-2 lg:hidden text-muted hover:text-white transition-colors"
                 >
                     <Menu className="w-6 h-6" />
                 </button>
                 <div className="hidden lg:flex items-center bg-white/5 border border-white/10 rounded-full px-4 py-2 w-96">
-                    <Search className="w-4 h-4 text-slate-400" />
+                    <Search className="w-4 h-4 text-muted" />
                     <input
                         type="text"
                         onKeyDown={handleSearch}
                         placeholder="Search tasks, workflows..."
-                        className="bg-transparent border-none outline-none text-sm ml-3 w-full text-slate-200 placeholder:text-slate-500"
+                        className="bg-transparent border-none outline-none text-sm ml-3 w-full text-ink placeholder:text-muted"
                     />
                 </div>
             </div>
 
             <div className="flex items-center gap-4 md:gap-6">
                 <div className="hidden md:flex flex-col items-end">
-                    <span className="text-sm font-medium text-slate-200">{user?.name}</span>
+                    <span className="text-sm font-medium text-ink">{user?.name}</span>
                     <span className="text-xs text-primary-400 font-semibold">{role} @ {orgName}</span>
                 </div>
 
-                <div className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-slate-800 border border-white/10 flex items-center justify-center p-0.5 overflow-hidden">
-                    <div className="w-full h-full rounded-full bg-gradient-to-br from-primary-500 to-indigo-600 flex items-center justify-center text-white font-bold text-xs md:text-sm">
+                <div className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-card border border-white/10 flex items-center justify-center p-0.5 overflow-hidden">
+                    <div className="w-full h-full rounded-full bg-gradient-to-br from-primary-500 to-brand flex items-center justify-center text-white font-bold text-xs md:text-sm">
                         {user?.name?.charAt(0)}
                     </div>
                 </div>
@@ -113,17 +113,17 @@ const Navbar = ({ onMenuClick }) => {
                 <div className="relative" ref={notificationRef}>
                     <button 
                         onClick={() => setShowNotifications(!showNotifications)}
-                        className="relative p-2 text-slate-400 hover:text-white transition-colors"
+                        className="relative p-2 text-muted hover:text-white transition-colors"
                     >
                         <Bell className="w-5 h-5" />
                         {unreadCount > 0 && (
-                            <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-rose-500 rounded-full border-2 border-slate-950"></span>
+                            <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-coral rounded-full border-2 border-frame"></span>
                         )}
                     </button>
 
                     {showNotifications && (
-                        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-slate-900 border border-slate-700 shadow-2xl rounded-2xl overflow-hidden z-50 animate-slide-up">
-                            <div className="p-4 border-b border-slate-700 flex justify-between items-center bg-slate-800/80">
+                        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-card border border-line shadow-2xl rounded-2xl overflow-hidden z-50 animate-slide-up">
+                            <div className="p-4 border-b border-line flex justify-between items-center bg-card/80">
                                 <h3 className="font-bold text-white">Notifications</h3>
                                 {unreadCount > 0 && (
                                     <button 
@@ -136,21 +136,21 @@ const Navbar = ({ onMenuClick }) => {
                             </div>
                             <div className="max-h-96 overflow-y-auto">
                                 {displayList.length === 0 ? (
-                                    <div className="p-8 text-center text-slate-500 text-sm bg-slate-900">
+                                    <div className="p-8 text-center text-muted text-sm bg-card">
                                         No new notifications right now.
                                     </div>
                                 ) : (
-                                    <div className="divide-y divide-slate-800 bg-slate-900">
+                                    <div className="divide-y divide-line bg-card">
                                         {displayList.map((notif) => (
                                             <div 
                                                 key={notif._id} 
                                                 onClick={() => handleNotificationClick(notif)}
-                                                className="p-4 hover:bg-slate-800 transition-colors cursor-pointer flex gap-3 bg-primary-500/5"
+                                                className="p-4 hover:bg-card transition-colors cursor-pointer flex gap-3 bg-primary-500/5"
                                             >
                                                 <div className={`mt-0.5 shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
-                                                    notif.type === 'SUCCESS' ? 'bg-emerald-500/20 text-emerald-400' :
+                                                    notif.type === 'SUCCESS' ? 'bg-pill-blue-bg text-pill-blue-text' :
                                                     notif.type === 'WARNING' ? 'bg-amber-500/20 text-amber-400' :
-                                                    notif.type === 'ACTION_REQUIRED' ? 'bg-rose-500/20 text-rose-400' :
+                                                    notif.type === 'ACTION_REQUIRED' ? 'bg-pill-coral-bg text-pill-coral-text' :
                                                     'bg-primary-500/20 text-primary-400'
                                                 }`}>
                                                     {notif.type === 'SUCCESS' ? <CheckCircle2 className="w-4 h-4" /> :
@@ -161,7 +161,7 @@ const Navbar = ({ onMenuClick }) => {
                                                     <p className="text-sm text-white font-medium">
                                                         {notif.message}
                                                     </p>
-                                                    <span className="text-[10px] text-slate-400 mt-1 block">
+                                                    <span className="text-[10px] text-muted mt-1 block">
                                                         {new Date(notif.createdAt).toLocaleString()}
                                                     </span>
                                                 </div>

@@ -114,7 +114,7 @@ const CommentsPanel = ({ workflowId }) => {
             {/* Comments List */}
             <div className="flex-1 overflow-y-auto py-4 space-y-4 pr-2">
                 {comments.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center text-slate-500 gap-3">
+                    <div className="h-full flex flex-col items-center justify-center text-muted gap-3">
                         <AlertCircle className="w-8 h-8 opacity-50" />
                         <p>No comments yet. Start the conversation!</p>
                     </div>
@@ -124,10 +124,10 @@ const CommentsPanel = ({ workflowId }) => {
                         return (
                             <div key={comment._id} className={`flex flex-col ${comment.authorId?._id === user?._id ? 'items-end' : 'items-start'}`}>
                                 <div className="flex items-center gap-2 mb-1 px-1">
-                                    <span className="text-xs font-bold text-slate-300">
+                                    <span className="text-xs font-bold text-ink">
                                         {isSystem ? 'System' : comment.authorId?.name}
                                     </span>
-                                    <span className="text-[10px] text-slate-500 uppercase flex items-center gap-1">
+                                    <span className="text-[10px] text-muted uppercase flex items-center gap-1">
                                         <Clock className="w-3 h-3" />
                                         {new Date(comment.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                     </span>
@@ -137,10 +137,10 @@ const CommentsPanel = ({ workflowId }) => {
                                     isSystem 
                                         ? 'bg-amber-500/10 text-amber-200 border border-amber-500/20 italic'
                                     : comment.isDeleted
-                                        ? 'bg-slate-900/50 text-slate-500 border border-dashed border-white/10 italic'
+                                        ? 'bg-card/50 text-muted border border-dashed border-white/10 italic'
                                     : comment.authorId?._id === user?._id
                                         ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/20'
-                                        : 'bg-white/10 text-slate-200 border border-white/5'
+                                        : 'bg-white/10 text-ink border border-white/5'
                                 }`}>
                                     {editingCommentId === comment._id ? (
                                         <div className="flex flex-col gap-2 min-w-[200px]">
@@ -150,7 +150,7 @@ const CommentsPanel = ({ workflowId }) => {
                                                 onChange={(e) => setEditMessage(e.target.value)}
                                             />
                                             <div className="flex justify-end gap-2">
-                                                <button onClick={() => setEditingCommentId(null)} className="text-xs text-slate-300 hover:text-white">Cancel</button>
+                                                <button onClick={() => setEditingCommentId(null)} className="text-xs text-ink hover:text-white">Cancel</button>
                                                 <button onClick={() => handleEditSubmit(comment._id)} className="text-xs font-bold text-white bg-primary-500 px-2 py-1 rounded">Save</button>
                                             </div>
                                         </div>
@@ -172,12 +172,12 @@ const CommentsPanel = ({ workflowId }) => {
                                                 <button onClick={() => {
                                                     setEditingCommentId(comment._id);
                                                     setEditMessage(comment.message);
-                                                }} className="text-xs text-primary-400 hover:text-primary-300 flex items-center gap-1 bg-slate-900/80 px-2 py-1 rounded-md">
+                                                }} className="text-xs text-primary-400 hover:text-primary-300 flex items-center gap-1 bg-card/80 px-2 py-1 rounded-md">
                                                     <Edit2 className="w-3 h-3" /> Edit
                                                 </button>
                                             )}
                                             {canDelete(comment) && (
-                                                <button onClick={() => handleDelete(comment._id)} className="text-xs text-rose-400 hover:text-rose-300 flex items-center gap-1 bg-slate-900/80 px-2 py-1 rounded-md">
+                                                <button onClick={() => handleDelete(comment._id)} className="text-xs text-pill-coral-text hover:text-coral flex items-center gap-1 bg-card/80 px-2 py-1 rounded-md">
                                                     <Trash2 className="w-3 h-3" /> Delete
                                                 </button>
                                             )}
@@ -198,7 +198,7 @@ const CommentsPanel = ({ workflowId }) => {
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
                     placeholder="Type your comment... (@mentions coming soon)"
-                    className="w-full bg-slate-900 border border-white/10 rounded-xl p-3 pr-12 text-white text-sm outline-none focus:border-primary-500/50 min-h-[80px] resize-none"
+                    className="w-full bg-card border border-white/10 rounded-xl p-3 pr-12 text-white text-sm outline-none focus:border-primary-500/50 min-h-[80px] resize-none"
                     onKeyDown={(e) => {
                         if (e.key === 'Enter' && !e.shiftKey) {
                             e.preventDefault();
@@ -209,7 +209,7 @@ const CommentsPanel = ({ workflowId }) => {
                 <button
                     type="submit"
                     disabled={!newMessage.trim() || createMutation.isLoading}
-                    className="absolute right-3 bottom-4 p-2 bg-primary-500 hover:bg-primary-600 disabled:bg-slate-700 disabled:text-slate-400 text-white rounded-lg transition-colors"
+                    className="absolute right-3 bottom-4 p-2 bg-primary-500 hover:bg-primary-600 disabled:bg-hover disabled:text-muted text-white rounded-lg transition-colors"
                 >
                     <Send className="w-4 h-4" />
                 </button>

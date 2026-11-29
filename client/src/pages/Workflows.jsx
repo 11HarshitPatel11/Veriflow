@@ -46,8 +46,8 @@ const Workflows = () => {
     const getStatusStyle = (status) => {
         switch (status) {
             case 'APPROVED':
-            case 'RESOLVED': return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
-            case 'REJECTED': return 'bg-rose-500/10 text-rose-400 border-rose-500/20';
+            case 'RESOLVED': return 'bg-pill-blue-bg text-pill-blue-text border-brand/20';
+            case 'REJECTED': return 'bg-pill-coral-bg text-pill-coral-text border-coral/20';
             default: return 'bg-amber-500/10 text-amber-400 border-amber-500/20';
         }
     };
@@ -57,7 +57,7 @@ const Workflows = () => {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div>
                     <h1 className="text-3xl font-bold text-white">Workflows</h1>
-                    <p className="text-slate-400 mt-2">Manage all active and completed operations.</p>
+                    <p className="text-muted mt-2">Manage all active and completed operations.</p>
                 </div>
                 <Link
                     to="/workflows/create"
@@ -69,13 +69,13 @@ const Workflows = () => {
 
             <div className="flex flex-col md:flex-row gap-4">
                 <div className="flex-1 relative">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted" />
                     <input
                         type="text"
                         placeholder="Search by title..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors"
+                        className="w-full bg-card border border-white/10 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors"
                     />
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -85,7 +85,7 @@ const Workflows = () => {
                             onClick={() => setFilter(f)}
                             className={`px-4 py-3 rounded-xl font-semibold text-sm transition-all border ${filter === f
                                     ? 'bg-primary-500/10 border-primary-500 text-primary-400'
-                                    : 'bg-slate-900 border-white/10 text-slate-400 hover:bg-white/5'
+                                    : 'bg-card border-white/10 text-muted hover:bg-white/5'
                                 }`}
                         >
                             {f}
@@ -99,11 +99,11 @@ const Workflows = () => {
                     <table className="w-full text-left border-collapse">
                         <thead>
                             <tr className="border-b border-white/5 bg-white/5">
-                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Workflow</th>
-                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Type</th>
-                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Creator</th>
-                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Date</th>
-                                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Status</th>
+                                <th className="px-6 py-4 text-xs font-bold text-muted uppercase tracking-widest">Workflow</th>
+                                <th className="px-6 py-4 text-xs font-bold text-muted uppercase tracking-widest">Type</th>
+                                <th className="px-6 py-4 text-xs font-bold text-muted uppercase tracking-widest">Creator</th>
+                                <th className="px-6 py-4 text-xs font-bold text-muted uppercase tracking-widest">Date</th>
+                                <th className="px-6 py-4 text-xs font-bold text-muted uppercase tracking-widest">Status</th>
                                 <th className="px-6 py-4"></th>
                             </tr>
                         </thead>
@@ -113,24 +113,24 @@ const Workflows = () => {
                                     <td className="px-6 py-5">
                                         <Link to={`/workflows/${workflow._id}`} className="block">
                                             <span className="text-white font-bold group-hover:text-primary-400 transition-colors">{workflow.title}</span>
-                                            <span className="block text-xs text-slate-500 mt-1 line-clamp-1">{workflow.description}</span>
+                                            <span className="block text-xs text-muted mt-1 line-clamp-1">{workflow.description}</span>
                                         </Link>
                                     </td>
                                     <td className="px-6 py-5">
                                         <div className="flex items-center gap-2">
-                                            {workflow.type === 'APPROVAL' ? <FileCheck className="w-4 h-4 text-primary-400" /> : <AlertCircle className="w-4 h-4 text-rose-400" />}
-                                            <span className="text-sm text-slate-300 font-medium">{workflow.type}</span>
+                                            {workflow.type === 'APPROVAL' ? <FileCheck className="w-4 h-4 text-primary-400" /> : <AlertCircle className="w-4 h-4 text-pill-coral-text" />}
+                                            <span className="text-sm text-ink font-medium">{workflow.type}</span>
                                         </div>
                                     </td>
                                     <td className="px-6 py-5">
                                         <div className="flex items-center gap-2">
-                                            <div className="w-6 h-6 rounded-full bg-slate-800 flex items-center justify-center text-[10px] text-white font-bold">
+                                            <div className="w-6 h-6 rounded-full bg-card flex items-center justify-center text-[10px] text-white font-bold">
                                                 {workflow.createdBy.name.charAt(0)}
                                             </div>
-                                            <span className="text-sm text-slate-300">{workflow.createdBy.name}</span>
+                                            <span className="text-sm text-ink">{workflow.createdBy.name}</span>
                                         </div>
                                     </td>
-                                    <td className="px-6 py-5 text-sm text-slate-500">
+                                    <td className="px-6 py-5 text-sm text-muted">
                                         {new Date(workflow.createdAt).toLocaleDateString()}
                                     </td>
                                     <td className="px-6 py-5">
@@ -139,7 +139,7 @@ const Workflows = () => {
                                         </span>
                                     </td>
                                     <td className="px-6 py-5 text-right">
-                                        <Link to={`/workflows/${workflow._id}`} className="p-2 text-slate-600 hover:text-white transition-colors inline-block">
+                                        <Link to={`/workflows/${workflow._id}`} className="p-2 text-muted hover:text-white transition-colors inline-block">
                                             <ChevronRight className="w-5 h-5" />
                                         </Link>
                                     </td>
@@ -150,7 +150,7 @@ const Workflows = () => {
                 </div>
 
                 {filteredWorkflows.length === 0 && (
-                    <div className="py-20 flex flex-col items-center justify-center text-slate-500">
+                    <div className="py-20 flex flex-col items-center justify-center text-muted">
                         <Filter className="w-12 h-12 mb-4 opacity-20" />
                         <p className="font-medium">No workflows found matching your criteria.</p>
                     </div>

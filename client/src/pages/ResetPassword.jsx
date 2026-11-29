@@ -78,10 +78,10 @@ export const ResetPassword = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center p-6 relative overflow-hidden">
+        <div className="min-h-screen bg-frame flex flex-col justify-center items-center p-6 relative overflow-hidden">
             <div className="absolute top-0 left-0 w-full h-full pointer-events-none">
                 <div className="absolute top-[-10%] right-[-10%] w-[40%] h-[40%] bg-primary-600/20 rounded-full blur-[120px]" />
-                <div className="absolute bottom-[-10%] left-[-10%] w-[40%] h-[40%] bg-indigo-600/20 rounded-full blur-[120px]" />
+                <div className="absolute bottom-[-10%] left-[-10%] w-[40%] h-[40%] bg-brand/20 rounded-full blur-[120px]" />
             </div>
 
             <div className="w-full max-w-md z-10 space-y-8">
@@ -95,13 +95,13 @@ export const ResetPassword = () => {
                 <div className="glass-card">
                     {isSuccess ? (
                         <div className="text-center space-y-6 animate-slide-up">
-                            <div className="w-16 h-16 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/10">
-                                <CheckCircle2 className="w-8 h-8 text-emerald-400" />
+                            <div className="w-16 h-16 bg-pill-blue-bg border border-brand/20 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-brand/10">
+                                <CheckCircle2 className="w-8 h-8 text-pill-blue-text" />
                             </div>
 
                             <div>
                                 <h2 className="text-2xl font-semibold text-white mb-2">Password Reset Complete</h2>
-                                <p className="text-slate-400 text-sm">
+                                <p className="text-muted text-sm">
                                     All your active sessions have been safely logged out. You can now log in with your new password.
                                 </p>
                             </div>
@@ -109,7 +109,7 @@ export const ResetPassword = () => {
                             <button
                                 type="button"
                                 onClick={() => navigate('/login')}
-                                className="w-full py-3 px-6 rounded-xl bg-gradient-to-r from-primary-500 to-indigo-600 hover:from-primary-600 hover:to-indigo-700 text-white font-semibold transition-all shadow-lg shadow-primary-500/20"
+                                className="w-full py-3 px-6 rounded-xl bg-gradient-to-r from-primary-500 to-brand hover:from-primary-600 hover:to-brand-dark text-white font-semibold transition-all shadow-lg shadow-primary-500/20"
                             >
                                 Sign In Now
                             </button>
@@ -118,7 +118,7 @@ export const ResetPassword = () => {
                         <div className="space-y-6">
                             <div>
                                 <h2 className="text-2xl font-semibold text-white mb-2">Set New Password</h2>
-                                <p className="text-sm text-slate-400">
+                                <p className="text-sm text-muted">
                                     Choose a strong password with at least 10 characters.
                                 </p>
                             </div>
@@ -127,7 +127,7 @@ export const ResetPassword = () => {
                                 <div
                                     role="alert"
                                     aria-live="polite"
-                                    className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-start gap-3 text-sm animate-slide-up"
+                                    className="p-4 rounded-xl bg-pill-coral-bg border border-coral/20 text-coral flex items-start gap-3 text-sm animate-slide-up"
                                 >
                                     <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
                                     <div>{serverError}</div>
@@ -179,7 +179,7 @@ export const ResetPassword = () => {
                             <div className="text-center pt-2">
                                 <Link
                                     to="/login"
-                                    className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white transition-colors"
+                                    className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-white transition-colors"
                                 >
                                     <ArrowLeft className="w-4 h-4" />
                                     Return to Sign In

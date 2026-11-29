@@ -68,19 +68,19 @@ export const WorkspaceSwitcher = () => {
                 className="w-full flex items-center justify-between p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all duration-200 group text-left"
             >
                 <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-500 to-indigo-600 flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-sm">
+                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-500 to-brand flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-sm">
                         {getInitials(orgName)}
                     </div>
                     <div className="min-w-0 flex-1">
                         <div className="text-sm font-semibold text-white truncate">
                             {orgName || 'Workspace'}
                         </div>
-                        <div className="text-[10px] text-slate-400 font-medium tracking-wide uppercase truncate">
+                        <div className="text-[10px] text-muted font-medium tracking-wide uppercase truncate">
                             {activeRole || 'MEMBER'}
                         </div>
                     </div>
                 </div>
-                <ChevronsUpDown className="w-4 h-4 text-slate-400 group-hover:text-white shrink-0 ml-1" />
+                <ChevronsUpDown className="w-4 h-4 text-muted group-hover:text-white shrink-0 ml-1" />
             </button>
 
             {/* Dropdown Menu */}
@@ -88,9 +88,9 @@ export const WorkspaceSwitcher = () => {
                 <div
                     role="menu"
                     aria-label="Workspace switcher"
-                    className="absolute left-4 right-4 top-full mt-1.5 z-50 bg-slate-900 border border-white/10 rounded-xl shadow-2xl p-1.5 backdrop-blur-2xl animate-slide-up space-y-1"
+                    className="absolute left-4 right-4 top-full mt-1.5 z-50 bg-card border border-white/10 rounded-xl shadow-2xl p-1.5 backdrop-blur-2xl animate-slide-up space-y-1"
                 >
-                    <div className="px-2.5 py-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                    <div className="px-2.5 py-1 text-[11px] font-semibold text-muted uppercase tracking-wider">
                         Workspaces
                     </div>
 
@@ -110,7 +110,7 @@ export const WorkspaceSwitcher = () => {
                                     className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-all ${
                                         isActive
                                             ? 'bg-primary-500/15 text-primary-300 font-semibold border border-primary-500/25'
-                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                                            : 'text-ink hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
                                     <div className="flex items-center gap-2 min-w-0">
@@ -120,7 +120,7 @@ export const WorkspaceSwitcher = () => {
                                         <span className="truncate">{oName}</span>
                                     </div>
                                     <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-slate-400 border border-white/5">
+                                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-muted border border-white/5">
                                             {oRole}
                                         </span>
                                         {isActive && <Check className="w-3.5 h-3.5 text-primary-400" />}
@@ -138,7 +138,7 @@ export const WorkspaceSwitcher = () => {
                                 setIsOpen(false);
                                 navigate('/onboarding');
                             }}
-                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-slate-300 hover:bg-white/5 hover:text-white transition-all"
+                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-ink hover:bg-white/5 hover:text-white transition-all"
                         >
                             <PlusCircle className="w-4 h-4 text-primary-400" />
                             <span>Create workspace</span>
@@ -151,9 +151,9 @@ export const WorkspaceSwitcher = () => {
                                 setIsOpen(false);
                                 navigate('/join');
                             }}
-                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-slate-300 hover:bg-white/5 hover:text-white transition-all"
+                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-ink hover:bg-white/5 hover:text-white transition-all"
                         >
-                            <Key className="w-4 h-4 text-indigo-400" />
+                            <Key className="w-4 h-4 text-brand-tint" />
                             <span>Join with invite</span>
                         </button>
                     </div>

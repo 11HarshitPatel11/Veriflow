@@ -85,12 +85,12 @@ const WorkflowDetail = () => {
     const getStatusColor = (status) => {
         switch (status) {
             case 'APPROVED':
-            case 'RESOLVED': return 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20';
-            case 'REJECTED': return 'text-rose-400 bg-rose-500/10 border-rose-500/20';
+            case 'RESOLVED': return 'text-pill-blue-text bg-pill-blue-bg border-brand/20';
+            case 'REJECTED': return 'text-pill-coral-text bg-pill-coral-bg border-coral/20';
             case 'SUBMITTED':
             case 'OPEN': return 'text-primary-400 bg-primary-500/10 border-primary-500/20';
             case 'IN_PROGRESS': return 'text-amber-400 bg-amber-500/10 border-amber-500/20';
-            default: return 'text-slate-400 bg-white/5 border-white/10';
+            default: return 'text-muted bg-white/5 border-white/10';
         }
     };
 
@@ -100,19 +100,19 @@ const WorkflowDetail = () => {
             <div className="glass-card flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div>
                     <div className="flex items-center gap-3 mb-2">
-                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${workflow.type === 'APPROVAL' ? 'text-primary-400 border-primary-500/30' : 'text-rose-400 border-rose-500/30'
+                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${workflow.type === 'APPROVAL' ? 'text-primary-400 border-primary-500/30' : 'text-pill-coral-text border-coral/30'
                             }`}>
                             {workflow.type}
                         </span>
-                        <span className="text-slate-500 text-xs uppercase font-bold tracking-widest">ID: {workflow._id.slice(-8)}</span>
+                        <span className="text-muted text-xs uppercase font-bold tracking-widest">ID: {workflow._id.slice(-8)}</span>
                     </div>
                     <h1 className="text-3xl font-bold text-white">{workflow.title}</h1>
                     <div className="flex items-center gap-4 mt-3">
-                        <div className="flex items-center gap-2 text-xs text-slate-400">
+                        <div className="flex items-center gap-2 text-xs text-muted">
                             <User className="w-4 h-4" />
-                            <span>Requested by <span className="text-slate-200">{workflow.createdBy.name}</span></span>
+                            <span>Requested by <span className="text-ink">{workflow.createdBy.name}</span></span>
                         </div>
-                        <div className="flex items-center gap-2 text-xs text-slate-400">
+                        <div className="flex items-center gap-2 text-xs text-muted">
                             <Clock className="w-4 h-4" />
                             <span>{new Date(workflow.createdAt).toLocaleString()}</span>
                         </div>
@@ -131,7 +131,7 @@ const WorkflowDetail = () => {
                         <h3 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
                             <History className="w-5 h-5 text-primary-400" /> Details
                         </h3>
-                        <p className="text-slate-300 whitespace-pre-wrap leading-relaxed">{workflow.description}</p>
+                        <p className="text-ink whitespace-pre-wrap leading-relaxed">{workflow.description}</p>
                     </div>
 
                     {/* Activity / Timeline */}
@@ -142,18 +142,18 @@ const WorkflowDetail = () => {
                         <div className="space-y-8 relative before:absolute before:left-6 before:top-2 before:bottom-2 before:w-0.5 before:bg-white/5">
                             {workflow.history.map((event, index) => (
                                 <div key={index} className="relative pl-12">
-                                    <div className={`absolute left-4 top-1 w-4 h-4 rounded-full border-2 bg-slate-900 z-10 ${event.action === 'APPROVED' ? 'border-emerald-500' : event.action === 'REJECTED' ? 'border-rose-500' : 'border-primary-500'
+                                    <div className={`absolute left-4 top-1 w-4 h-4 rounded-full border-2 bg-card z-10 ${event.action === 'APPROVED' ? 'border-brand' : event.action === 'REJECTED' ? 'border-coral' : 'border-primary-500'
                                         }`}></div>
                                     <div className="flex justify-between items-start mb-2">
                                         <span className="font-bold text-white text-sm">{event.action}</span>
-                                        <span className="text-[10px] text-slate-500 uppercase font-bold">{new Date(event.timestamp).toLocaleString()}</span>
+                                        <span className="text-[10px] text-muted uppercase font-bold">{new Date(event.timestamp).toLocaleString()}</span>
                                     </div>
                                     <div className="flex items-center gap-2 mb-2">
-                                        <div className="w-5 h-5 rounded-full bg-slate-800 text-[10px] flex items-center justify-center text-white">{event.actorId?.name?.charAt(0)}</div>
-                                        <span className="text-xs text-slate-400">{event.actorId?.name}</span>
+                                        <div className="w-5 h-5 rounded-full bg-card text-[10px] flex items-center justify-center text-white">{event.actorId?.name?.charAt(0)}</div>
+                                        <span className="text-xs text-muted">{event.actorId?.name}</span>
                                     </div>
                                     {event.comment && (
-                                        <div className="bg-white/5 p-3 rounded-lg text-sm text-slate-300 border border-white/5">
+                                        <div className="bg-white/5 p-3 rounded-lg text-sm text-ink border border-white/5">
                                             {event.comment}
                                         </div>
                                     )}
@@ -176,23 +176,23 @@ const WorkflowDetail = () => {
                             </h3>
                             <div className="space-y-4">
                                 {workflow.approvalSteps.map((step) => (
-                                    <div key={step.level} className={`p-4 rounded-2xl border transition-all ${step.status === 'APPROVED' ? 'bg-emerald-500/5 border-emerald-500/20' :
-                                            step.status === 'REJECTED' ? 'bg-rose-500/5 border-rose-500/20' :
+                                    <div key={step.level} className={`p-4 rounded-2xl border transition-all ${step.status === 'APPROVED' ? 'bg-brand/5 border-brand/20' :
+                                            step.status === 'REJECTED' ? 'bg-coral/5 border-coral/20' :
                                                 'bg-white/5 border-white/10'
                                         }`}>
                                         <div className="flex justify-between items-center mb-2">
-                                            <span className="text-xs font-bold text-slate-500">LEVEL {step.level}</span>
-                                            <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded ${step.status === 'APPROVED' ? 'bg-emerald-500/20 text-emerald-400' :
-                                                    step.status === 'REJECTED' ? 'bg-rose-500/20 text-rose-400' :
-                                                        'bg-slate-800 text-slate-400'
+                                            <span className="text-xs font-bold text-muted">LEVEL {step.level}</span>
+                                            <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded ${step.status === 'APPROVED' ? 'bg-pill-blue-bg text-pill-blue-text' :
+                                                    step.status === 'REJECTED' ? 'bg-pill-coral-bg text-pill-coral-text' :
+                                                        'bg-card text-muted'
                                                 }`}>
                                                 {step.status}
                                             </span>
                                         </div>
                                         <span className="block font-bold text-white mb-1">{step.role}</span>
                                         {step.approvedBy && (
-                                            <p className="text-[10px] text-slate-500 flex items-center gap-1 mt-2">
-                                                <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                                            <p className="text-[10px] text-muted flex items-center gap-1 mt-2">
+                                                <CheckCircle2 className="w-3 h-3 text-brand" />
                                                 By {step.approvedBy.name} at {new Date(step.approvedAt).toLocaleDateString()}
                                             </p>
                                         )}
@@ -218,32 +218,32 @@ const WorkflowDetail = () => {
 
                         {finalCanApprove ? (
                             <div className="space-y-4">
-                                <p className="text-sm text-slate-400 mb-2 font-medium">Add a comment and choose an action:</p>
+                                <p className="text-sm text-muted mb-2 font-medium">Add a comment and choose an action:</p>
                                 <textarea
                                     value={comment}
                                     onChange={(e) => setComment(e.target.value)}
                                     placeholder="Approver comments..."
-                                    className="w-full bg-slate-900 border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:border-primary-500/50 min-h-[100px]"
+                                    className="w-full bg-card border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:border-primary-500/50 min-h-[100px]"
                                 />
                                 <div className="flex gap-3">
                                     <button
                                         onClick={() => approveMutation.mutate({ level: currentPendingStep.level, action: 'REJECT' })}
                                         disabled={approveMutation.isLoading}
-                                        className="flex-1 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2"
+                                        className="flex-1 bg-pill-coral-bg hover:bg-pill-coral-bg text-pill-coral-text border border-coral/30 py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2"
                                     >
                                         <XCircle className="w-5 h-5" /> Reject
                                     </button>
                                     <button
                                         onClick={() => approveMutation.mutate({ level: currentPendingStep.level, action: 'APPROVE' })}
                                         disabled={approveMutation.isLoading}
-                                        className="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white py-3 rounded-xl font-bold transition-all shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2"
+                                        className="flex-1 bg-brand hover:bg-brand-dark text-white py-3 rounded-xl font-bold transition-all shadow-lg shadow-brand/20 flex items-center justify-center gap-2"
                                     >
                                         <CheckCircle2 className="w-5 h-5" /> Approve
                                     </button>
                                 </div>
                             </div>
                         ) : (workflow.status === 'SUBMITTED' || workflow.status === 'OPEN' || workflow.status === 'IN_PROGRESS') ? (
-                            <div className="bg-slate-900/50 p-4 rounded-xl border border-white/5 flex gap-3 italic text-xs text-slate-500">
+                            <div className="bg-card/50 p-4 rounded-xl border border-white/5 flex gap-3 italic text-xs text-muted">
                                 <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
                                 <span>
                                     {workflow.type === 'APPROVAL'
@@ -253,7 +253,7 @@ const WorkflowDetail = () => {
                                 </span>
                             </div>
                         ) : (
-                            <p className="text-sm text-slate-500 text-center py-4 bg-slate-900/30 rounded-xl border border-dashed border-white/10 italic">
+                            <p className="text-sm text-muted text-center py-4 bg-card/30 rounded-xl border border-dashed border-white/10 italic">
                                 This workflow is in its final state.
                             </p>
                         )}
@@ -270,7 +270,7 @@ const WorkflowDetail = () => {
                         {workflow.type === 'INCIDENT' && workflow.status === 'IN_PROGRESS' && (userRole === 'ADMIN' || userRole === 'MANAGER') && (
                             <button
                                 onClick={() => statusMutation.mutate('RESOLVED')}
-                                className="w-full bg-emerald-500 text-white py-3 rounded-xl font-bold shadow-lg shadow-emerald-500/20 mt-4"
+                                className="w-full bg-brand text-white py-3 rounded-xl font-bold shadow-lg shadow-brand/20 mt-4"
                             >
                                 Resolve Incident
                             </button>

@@ -63,9 +63,9 @@ const Roles = () => {
     if (!isAdmin) {
         return (
             <div className="flex flex-col items-center justify-center p-20 text-center animate-slide-up">
-                <ShieldCheck className="w-16 h-16 text-slate-700 mb-4" />
+                <ShieldCheck className="w-16 h-16 text-muted mb-4" />
                 <h2 className="text-2xl font-bold text-white mb-2">Access Resticted</h2>
-                <p className="text-slate-400">Only organization administrators can manage roles.</p>
+                <p className="text-muted">Only organization administrators can manage roles.</p>
             </div>
         );
     }
@@ -77,7 +77,7 @@ const Roles = () => {
                     <h1 className="text-3xl font-bold text-white flex items-center gap-3">
                         <Shield className="w-8 h-8 text-primary-400" /> Roles Matrix
                     </h1>
-                    <p className="text-slate-400 mt-2">Manage dynamic roles and access controls for your organization.</p>
+                    <p className="text-muted mt-2">Manage dynamic roles and access controls for your organization.</p>
                 </div>
                 {!showForm && (
                     <button
@@ -95,25 +95,25 @@ const Roles = () => {
                     <form onSubmit={handleCreateRole} className="space-y-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
-                                <label className="block text-sm font-medium text-slate-400 mb-2">Role Name</label>
+                                <label className="block text-sm font-medium text-muted mb-2">Role Name</label>
                                 <input
                                     type="text"
                                     required
                                     value={newRoleName}
                                     placeholder="e.g., MARKETING_LEAD"
                                     onChange={(e) => setNewRoleName(e.target.value)}
-                                    className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors uppercase"
+                                    className="w-full bg-card border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors uppercase"
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-slate-400 mb-2">Description</label>
+                                <label className="block text-sm font-medium text-muted mb-2">Description</label>
                                 <input
                                     type="text"
                                     required
                                     value={newRoleDescription}
                                     placeholder="Brief description of this role"
                                     onChange={(e) => setNewRoleDescription(e.target.value)}
-                                    className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors"
+                                    className="w-full bg-card border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors"
                                 />
                             </div>
                         </div>
@@ -121,7 +121,7 @@ const Roles = () => {
                             <button
                                 type="button"
                                 onClick={() => setShowForm(false)}
-                                className="px-5 py-2 rounded-xl text-slate-400 hover:bg-white/5 transition-colors"
+                                className="px-5 py-2 rounded-xl text-muted hover:bg-white/5 transition-colors"
                             >
                                 Cancel
                             </button>
@@ -141,7 +141,7 @@ const Roles = () => {
                 {/* Always show default roles for demo purposes if backend list doesn't include them natively yet or list them from backend */}
                 {roles.length === 0 && !loading && (
                     <div className="col-span-full py-12 text-center border border-dashed border-white/10 rounded-2xl">
-                        <p className="text-slate-400">No custom roles created yet.</p>
+                        <p className="text-muted">No custom roles created yet.</p>
                     </div>
                 )}
                 
@@ -154,16 +154,16 @@ const Roles = () => {
                         </div>
                         
                         <h3 className="text-xl font-bold text-white mb-2">{role.name}</h3>
-                        <p className="text-slate-400 text-sm mb-6 flex-1">{role.description || 'No description provided.'}</p>
+                        <p className="text-muted text-sm mb-6 flex-1">{role.description || 'No description provided.'}</p>
                         
                         <div className="flex items-center justify-between pt-4 border-t border-white/10 mt-auto">
-                            <span className="text-xs font-medium text-slate-500 bg-slate-900 px-3 py-1 rounded-full">
+                            <span className="text-xs font-medium text-muted bg-card px-3 py-1 rounded-full">
                                 {role.isSystem ? 'System Role' : 'Custom Role'}
                             </span>
                             {!role.isSystem && (
                                 <button 
                                     onClick={() => handleDelete(role._id)}
-                                    className="p-2 text-slate-500 hover:text-rose-400 transition-colors opacity-0 group-hover:opacity-100"
+                                    className="p-2 text-muted hover:text-pill-coral-text transition-colors opacity-0 group-hover:opacity-100"
                                     title="Delete Role"
                                 >
                                     <Trash2 className="w-5 h-5" />

@@ -27,15 +27,15 @@ export const FormField = ({
             {label && (
                 <label
                     htmlFor={id}
-                    className="block text-sm font-medium text-slate-300"
+                    className="block text-sm font-medium text-ink"
                 >
                     {label}
-                    {required && <span className="text-red-400 ml-1" aria-hidden="true">*</span>}
+                    {required && <span className="text-coral ml-1" aria-hidden="true">*</span>}
                 </label>
             )}
 
             {description && (
-                <p id={descriptionId} className="text-xs text-slate-400">
+                <p id={descriptionId} className="text-xs text-muted">
                     {description}
                 </p>
             )}
@@ -65,7 +65,7 @@ export const FormField = ({
                               : undefined,
                           className: cn(
                               children.props.className,
-                              errorMessage && 'border-red-500/80 focus:border-red-500 focus:ring-red-500/20'
+                              errorMessage && 'border-coral/80 focus:border-coral focus:ring-coral/20'
                           ),
                       })
                     : children}
@@ -76,7 +76,7 @@ export const FormField = ({
                     id={errorId}
                     role="alert"
                     aria-live="polite"
-                    className="text-xs text-red-400 font-medium mt-1 animate-slide-up"
+                    className="text-xs text-coral font-medium mt-1 animate-slide-up"
                 >
                     {errorMessage}
                 </p>

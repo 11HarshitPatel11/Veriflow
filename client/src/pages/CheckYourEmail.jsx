@@ -42,10 +42,10 @@ export const CheckYourEmail = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center p-6 relative overflow-hidden">
+        <div className="min-h-screen bg-frame flex flex-col justify-center items-center p-6 relative overflow-hidden">
             <div className="absolute top-0 left-0 w-full h-full pointer-events-none">
                 <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-primary-600/20 rounded-full blur-[120px]" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-indigo-600/20 rounded-full blur-[120px]" />
+                <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-brand/20 rounded-full blur-[120px]" />
             </div>
 
             <div className="w-full max-w-md z-10">
@@ -56,7 +56,7 @@ export const CheckYourEmail = () => {
 
                     <div>
                         <h1 className="text-2xl font-bold text-white">Check your email</h1>
-                        <p className="text-slate-400 text-sm mt-2">
+                        <p className="text-muted text-sm mt-2">
                             We sent a verification link to{' '}
                             <span className="text-white font-medium">{user?.email || 'your email'}</span>.
                             Please click the link in the message to activate your account.
@@ -64,7 +64,7 @@ export const CheckYourEmail = () => {
                     </div>
 
                     {resent && (
-                        <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400 text-xs flex items-center justify-center gap-2">
+                        <div className="p-3 bg-pill-blue-bg border border-brand/20 rounded-xl text-pill-blue-text text-xs flex items-center justify-center gap-2">
                             <CheckCircle className="w-4 h-4 shrink-0" />
                             <span>A fresh verification link has been sent to your email.</span>
                         </div>
@@ -86,7 +86,7 @@ export const CheckYourEmail = () => {
                         <button
                             type="button"
                             onClick={handleLogout}
-                            className="w-full py-2.5 text-xs text-slate-400 hover:text-white transition-colors flex items-center justify-center gap-1.5"
+                            className="w-full py-2.5 text-xs text-muted hover:text-white transition-colors flex items-center justify-center gap-1.5"
                         >
                             <LogOut className="w-4 h-4" />
                             <span>Sign in with another account</span>

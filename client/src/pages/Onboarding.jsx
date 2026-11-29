@@ -127,10 +127,10 @@ export const Onboarding = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center p-6 relative overflow-hidden">
+        <div className="min-h-screen bg-frame flex flex-col justify-center items-center p-6 relative overflow-hidden">
             <div className="absolute top-0 left-0 w-full h-full pointer-events-none">
                 <div className="absolute top-[-10%] left-[-10%] w-[45%] h-[45%] bg-primary-600/20 rounded-full blur-[130px]" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[45%] h-[45%] bg-indigo-600/20 rounded-full blur-[130px]" />
+                <div className="absolute bottom-[-10%] right-[-10%] w-[45%] h-[45%] bg-brand/20 rounded-full blur-[130px]" />
             </div>
 
             <div className="w-full max-w-lg z-10 space-y-8">
@@ -139,13 +139,13 @@ export const Onboarding = () => {
                         <GitBranch className="text-white w-10 h-10" />
                     </div>
                     <h1 className="text-3xl font-bold text-white tracking-tight">Setup your Workspace</h1>
-                    <p className="text-slate-400 text-sm mt-1">
+                    <p className="text-muted text-sm mt-1">
                         Get started with Veriflow by creating a new workspace or joining your team.
                     </p>
                 </div>
 
                 {/* Option selector pills */}
-                <div className="grid grid-cols-2 p-1.5 bg-slate-900/80 backdrop-blur-md border border-white/10 rounded-2xl">
+                <div className="grid grid-cols-2 p-1.5 bg-card/80 backdrop-blur-md border border-white/10 rounded-2xl">
                     <button
                         type="button"
                         onClick={() => {
@@ -155,7 +155,7 @@ export const Onboarding = () => {
                         className={`py-3 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
                             mode === 'create'
                                 ? 'bg-primary-500 text-white shadow-lg shadow-primary-500/25'
-                                : 'text-slate-400 hover:text-white'
+                                : 'text-muted hover:text-white'
                         }`}
                     >
                         <Building2 className="w-4 h-4" />
@@ -170,7 +170,7 @@ export const Onboarding = () => {
                         className={`py-3 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
                             mode === 'join'
                                 ? 'bg-primary-500 text-white shadow-lg shadow-primary-500/25'
-                                : 'text-slate-400 hover:text-white'
+                                : 'text-muted hover:text-white'
                         }`}
                     >
                         <Key className="w-4 h-4" />
@@ -183,7 +183,7 @@ export const Onboarding = () => {
                         <div
                             role="alert"
                             aria-live="polite"
-                            className="p-4 mb-6 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-start gap-3 text-sm animate-slide-up"
+                            className="p-4 mb-6 rounded-xl bg-pill-coral-bg border border-coral/20 text-coral flex items-start gap-3 text-sm animate-slide-up"
                         >
                             <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
                             <div>{serverError}</div>
@@ -197,7 +197,7 @@ export const Onboarding = () => {
                                     <Sparkles className="w-5 h-5 text-primary-400" />
                                     New Organization
                                 </h2>
-                                <p className="text-xs text-slate-400 mt-1">
+                                <p className="text-xs text-muted mt-1">
                                     You will be the administrator of this workspace.
                                 </p>
                             </div>
@@ -209,14 +209,14 @@ export const Onboarding = () => {
                                 required
                             >
                                 <div className="relative">
-                                    <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none" />
+                                    <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted pointer-events-none" />
                                     <input
                                         {...registerCreate('name')}
                                         id="create-org-name"
                                         type="text"
                                         onChange={handleNameChange}
                                         placeholder="Acme Corporation"
-                                        className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 pl-11 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors"
+                                        className="w-full bg-card border border-white/10 rounded-xl py-3 pl-11 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors"
                                     />
                                 </div>
                             </FormField>
@@ -228,8 +228,8 @@ export const Onboarding = () => {
                                 description="Unique URL identifier for your team"
                                 required
                             >
-                                <div className="flex rounded-xl bg-slate-900 border border-white/10 focus-within:border-primary-500/50 overflow-hidden">
-                                    <span className="inline-flex items-center px-3.5 text-xs text-slate-500 bg-white/5 border-r border-white/10 select-none">
+                                <div className="flex rounded-xl bg-card border border-white/10 focus-within:border-primary-500/50 overflow-hidden">
+                                    <span className="inline-flex items-center px-3.5 text-xs text-muted bg-white/5 border-r border-white/10 select-none">
                                         veriflow.app/
                                     </span>
                                     <input
@@ -259,7 +259,7 @@ export const Onboarding = () => {
                                     <Key className="w-5 h-5 text-primary-400" />
                                     Join Organization
                                 </h2>
-                                <p className="text-xs text-slate-400 mt-1">
+                                <p className="text-xs text-muted mt-1">
                                     Paste the invite code or token you received from your administrator.
                                 </p>
                             </div>
@@ -271,13 +271,13 @@ export const Onboarding = () => {
                                 required
                             >
                                 <div className="relative">
-                                    <Key className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none" />
+                                    <Key className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted pointer-events-none" />
                                     <input
                                         {...registerJoin('token')}
                                         id="join-org-token"
                                         type="text"
                                         placeholder="e.g. 8f4a2c9b..."
-                                        className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 pl-11 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors font-mono text-sm"
+                                        className="w-full bg-card border border-white/10 rounded-xl py-3 pl-11 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors font-mono text-sm"
                                     />
                                 </div>
                             </FormField>

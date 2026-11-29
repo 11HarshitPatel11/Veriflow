@@ -1,0 +1,130 @@
+/* ==========================================================================
+   Veriflow Design Tokens
+   Strict 8px grid, WCAG AA (>= 4.5:1) contrast, pure CSS custom properties
+   ========================================================================== */
+
+:root,
+[data-theme="dark"] {
+  /* Color Tokens - Surfaces */
+  --color-frame: #121826;
+  --color-sheet: #161E31;
+  --color-card: #1C2640;
+  --color-line: #2B3858;
+  --color-hover: #223052;
+  --color-radar-bg: #0E1320;
+
+  /* Color Tokens - Typography */
+  --color-ink: #F2F5FB;
+  --color-muted: #9AA7C0;
+
+  /* Brand Tokens */
+  --color-brand: #2F6BFF;
+  --color-brand-dark: #1F4FD6;
+  --color-brand-tint: #8FB0FF;
+  --color-brand-text-dark: #A9C2FF;
+
+  /* Status / Alert Tokens (Blocked / Over-capacity only) */
+  --color-coral: #FF7A6B;
+  --color-coral-text-dark: #FF9F93;
+  --color-coral-text-light: #B3321F;
+
+  /* Pill Tints - Dark */
+  --pill-blue-bg: rgba(47, 107, 255, 0.22);
+  --pill-blue-text: #A9C2FF;
+  --pill-coral-bg: rgba(255, 122, 107, 0.18);
+  --pill-coral-text: #FF9F93;
+  --pill-neutral-bg: #263352;
+  --pill-neutral-text: #C7D0E4;
+
+  /* Active Navigation Indicator */
+  --nav-active-pill: #2F6BFF;
+  --nav-active-text: #FFFFFF;
+
+  /* Focus Ring */
+  --focus-ring-color: #2F6BFF;
+
+  /* Radii Scale */
+  --radius-sm: 8px;
+  --radius-control: 10px;
+  --radius-row: 12px;
+  --radius-card: 16px;
+  --radius-sheet: 20px;
+
+  /* Control Heights */
+  --height-control-sm: 36px;
+  --height-control-md: 40px;
+  --height-control-lg: 44px;
+
+  /* Motion Curves & Durations */
+  --ease-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --duration-hover: 160ms;
+  --duration-toggle: 250ms;
+  --duration-entrance: 600ms;
+  --stagger-step: 80ms;
+}
+
+[data-theme="light"] {
+  /* Color Tokens - Surfaces */
+  /* Sidebar and topbar stay navy frame #121826 */
+  --color-frame: #121826;
+  --color-sheet: #FFFFFF;
+  --color-card: #FFFFFF;
+  --color-line: #E3E9F4;
+  --color-hover: #F5F8FF;
+  --color-radar-bg: #F5F8FF;
+
+  /* Color Tokens - Typography */
+  --color-ink: #121826;
+  --color-muted: #5B667D;
+
+  /* Brand Tokens */
+  --color-brand: #2F6BFF;
+  --color-brand-dark: #1F4FD6;
+  --color-brand-tint: #8FB0FF;
+  --color-brand-text-dark: #1F4FD6;
+
+  /* Status / Alert Tokens */
+  --color-coral: #FF7A6B;
+  --color-coral-text-dark: #B3321F;
+  --color-coral-text-light: #B3321F;
+
+  /* Pill Tints - Light */
+  --pill-blue-bg: #E6EEFF;
+  --pill-blue-text: #1F4FD6;
+  --pill-coral-bg: #FFE8E4;
+  --pill-coral-text: #B3321F;
+  --pill-neutral-bg: #EEF1F7;
+  --pill-neutral-text: #39445C;
+
+  /* Active Navigation Indicator (Light theme: crisp white pill against navy sidebar) */
+  --nav-active-pill: #FFFFFF;
+  --nav-active-text: #121826;
+
+  /* Focus Ring */
+  --focus-ring-color: #2F6BFF;
+}
+
+/* ==========================================================================
+   Typography Base & Tabular Numbers
+   ========================================================================== */
+html {
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-feature-settings: "tnum" 1;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ==========================================================================
+   Motion Tokens & Reduced Motion Support
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

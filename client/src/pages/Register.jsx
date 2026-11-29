@@ -64,11 +64,11 @@ export const Register = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center p-6 relative overflow-hidden">
+        <div className="min-h-screen bg-frame flex flex-col justify-center items-center p-6 relative overflow-hidden">
             {/* Background ambient lighting */}
             <div className="absolute top-0 left-0 w-full h-full pointer-events-none">
                 <div className="absolute top-[-10%] right-[-10%] w-[45%] h-[45%] bg-primary-600/20 rounded-full blur-[130px]" />
-                <div className="absolute bottom-[-10%] left-[-10%] w-[45%] h-[45%] bg-indigo-600/20 rounded-full blur-[130px]" />
+                <div className="absolute bottom-[-10%] left-[-10%] w-[45%] h-[45%] bg-brand/20 rounded-full blur-[130px]" />
             </div>
 
             <div className="w-full max-w-md z-10 space-y-8">
@@ -77,18 +77,18 @@ export const Register = () => {
                         <GitBranch className="text-white w-10 h-10" />
                     </div>
                     <h1 className="text-4xl font-bold text-white tracking-tight">Veriflow</h1>
-                    <p className="text-slate-400 text-sm mt-1">Join the next-generation workflow platform</p>
+                    <p className="text-muted text-sm mt-1">Join the next-generation workflow platform</p>
                 </div>
 
                 <div className="glass-card">
                     <h2 className="text-2xl font-semibold text-white mb-2">Create Account</h2>
-                    <p className="text-sm text-slate-400 mb-6">Enter your details to create your individual profile</p>
+                    <p className="text-sm text-muted mb-6">Enter your details to create your individual profile</p>
 
                     {serverError && (
                         <div
                             role="alert"
                             aria-live="polite"
-                            className="p-4 mb-6 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-start gap-3 text-sm animate-slide-up"
+                            className="p-4 mb-6 rounded-xl bg-pill-coral-bg border border-coral/20 text-coral flex items-start gap-3 text-sm animate-slide-up"
                         >
                             <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
                             <div>{serverError}</div>
@@ -98,28 +98,28 @@ export const Register = () => {
                     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
                         <FormField label="Full Name" id="register-name" error={errors.name} required>
                             <div className="relative">
-                                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none" />
+                                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted pointer-events-none" />
                                 <input
                                     {...register('name')}
                                     id="register-name"
                                     type="text"
                                     autoComplete="name"
                                     placeholder="Sarah Connor"
-                                    className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 pl-11 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors"
+                                    className="w-full bg-card border border-white/10 rounded-xl py-3 pl-11 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors"
                                 />
                             </div>
                         </FormField>
 
                         <FormField label="Work Email" id="register-email" error={errors.email} required>
                             <div className="relative">
-                                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none" />
+                                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted pointer-events-none" />
                                 <input
                                     {...register('email')}
                                     id="register-email"
                                     type="email"
                                     autoComplete="email"
                                     placeholder="sarah@skynet.com"
-                                    className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 pl-11 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors"
+                                    className="w-full bg-card border border-white/10 rounded-xl py-3 pl-11 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors"
                                 />
                             </div>
                         </FormField>
@@ -166,7 +166,7 @@ export const Register = () => {
                         </LoadingButton>
                     </form>
 
-                    <p className="mt-8 text-center text-sm text-slate-400">
+                    <p className="mt-8 text-center text-sm text-muted">
                         Already have an account?{' '}
                         <Link
                             to="/login"

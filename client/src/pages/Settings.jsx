@@ -198,7 +198,7 @@ export const Settings = () => {
                 <h1 className="text-3xl font-bold text-white flex items-center gap-3">
                     <SettingsIcon className="w-8 h-8 text-primary-400" /> Settings
                 </h1>
-                <p className="text-slate-400 mt-2">Manage your profile, team delegation, and security preferences.</p>
+                <p className="text-muted mt-2">Manage your profile, team delegation, and security preferences.</p>
             </div>
 
             {/* Navigation tabs */}
@@ -209,7 +209,7 @@ export const Settings = () => {
                     className={`pb-4 px-1 flex items-center gap-2 border-b-2 transition-colors ${
                         activeTab === 'profile'
                             ? 'border-primary-500 text-primary-400'
-                            : 'border-transparent text-slate-400 hover:text-white'
+                            : 'border-transparent text-muted hover:text-white'
                     }`}
                 >
                     <User className="w-4 h-4" />
@@ -221,7 +221,7 @@ export const Settings = () => {
                     className={`pb-4 px-1 flex items-center gap-2 border-b-2 transition-colors ${
                         activeTab === 'security'
                             ? 'border-primary-500 text-primary-400'
-                            : 'border-transparent text-slate-400 hover:text-white'
+                            : 'border-transparent text-muted hover:text-white'
                     }`}
                 >
                     <Shield className="w-4 h-4" />
@@ -237,22 +237,22 @@ export const Settings = () => {
                         </h3>
                         <form onSubmit={handleSaveProfile} className="space-y-6">
                             <div>
-                                <label className="block text-sm font-medium text-slate-400 mb-2">Full Name</label>
+                                <label className="block text-sm font-medium text-muted mb-2">Full Name</label>
                                 <input
                                     type="text"
                                     value={name}
                                     onChange={(e) => setName(e.target.value)}
-                                    className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors"
+                                    className="w-full bg-card border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors"
                                 />
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-slate-400 mb-2">Email Address</label>
+                                <label className="block text-sm font-medium text-muted mb-2">Email Address</label>
                                 <input
                                     type="email"
                                     value={user?.email}
                                     disabled
-                                    className="w-full bg-slate-900/50 border border-white/5 rounded-xl py-3 px-4 text-slate-500 cursor-not-allowed"
+                                    className="w-full bg-card/50 border border-white/5 rounded-xl py-3 px-4 text-muted cursor-not-allowed"
                                 />
                             </div>
 
@@ -260,7 +260,7 @@ export const Settings = () => {
                                 <h3 className="text-xl font-bold text-white flex items-center gap-2 mb-4">
                                     <Users className="w-5 h-5 text-primary-400" /> Leave Delegation
                                 </h3>
-                                <p className="text-sm text-slate-400 mb-4">
+                                <p className="text-sm text-muted mb-4">
                                     If you are going on leave, you can temporarily delegate your approval powers to another team member to prevent workflow bottlenecks.
                                 </p>
 
@@ -272,19 +272,19 @@ export const Settings = () => {
                                             checked={delegationActive}
                                             onChange={(e) => setDelegationActive(e.target.checked)}
                                         />
-                                        <div className="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-500" />
-                                        <span className="ml-3 text-sm font-medium text-slate-300">Enable Delegation</span>
+                                        <div className="w-11 h-6 bg-hover peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-line after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-500" />
+                                        <span className="ml-3 text-sm font-medium text-ink">Enable Delegation</span>
                                     </label>
                                 </div>
 
                                 {delegationActive && (
                                     <div className="space-y-2 animate-slide-up">
-                                        <label className="block text-sm font-medium text-slate-400">Delegate To</label>
+                                        <label className="block text-sm font-medium text-muted">Delegate To</label>
                                         <select
                                             value={delegatedTo}
                                             onChange={(e) => setDelegatedTo(e.target.value)}
                                             required={delegationActive}
-                                            className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors"
+                                            className="w-full bg-card border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors"
                                         >
                                             <option value="">Select a user</option>
                                             {orgUsers.map((u) => (
@@ -312,11 +312,11 @@ export const Settings = () => {
 
                     <div className="glass-card h-fit space-y-6">
                         <h3 className="text-lg font-bold text-white flex items-center gap-2 border-b border-white/10 pb-4">
-                            <Bell className="w-5 h-5 text-rose-400" /> Notifications
+                            <Bell className="w-5 h-5 text-pill-coral-text" /> Notifications
                         </h3>
                         <div className="p-4 rounded-xl bg-white/5 border border-white/10">
                             <h4 className="font-semibold text-white mb-2">Email Approvals</h4>
-                            <p className="text-sm text-slate-400">
+                            <p className="text-sm text-muted">
                                 You will receive actionable emails with Approve/Reject buttons when your input is required.
                             </p>
                         </div>
@@ -332,7 +332,7 @@ export const Settings = () => {
                             <h3 className="text-xl font-bold text-white flex items-center gap-2">
                                 <KeyRound className="w-5 h-5 text-primary-400" /> Change Password
                             </h3>
-                            <p className="text-xs text-slate-400 mt-1">
+                            <p className="text-xs text-muted mt-1">
                                 Updating your password will automatically log out all your other active sessions.
                             </p>
                         </div>
@@ -403,7 +403,7 @@ export const Settings = () => {
                                 <h3 className="text-xl font-bold text-white flex items-center gap-2">
                                     <Laptop className="w-5 h-5 text-primary-400" /> Active Sessions
                                 </h3>
-                                <p className="text-xs text-slate-400 mt-1">
+                                <p className="text-xs text-muted mt-1">
                                     Devices currently logged into your account. Revoke any unrecognized devices.
                                 </p>
                             </div>
@@ -416,7 +416,7 @@ export const Settings = () => {
                                     loading={loggingOutAll}
                                     loadingText="Logging out..."
                                     onClick={handleLogoutAllOther}
-                                    className="text-xs py-2 px-3 text-red-400 hover:text-red-300"
+                                    className="text-xs py-2 px-3 text-coral hover:text-coral"
                                 >
                                     Log out all other devices
                                 </LoadingButton>
@@ -428,7 +428,7 @@ export const Settings = () => {
                                 <div className="w-8 h-8 border-2 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
                             </div>
                         ) : sessions.length === 0 ? (
-                            <p className="text-sm text-slate-400 py-4">No active sessions found.</p>
+                            <p className="text-sm text-muted py-4">No active sessions found.</p>
                         ) : (
                             <div className="divide-y divide-white/5 space-y-3">
                                 {sessions.map((sess) => {
@@ -441,7 +441,7 @@ export const Settings = () => {
                                             className="pt-3 flex items-center justify-between gap-4"
                                         >
                                             <div className="flex items-center gap-3">
-                                                <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-slate-400 shrink-0">
+                                                <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-muted shrink-0">
                                                     <IconComponent className="w-5 h-5" />
                                                 </div>
                                                 <div>
@@ -450,12 +450,12 @@ export const Settings = () => {
                                                             {parsed.text}
                                                         </span>
                                                         {sess.isCurrent && (
-                                                            <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
+                                                            <span className="text-[10px] font-bold uppercase tracking-wider bg-pill-blue-bg text-pill-blue-text border border-brand/20 px-2 py-0.5 rounded-full flex items-center gap-1">
                                                                 <Check className="w-3 h-3" /> This device
                                                             </span>
                                                         )}
                                                     </div>
-                                                    <div className="text-xs text-slate-400 mt-0.5 flex flex-wrap gap-x-3">
+                                                    <div className="text-xs text-muted mt-0.5 flex flex-wrap gap-x-3">
                                                         <span>IP: {sess.ip}</span>
                                                         {sess.lastUsedAt && (
                                                             <span>
@@ -471,7 +471,7 @@ export const Settings = () => {
                                                     type="button"
                                                     disabled={revokingId === sess.id}
                                                     onClick={() => handleRevokeSession(sess.id)}
-                                                    className="text-xs text-red-400 hover:text-red-300 hover:bg-red-500/10 py-1.5 px-3 rounded-lg border border-red-500/20 transition-all shrink-0 flex items-center gap-1.5 disabled:opacity-50"
+                                                    className="text-xs text-coral hover:text-coral hover:bg-pill-coral-bg py-1.5 px-3 rounded-lg border border-coral/20 transition-all shrink-0 flex items-center gap-1.5 disabled:opacity-50"
                                                 >
                                                     <Trash2 className="w-3.5 h-3.5" />
                                                     <span>{revokingId === sess.id ? 'Revoking...' : 'Revoke'}</span>

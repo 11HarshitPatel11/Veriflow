@@ -72,7 +72,7 @@ export const Sidebar = ({ onClose }) => {
     const totalUnread = Object.values(unreadCounts).reduce((a, b) => a + b, 0);
 
     return (
-        <aside className="w-64 glass border-r border-white/10 flex flex-col h-full bg-slate-900/50 backdrop-blur-xl">
+        <aside className="w-64 glass border-r border-white/10 flex flex-col h-full bg-card/50 backdrop-blur-xl">
             <div className="p-5 pb-3">
                 <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center shadow-lg shadow-primary-500/20">
@@ -95,7 +95,7 @@ export const Sidebar = ({ onClose }) => {
                             'flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all duration-200 group text-sm',
                             location.pathname === item.path
                                 ? 'bg-primary-500/10 text-primary-400 border border-primary-500/20 shadow-[0_0_15px_rgba(14,165,233,0.1)]'
-                                : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                                : 'text-muted hover:bg-white/5 hover:text-white'
                         )}
                     >
                         <item.icon
@@ -106,7 +106,7 @@ export const Sidebar = ({ onClose }) => {
                         />
                         <span className="font-medium">{item.label}</span>
                         {item.id === 'communication' && totalUnread > 0 && (
-                            <span className="ml-auto bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-[0_0_10px_rgba(239,68,68,0.5)]">
+                            <span className="ml-auto bg-coral text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-[0_0_10px_rgba(239,68,68,0.5)]">
                                 {totalUnread}
                             </span>
                         )}
@@ -117,7 +117,7 @@ export const Sidebar = ({ onClose }) => {
             <div className="p-4 mt-auto border-t border-white/5">
                 <button
                     onClick={logout}
-                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:bg-red-500/10 hover:text-red-400 transition-all duration-200 w-full text-sm"
+                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-muted hover:bg-pill-coral-bg hover:text-coral transition-all duration-200 w-full text-sm"
                 >
                     <LogOut className="w-4 h-4" />
                     <span className="font-medium">Logout</span>

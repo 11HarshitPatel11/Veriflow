@@ -89,10 +89,10 @@ export const VerifyEmail = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center p-6 relative overflow-hidden">
+        <div className="min-h-screen bg-frame flex flex-col justify-center items-center p-6 relative overflow-hidden">
             <div className="absolute top-0 left-0 w-full h-full pointer-events-none">
                 <div className="absolute top-[-10%] right-[-10%] w-[40%] h-[40%] bg-primary-600/20 rounded-full blur-[120px]" />
-                <div className="absolute bottom-[-10%] left-[-10%] w-[40%] h-[40%] bg-indigo-600/20 rounded-full blur-[120px]" />
+                <div className="absolute bottom-[-10%] left-[-10%] w-[40%] h-[40%] bg-brand/20 rounded-full blur-[120px]" />
             </div>
 
             <div className="w-full max-w-md z-10">
@@ -101,19 +101,19 @@ export const VerifyEmail = () => {
                         <div className="py-6 space-y-4">
                             <div className="w-12 h-12 border-3 border-primary-500/30 border-t-primary-500 rounded-full animate-spin mx-auto" />
                             <h2 className="text-xl font-bold text-white">Verifying your email...</h2>
-                            <p className="text-slate-400 text-sm">Please hold on while we secure your account.</p>
+                            <p className="text-muted text-sm">Please hold on while we secure your account.</p>
                         </div>
                     )}
 
                     {status === 'success' && (
                         <div className="space-y-6 animate-slide-up">
-                            <div className="w-16 h-16 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/10">
-                                <CheckCircle2 className="w-8 h-8 text-emerald-400" />
+                            <div className="w-16 h-16 bg-pill-blue-bg border border-brand/20 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-brand/10">
+                                <CheckCircle2 className="w-8 h-8 text-pill-blue-text" />
                             </div>
 
                             <div>
                                 <h2 className="text-2xl font-bold text-white">Email verified!</h2>
-                                <p className="text-slate-400 text-sm mt-2">
+                                <p className="text-muted text-sm mt-2">
                                     Your email address has been verified. You now have full access to create organizations and accept team invitations.
                                 </p>
                             </div>
@@ -132,13 +132,13 @@ export const VerifyEmail = () => {
 
                     {status === 'error' && (
                         <div className="space-y-6 animate-slide-up">
-                            <div className="w-16 h-16 bg-red-500/10 border border-red-500/20 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-red-500/10">
-                                <XCircle className="w-8 h-8 text-red-400" />
+                            <div className="w-16 h-16 bg-pill-coral-bg border border-coral/20 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-coral/10">
+                                <XCircle className="w-8 h-8 text-coral" />
                             </div>
 
                             <div>
                                 <h2 className="text-2xl font-bold text-white">Verification Failed</h2>
-                                <p className="text-slate-400 text-sm mt-2">{errorMessage}</p>
+                                <p className="text-muted text-sm mt-2">{errorMessage}</p>
                             </div>
 
                             <div className="space-y-3">

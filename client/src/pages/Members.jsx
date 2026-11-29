@@ -70,9 +70,9 @@ const Members = () => {
         switch(status) {
             case 'accepted': return 'text-green-400 bg-green-400/10 border-green-400/20';
             case 'pending': return 'text-yellow-400 bg-yellow-400/10 border-yellow-400/20';
-            case 'expired': return 'text-red-400 bg-red-400/10 border-red-400/20';
+            case 'expired': return 'text-coral bg-pill-coral-bg border-coral/20';
             case 'revoked': return 'text-gray-400 bg-gray-400/10 border-gray-400/20';
-            default: return 'text-slate-400 bg-slate-400/10 border-slate-400/20';
+            default: return 'text-muted bg-pill-neutral-bg border-line';
         }
     };
 
@@ -82,7 +82,7 @@ const Members = () => {
                 <h1 className="text-3xl font-bold text-white flex items-center gap-3">
                     <Users className="w-8 h-8 text-primary-400" /> Members & Invitations
                 </h1>
-                <p className="text-slate-400 mt-2">Manage team members and pending invitations securely.</p>
+                <p className="text-muted mt-2">Manage team members and pending invitations securely.</p>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -93,22 +93,22 @@ const Members = () => {
                     </h3>
                     <form onSubmit={handleInvite} className="space-y-4">
                         <div>
-                            <label className="block text-sm font-medium text-slate-400 mb-2">Email Address</label>
+                            <label className="block text-sm font-medium text-muted mb-2">Email Address</label>
                             <input
                                 type="email"
                                 required
                                 value={inviteEmail}
                                 onChange={(e) => setInviteEmail(e.target.value)}
                                 placeholder="colleague@company.com"
-                                className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors"
+                                className="w-full bg-card border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors"
                             />
                         </div>
                         <div>
-                            <label className="block text-sm font-medium text-slate-400 mb-2">Role</label>
+                            <label className="block text-sm font-medium text-muted mb-2">Role</label>
                             <select
                                 value={inviteRole}
                                 onChange={(e) => setInviteRole(e.target.value)}
-                                className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors"
+                                className="w-full bg-card border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors"
                             >
                                 <option value="EMPLOYEE">Employee</option>
                                 <option value="MANAGER">Manager</option>
@@ -137,20 +137,20 @@ const Members = () => {
                             <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary-500"></div>
                         </div>
                     ) : invites.length === 0 ? (
-                        <div className="text-center py-12 text-slate-400">
+                        <div className="text-center py-12 text-muted">
                             <Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
                             <p>No invitations found.</p>
                         </div>
                     ) : (
                         <div className="space-y-4 max-h-[600px] overflow-y-auto custom-scrollbar pr-2">
                             {invites.map(invite => (
-                                <div key={invite._id} className="p-4 bg-slate-900/50 border border-white/5 rounded-xl flex items-center justify-between group">
+                                <div key={invite._id} className="p-4 bg-card/50 border border-white/5 rounded-xl flex items-center justify-between group">
                                     <div>
                                         <h4 className="text-white font-medium">{invite.email}</h4>
                                         <div className="flex items-center gap-3 mt-1 text-sm">
-                                            <span className="text-slate-400">Role: <span className="text-white">{invite.role}</span></span>
-                                            <span className="text-slate-600">•</span>
-                                            <span className="text-slate-400">Invited: {new Date(invite.createdAt).toLocaleDateString()}</span>
+                                            <span className="text-muted">Role: <span className="text-white">{invite.role}</span></span>
+                                            <span className="text-muted">•</span>
+                                            <span className="text-muted">Invited: {new Date(invite.createdAt).toLocaleDateString()}</span>
                                         </div>
                                     </div>
                                     
@@ -170,7 +170,7 @@ const Members = () => {
                                                 </button>
                                                 <button
                                                     onClick={() => handleRevoke(invite._id)}
-                                                    className="p-2 text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
+                                                    className="p-2 text-coral hover:bg-pill-coral-bg rounded-lg transition-colors"
                                                     title="Revoke Invite"
                                                 >
                                                     <XCircle className="w-4 h-4" />

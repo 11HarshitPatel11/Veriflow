@@ -77,7 +77,7 @@ const CreateWorkflow = () => {
         <div className="max-w-4xl mx-auto animate-slide-up">
             <div className="mb-8">
                 <h1 className="text-3xl font-bold text-white">New Workflow</h1>
-                <p className="text-slate-400 mt-2">Define your process and approval hierarchy.</p>
+                <p className="text-muted mt-2">Define your process and approval hierarchy.</p>
             </div>
 
             <div className="flex gap-4 mb-8">
@@ -85,10 +85,10 @@ const CreateWorkflow = () => {
                     onClick={() => setType('APPROVAL')}
                     className={`flex-1 p-6 rounded-2xl border transition-all flex flex-col items-center gap-3 ${type === 'APPROVAL'
                             ? 'bg-primary-500/10 border-primary-500 text-primary-400'
-                            : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'
+                            : 'bg-white/5 border-white/10 text-muted hover:bg-white/10'
                         }`}
                 >
-                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${type === 'APPROVAL' ? 'bg-primary-500 text-white' : 'bg-slate-800'}`}>
+                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${type === 'APPROVAL' ? 'bg-primary-500 text-white' : 'bg-card'}`}>
                         <FileCheck className="w-6 h-6" />
                     </div>
                     <div className="text-center">
@@ -100,11 +100,11 @@ const CreateWorkflow = () => {
                 <button
                     onClick={() => setType('INCIDENT')}
                     className={`flex-1 p-6 rounded-2xl border transition-all flex flex-col items-center gap-3 ${type === 'INCIDENT'
-                            ? 'bg-rose-500/10 border-rose-500 text-rose-400'
-                            : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'
+                            ? 'bg-pill-coral-bg border-coral text-pill-coral-text'
+                            : 'bg-white/5 border-white/10 text-muted hover:bg-white/10'
                         }`}
                 >
-                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${type === 'INCIDENT' ? 'bg-rose-500 text-white' : 'bg-slate-800'}`}>
+                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${type === 'INCIDENT' ? 'bg-coral text-white' : 'bg-card'}`}>
                         <AlertCircle className="w-6 h-6" />
                     </div>
                     <div className="text-center">
@@ -119,24 +119,24 @@ const CreateWorkflow = () => {
                     <h3 className="text-xl font-bold text-white mb-6">General Information</h3>
                     <div className="space-y-6">
                         <div>
-                            <label className="block text-sm font-medium text-slate-400 mb-2">Title</label>
+                            <label className="block text-sm font-medium text-muted mb-2">Title</label>
                             <input
                                 type="text"
                                 required
                                 value={formData.title}
                                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                                className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors"
+                                className="w-full bg-card border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors"
                                 placeholder="e.g., Leave Request - John Doe"
                             />
                         </div>
                         <div>
-                            <label className="block text-sm font-medium text-slate-400 mb-2">Description</label>
+                            <label className="block text-sm font-medium text-muted mb-2">Description</label>
                             <textarea
                                 required
                                 value={formData.description}
                                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                                 rows={4}
-                                className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors"
+                                className="w-full bg-card border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors"
                                 placeholder="Provide detailed context for this workflow..."
                             />
                         </div>
@@ -159,7 +159,7 @@ const CreateWorkflow = () => {
                         <div className="space-y-4">
                             {formData.approvalSteps.map((step, index) => (
                                 <div key={index} className="flex items-center gap-4 bg-white/5 p-4 rounded-xl border border-white/5 group">
-                                    <div className="w-8 h-8 shrink-0 rounded-full bg-slate-800 flex items-center justify-center text-sm font-bold text-slate-400">
+                                    <div className="w-8 h-8 shrink-0 rounded-full bg-card flex items-center justify-center text-sm font-bold text-muted">
                                         {step.level}
                                     </div>
                                     <div className="flex-1 w-full">
@@ -167,7 +167,7 @@ const CreateWorkflow = () => {
                                             <select
                                                 value={step.role}
                                                 onChange={(e) => updateStep(index, e.target.value)}
-                                                className="w-full bg-slate-900 border border-white/10 rounded-lg py-2 px-3 text-white outline-none focus:border-primary-500/50 text-sm"
+                                                className="w-full bg-card border border-white/10 rounded-lg py-2 px-3 text-white outline-none focus:border-primary-500/50 text-sm"
                                             >
                                                 <option value="MANAGER">Manager</option>
                                                 <option value="HR">HR</option>
@@ -180,7 +180,7 @@ const CreateWorkflow = () => {
                                         type="button"
                                         onClick={() => removeStep(index)}
                                         disabled={formData.approvalSteps.length === 1}
-                                        className="p-2 text-slate-500 hover:text-rose-400 transition-colors disabled:opacity-30"
+                                        className="p-2 text-muted hover:text-pill-coral-text transition-colors disabled:opacity-30"
                                     >
                                         <Trash2 className="w-5 h-5" />
                                     </button>
@@ -188,7 +188,7 @@ const CreateWorkflow = () => {
                             ))}
                         </div>
 
-                        <p className="text-xs text-slate-500 mt-6 flex items-center gap-2">
+                        <p className="text-xs text-muted mt-6 flex items-center gap-2">
                             <ChevronRight className="w-3 h-3 text-primary-400" />
                             Approval flows sequentially from level 1 to {formData.approvalSteps.length}.
                         </p>
@@ -199,7 +199,7 @@ const CreateWorkflow = () => {
                     <button
                         type="button"
                         onClick={() => navigate('/workflows')}
-                        className="w-full sm:w-auto px-6 py-3 rounded-xl font-semibold text-slate-400 hover:text-white transition-colors text-center"
+                        className="w-full sm:w-auto px-6 py-3 rounded-xl font-semibold text-muted hover:text-white transition-colors text-center"
                     >
                         Cancel
                     </button>

@@ -20,10 +20,10 @@ export const LoadingButton = ({
     const baseStyles = 'inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-all duration-300 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed select-none';
 
     const variants = {
-        primary: 'bg-gradient-to-r from-primary-500 to-indigo-600 hover:from-primary-600 hover:to-indigo-700 text-white shadow-lg shadow-primary-500/20 py-3 px-6',
-        secondary: 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 py-3 px-6',
-        danger: 'bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-600/20 py-3 px-6',
-        ghost: 'text-slate-400 hover:text-white hover:bg-white/5 py-2 px-4',
+        primary: 'bg-gradient-to-r from-primary-500 to-brand hover:from-primary-600 hover:to-brand-dark text-white shadow-lg shadow-primary-500/20 py-3 px-6',
+        secondary: 'bg-card hover:bg-hover text-ink border border-white/10 py-3 px-6',
+        danger: 'bg-coral hover:bg-coral text-white shadow-lg shadow-coral/20 py-3 px-6',
+        ghost: 'text-muted hover:text-white hover:bg-white/5 py-2 px-4',
     };
 
     return (

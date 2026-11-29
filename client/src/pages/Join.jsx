@@ -94,27 +94,27 @@ export const Join = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4">
+            <div className="min-h-screen bg-frame flex flex-col items-center justify-center p-4">
                 <div className="w-12 h-12 border-3 border-primary-500/30 border-t-primary-500 rounded-full animate-spin mb-4" />
-                <p className="text-slate-400 text-sm">Validating invitation...</p>
+                <p className="text-muted text-sm">Validating invitation...</p>
             </div>
         );
     }
 
     if (error) {
         return (
-            <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-6 relative overflow-hidden">
+            <div className="min-h-screen bg-frame flex flex-col items-center justify-center p-6 relative overflow-hidden">
                 <div className="glass-card max-w-md w-full text-center space-y-6 animate-slide-up">
-                    <div className="w-16 h-16 bg-red-500/10 border border-red-500/20 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-red-500/10">
-                        <XCircle className="w-8 h-8 text-red-400" />
+                    <div className="w-16 h-16 bg-pill-coral-bg border border-coral/20 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-coral/10">
+                        <XCircle className="w-8 h-8 text-coral" />
                     </div>
                     <div>
                         <h2 className="text-2xl font-bold text-white">Invalid Invitation</h2>
-                        <p className="text-slate-400 text-sm mt-2">{error}</p>
+                        <p className="text-muted text-sm mt-2">{error}</p>
                     </div>
                     <Link
                         to="/"
-                        className="inline-block bg-slate-800 hover:bg-slate-700 text-white px-6 py-2.5 rounded-xl font-medium transition-colors border border-white/10 text-sm"
+                        className="inline-block bg-card hover:bg-hover text-white px-6 py-2.5 rounded-xl font-medium transition-colors border border-white/10 text-sm"
                     >
                         Go to Home
                     </Link>
@@ -129,10 +129,10 @@ export const Join = () => {
     const isEmailMismatch = user && invitedEmail && user.email.toLowerCase() !== invitedEmail.toLowerCase();
 
     return (
-        <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center p-6 relative overflow-hidden">
+        <div className="min-h-screen bg-frame flex flex-col justify-center items-center p-6 relative overflow-hidden">
             <div className="absolute top-0 left-0 w-full h-full pointer-events-none">
                 <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-primary-600/20 rounded-full blur-[120px]" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-indigo-600/20 rounded-full blur-[120px]" />
+                <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-brand/20 rounded-full blur-[120px]" />
             </div>
 
             <div className="w-full max-w-md z-10 space-y-8">
@@ -150,7 +150,7 @@ export const Join = () => {
 
                     <div>
                         <h2 className="text-2xl font-bold text-white">Join {orgName}</h2>
-                        <p className="text-slate-400 text-sm mt-2">
+                        <p className="text-muted text-sm mt-2">
                             You have been invited to join as{' '}
                             <span className="text-primary-400 font-semibold px-2 py-0.5 rounded-md bg-primary-500/10 border border-primary-500/20">
                                 {role}
@@ -178,7 +178,7 @@ export const Join = () => {
 
                     {!authToken ? (
                         <div className="space-y-3 pt-2">
-                            <p className="text-xs text-slate-400">
+                            <p className="text-xs text-muted">
                                 Please sign in or create an account with <strong className="text-white">{invitedEmail}</strong> to accept.
                             </p>
                             <div className="grid grid-cols-2 gap-3">
@@ -199,7 +199,7 @@ export const Join = () => {
                                         localStorage.setItem('pendingInviteToken', token);
                                         navigate('/register');
                                     }}
-                                    className="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition-all flex items-center justify-center gap-2 border border-white/10"
+                                    className="py-3 px-4 rounded-xl bg-card hover:bg-hover text-ink font-semibold text-sm transition-all flex items-center justify-center gap-2 border border-white/10"
                                 >
                                     <UserPlus className="w-4 h-4" />
                                     Sign Up
