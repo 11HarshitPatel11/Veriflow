@@ -16,7 +16,7 @@ This document records completed items, deferred features, and planned future enh
 
 ### 3. Nodemailer Removal & Email Queue — COMPLETED (v0.3.0)
 - `nodemailer` dependency completely removed, achieving 0 high/critical vulnerabilities on `npm audit --omit=dev`.
-- BullMQ email queue (`orbit-emails`) with Resend driver and Mailpit dev driver.
+- BullMQ email queue (`veriflow-emails`) with Resend driver and Mailpit dev driver.
 
 ### 4. Distributed Redis Rate Limiting & Health Probes — COMPLETED (v0.3.0)
 - Redis store for `express-rate-limit` with production fail-closed semantics (503 on Redis outage for auth routes).

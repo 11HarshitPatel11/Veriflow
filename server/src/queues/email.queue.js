@@ -4,7 +4,7 @@ const logger = require('../utils/logger');
 let emailQueue = null;
 let emailWorker = null;
 
-const QUEUE_NAME = 'orbit-emails';
+const QUEUE_NAME = 'veriflow-emails';
 
 const getRedisConnectionOptions = () => {
     if (process.env.NODE_ENV === 'test' && !process.env.TEST_REDIS) {

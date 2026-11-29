@@ -79,8 +79,8 @@ describe('Email Service & Queue (Nodemailer Removed)', () => {
         );
     });
 
-    test('BullMQ queue name is orbit-emails', () => {
-        expect(QUEUE_NAME).toBe('orbit-emails');
+    test('BullMQ queue name is veriflow-emails', () => {
+        expect(QUEUE_NAME).toBe('veriflow-emails');
     });
 
     test('nodemailer is not imported anywhere in src', () => {
