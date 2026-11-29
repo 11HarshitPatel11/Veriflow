@@ -78,7 +78,7 @@ export const Sidebar = ({ onClose }) => {
     });
 
     return (
-        <aside className="w-[232px] shrink-0 bg-frame border-r border-line/30 flex flex-col h-full text-ink select-none overflow-hidden">
+        <aside className="w-[232px] shrink-0 bg-frame border-r border-line/30 flex flex-col h-full text-frame-text select-none overflow-hidden">
             {/* Top Logo Bar */}
             <div className="px-4 pt-4 pb-3 flex items-center justify-between">
                 <Link to="/" onClick={onClose} className="flex items-center gap-2.5 group">
@@ -122,7 +122,7 @@ export const Sidebar = ({ onClose }) => {
                             ? 'bg-brand text-white font-semibold shadow-sm'
                             : 'bg-white text-frame font-bold shadow-sm';
 
-                        const inactiveClasses = 'text-muted hover:text-white hover:bg-hover';
+                        const inactiveClasses = 'text-frame-muted hover:text-white hover:bg-white/5';
 
                         return (
                             <Link
@@ -140,7 +140,7 @@ export const Sidebar = ({ onClose }) => {
                                         className={`w-[18px] h-[18px] shrink-0 transition-colors ${
                                             isActive
                                                 ? (isDark ? 'text-white' : 'text-frame')
-                                                : 'text-muted group-hover:text-white'
+                                                : 'text-frame-muted group-hover:text-white'
                                         }`}
                                         strokeWidth={1.75}
                                     />
@@ -170,7 +170,7 @@ export const Sidebar = ({ onClose }) => {
 
                 {/* Projects Section */}
                 <div className="pt-2">
-                    <div className="px-3 pb-1.5 text-label uppercase tracking-label font-bold text-muted">
+                    <div className="px-3 pb-1.5 text-label uppercase tracking-label font-bold text-frame-muted">
                         PROJECTS
                     </div>
                     <div className="space-y-0.5">
@@ -181,7 +181,7 @@ export const Sidebar = ({ onClose }) => {
                                     key={project.id}
                                     to={project.path}
                                     onClick={onClose}
-                                    className="flex items-center gap-2.5 px-3 py-1.5 rounded-controls text-sm text-muted hover:text-white hover:bg-hover transition-colors group"
+                                    className="flex items-center gap-2.5 px-3 py-1.5 rounded-controls text-sm text-frame-muted hover:text-white hover:bg-white/5 transition-colors group"
                                 >
                                     {/* 16x16 rounded 4 illustrated cover tile */}
                                     <span className="w-4 h-4 rounded-[4px] bg-brand/20 border border-brand/40 flex items-center justify-center shrink-0 group-hover:border-brand/70 transition-colors">
@@ -200,18 +200,18 @@ export const Sidebar = ({ onClose }) => {
                 <Link
                     to="/settings"
                     onClick={onClose}
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-controls text-sm text-muted hover:text-white hover:bg-hover transition-colors w-full"
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-controls text-sm text-frame-muted hover:text-white hover:bg-white/5 transition-colors w-full"
                 >
-                    <Settings className="w-[18px] h-[18px] text-muted shrink-0" strokeWidth={1.75} />
+                    <Settings className="w-[18px] h-[18px] text-frame-muted shrink-0" strokeWidth={1.75} />
                     <span className="font-medium">Settings</span>
                 </Link>
 
                 <button
                     type="button"
                     onClick={logout}
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-controls text-sm text-muted hover:text-coral hover:bg-pill-coral-bg transition-colors w-full text-left"
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-controls text-sm text-frame-muted hover:text-coral hover:bg-pill-coral-bg transition-colors w-full text-left"
                 >
-                    <LogOut className="w-[18px] h-[18px] text-muted shrink-0" strokeWidth={1.75} />
+                    <LogOut className="w-[18px] h-[18px] text-frame-muted shrink-0" strokeWidth={1.75} />
                     <span className="font-medium">Logout</span>
                 </button>
             </div>

@@ -41,7 +41,7 @@ import {
     Calendar as CalendarIcon,
     Flame,
 } from 'lucide-react';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/themeContextDef';
 
 export function DesignPlayground() {
     const { theme, toggleTheme, isDark } = useTheme();
@@ -71,7 +71,7 @@ export function DesignPlayground() {
     ];
 
     return (
-        <div className="min-h-screen bg-frame text-ink p-6 md:p-10 flex flex-col items-center">
+        <div className="min-h-screen bg-sheet text-ink p-6 md:p-10 flex flex-col items-center">
             <div className="w-full max-w-6xl space-y-10">
 
                 {/* Topbar / Header */}
@@ -97,11 +97,11 @@ export function DesignPlayground() {
 
                 {/* Section 1: Color Tokens */}
                 <Card>
-                    <PanelHeader title="1. Color Tokens & Contrast Ratios" meta={<Pill variant="approval">WCAG AA $\ge$ 4.5:1</Pill>} />
+                    <PanelHeader title="1. Color Tokens & Contrast Ratios" meta={<Pill variant="approval">WCAG AA ≥ 4.5:1</Pill>} />
                     <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
                         <div className="p-3 rounded-control bg-frame border border-line text-center">
-                            <div className="text-meta font-bold text-ink">Frame</div>
-                            <div className="text-[11px] text-muted font-mono mt-1">--color-frame</div>
+                            <div className="text-meta font-bold text-white">Frame</div>
+                            <div className="text-[11px] text-brand-tint font-mono mt-1">--color-frame</div>
                         </div>
                         <div className="p-3 rounded-control bg-sheet border border-line text-center">
                             <div className="text-meta font-bold text-ink">Sheet</div>

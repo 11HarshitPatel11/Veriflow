@@ -120,24 +120,24 @@ export const Navbar = ({ onMenuClick }) => {
     };
 
     return (
-        <header className="h-16 shrink-0 bg-frame px-4 lg:px-6 flex items-center justify-between text-ink select-none relative z-20">
+        <header className="h-16 shrink-0 bg-frame px-4 lg:px-6 flex items-center justify-between text-frame-text select-none relative z-20">
             {/* Left: Mobile hamburger + Breadcrumb */}
             <div className="flex items-center gap-3">
                 <button
                     type="button"
                     onClick={onMenuClick}
                     aria-label="Open sidebar"
-                    className="p-2 -ml-1.5 lg:hidden text-muted hover:text-white rounded-controls hover:bg-hover transition-colors"
+                    className="p-2 -ml-1.5 lg:hidden text-frame-muted hover:text-white rounded-controls hover:bg-white/5 transition-colors"
                 >
                     <Menu className="w-5 h-5" />
                 </button>
 
                 {/* Breadcrumb: PixelCraft / Overview */}
                 <div className="flex items-center gap-2 text-sm">
-                    <span className="text-muted font-medium hover:text-white transition-colors cursor-default">
+                    <span className="text-frame-muted font-medium hover:text-white transition-colors cursor-default">
                         {orgName || 'PixelCraft'}
                     </span>
-                    <span className="text-muted/60">/</span>
+                    <span className="text-frame-muted/60">/</span>
                     <span className="text-white font-medium">
                         {currentTitle}
                     </span>
@@ -150,11 +150,11 @@ export const Navbar = ({ onMenuClick }) => {
                 <button
                     type="button"
                     onClick={() => navigate('/workflows')}
-                    className="hidden md:flex items-center gap-2.5 px-3 py-1.5 h-9 rounded-full bg-card/60 hover:bg-card border border-line/60 hover:border-line text-sm text-muted hover:text-ink transition-all duration-hover ease-veriflow w-56 lg:w-72"
+                    className="hidden md:flex items-center gap-2.5 px-3 py-1.5 h-9 rounded-full bg-card/15 hover:bg-card/25 border border-line/40 hover:border-line text-sm text-frame-muted hover:text-white transition-all duration-hover ease-veriflow w-56 lg:w-72"
                 >
-                    <Search className="w-3.5 h-3.5 shrink-0 text-muted" />
+                    <Search className="w-3.5 h-3.5 shrink-0 text-frame-muted" />
                     <span className="flex-1 text-left text-xs truncate">Search or jump to...</span>
-                    <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded border border-line/60 bg-frame text-[10px] font-mono text-muted">
+                    <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded border border-line/40 bg-frame text-[10px] font-mono text-frame-muted">
                         Ctrl K
                     </kbd>
                 </button>
@@ -169,7 +169,7 @@ export const Navbar = ({ onMenuClick }) => {
                         onClick={() => setShowNotifications((prev) => !prev)}
                         aria-label="View notifications"
                         aria-expanded={showNotifications}
-                        className="relative p-2 rounded-full text-muted hover:text-white hover:bg-hover transition-colors"
+                        className="relative p-2 rounded-full text-frame-muted hover:text-white hover:bg-white/5 transition-colors"
                     >
                         <Bell className="w-4 h-4" />
                         {unreadCount > 0 && (

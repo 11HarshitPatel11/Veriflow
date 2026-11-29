@@ -82,12 +82,12 @@ export const WorkspaceSwitcher = () => {
                         <div className="text-sm font-semibold text-white truncate leading-tight">
                             {orgName || 'Workspace'}
                         </div>
-                        <div className="text-[11px] text-muted font-medium tracking-wide uppercase truncate mt-0.5">
+                        <div className="text-[11px] text-frame-muted font-medium tracking-wide uppercase truncate mt-0.5">
                             {activeRole || 'MEMBER'} · {organizations.length} {organizations.length === 1 ? 'org' : 'orgs'}
                         </div>
                     </div>
                 </div>
-                <ChevronsUpDown className="w-4 h-4 text-muted group-hover:text-white shrink-0 ml-1.5 transition-colors" />
+                <ChevronsUpDown className="w-4 h-4 text-frame-muted group-hover:text-white shrink-0 ml-1.5 transition-colors" />
             </button>
 
             {/* Dropdown Menu */}

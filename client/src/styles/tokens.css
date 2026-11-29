@@ -4,6 +4,7 @@
    ========================================================================== */
 
 :root,
+:root[data-theme="dark"],
 [data-theme="dark"] {
   /* Color Tokens - Surfaces */
   --color-frame: #121826;
@@ -16,6 +17,11 @@
   /* Color Tokens - Typography */
   --color-ink: #F2F5FB;
   --color-muted: #9AA7C0;
+
+  /* Navy Frame Text Tokens (Sidebar & Topbar stay navy #121826 in both themes) */
+  --color-frame-text: #F2F5FB;
+  --color-frame-muted: #9AA7C0;
+  --color-frame-hover: #223052;
 
   /* Brand Tokens */
   --color-brand: #2F6BFF;
@@ -63,6 +69,7 @@
   --stagger-step: 80ms;
 }
 
+:root[data-theme="light"],
 [data-theme="light"] {
   /* Color Tokens - Surfaces */
   /* Sidebar and topbar stay navy frame #121826 */
@@ -71,11 +78,16 @@
   --color-card: #FFFFFF;
   --color-line: #E3E9F4;
   --color-hover: #F5F8FF;
-  --color-radar-bg: #F5F8FF;
+  --color-radar-bg: #0E1320;
 
   /* Color Tokens - Typography */
   --color-ink: #121826;
   --color-muted: #5B667D;
+
+  /* Navy Frame Text Tokens (Sidebar & Topbar stay navy #121826 in both themes) */
+  --color-frame-text: #F2F5FB;
+  --color-frame-muted: #9AA7C0;
+  --color-frame-hover: #223052;
 
   /* Brand Tokens */
   --color-brand: #2F6BFF;

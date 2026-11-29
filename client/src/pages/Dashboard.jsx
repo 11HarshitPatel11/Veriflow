@@ -19,13 +19,13 @@ import { useState } from 'react';
 const StatCard = ({ title, value, color, ...props }) => {
     const Icon = props.icon;
     return (
-        <div className="glass-card flex items-center gap-5">
-            <div className={`w-14 h-14 rounded-2xl ${color} flex items-center justify-center`}>
+        <div className="bg-card border border-line rounded-card p-5 flex items-center gap-5 shadow-sm">
+            <div className={`w-14 h-14 rounded-2xl ${color} flex items-center justify-center shrink-0`}>
                 <Icon className="text-white w-7 h-7" />
             </div>
             <div>
                 <p className="text-muted text-sm font-medium">{title}</p>
-                <p className="text-3xl font-bold text-white mt-1">{value}</p>
+                <p className="text-3xl font-bold text-ink mt-1">{value}</p>
             </div>
         </div>
     );
@@ -69,12 +69,28 @@ const Dashboard = () => {
         }
     };
 
-    if (isLoading) return <div className="animate-pulse space-y-8">
-        <div className="h-40 glass rounded-3xl"></div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[1, 2, 3, 4].map(i => <div key={i} className="h-32 glass rounded-2xl"></div>)}
-        </div>
-    </div>;
+    if (isLoading) {
+        return (
+            <div className="space-y-8 animate-fade-in">
+                <div className="flex justify-between items-center">
+                    <div className="space-y-2">
+                        <div className="h-9 w-64 bg-hover rounded-controls animate-pulse" />
+                        <div className="h-4 w-96 bg-hover rounded-controls animate-pulse" />
+                    </div>
+                    <div className="h-11 w-36 bg-hover rounded-controls animate-pulse" />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    {[1, 2, 3, 4].map((i) => (
+                        <div key={i} className="h-28 bg-card border border-line rounded-card animate-pulse" />
+                    ))}
+                </div>
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <div className="lg:col-span-2 h-[450px] bg-card border border-line rounded-card animate-pulse" />
+                    <div className="h-[450px] bg-card border border-line rounded-card animate-pulse" />
+                </div>
+            </div>
+        );
+    }
 
     const stats = {
         pending: workflows?.filter(w => w.status === 'SUBMITTED' || w.status === 'OPEN').length || 0,
@@ -84,46 +100,46 @@ const Dashboard = () => {
     };
 
     return (
-        <div className="space-y-8 animate-fade-in relative">
+        <div className="space-y-8 animate-fade-in relative text-ink">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-bold text-white">Dashboard Overview</h1>
+                    <h1 className="text-3xl font-bold text-ink">Dashboard Overview</h1>
                     <p className="text-muted mt-2">Track your organization's processes and approvals.</p>
                 </div>
                 <Link
                     to="/workflows/create"
-                    className="w-full sm:w-auto text-center bg-primary-500 hover:bg-primary-600 text-white px-6 py-3 rounded-xl font-semibold transition-all shadow-lg shadow-primary-500/20"
+                    className="w-full sm:w-auto text-center bg-brand hover:bg-brand-dark text-white px-6 py-3 rounded-controls font-semibold transition-all shadow-sm"
                 >
                     New Workflow
                 </Link>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                <StatCard title="Active Workflows" value={stats.pending} icon={Clock} color="bg-amber-500" />
+                <StatCard title="Active Workflows" value={stats.pending} icon={Clock} color="bg-brand" />
                 <StatCard title="Completed" value={stats.approved} icon={CheckCircle2} color="bg-brand" />
                 <StatCard title="Rejected" value={stats.rejected} icon={XCircle} color="bg-coral" />
-                <StatCard title="Total" value={stats.total} icon={TrendingUp} color="bg-primary-500" />
+                <StatCard title="Total" value={stats.total} icon={TrendingUp} color="bg-brand-dark" />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-2 glass-card h-[500px] flex flex-col">
-                    <h3 className="text-xl font-bold text-white mb-6">Recent Activity</h3>
+                <div className="lg:col-span-2 bg-card border border-line rounded-card p-6 h-[500px] flex flex-col shadow-sm">
+                    <h3 className="text-xl font-bold text-ink mb-6">Recent Activity</h3>
                     <div className="flex-1 overflow-y-auto pr-2 space-y-4">
                         {workflows?.slice(0, 10).map((workflow) => (
                             <Link
                                 key={workflow._id}
                                 to={`/workflows/${workflow._id}`}
-                                className="flex items-center gap-4 p-4 rounded-xl bg-white/5 border border-white/5 hover:border-white/10 hover:bg-white/10 transition-all group"
+                                className="flex items-center gap-4 p-4 rounded-row bg-sheet border border-line hover:border-brand/40 transition-all group"
                             >
-                                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${workflow.type === 'APPROVAL' ? 'bg-primary-500/20 text-primary-400' : 'bg-pill-coral-bg text-pill-coral-text'}`}>
+                                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${workflow.type === 'APPROVAL' ? 'bg-pill-blue-bg text-pill-blue-text' : 'bg-pill-coral-bg text-pill-coral-text'}`}>
                                     {workflow.type === 'APPROVAL' ? <FileCheck className="w-6 h-6" /> : <AlertCircle className="w-6 h-6" />}
                                 </div>
                                 <div className="flex-1">
-                                    <h4 className="font-semibold text-white group-hover:text-primary-400 transition-colors">{workflow.title}</h4>
-                                    <p className="text-xs text-muted mt-1">Created by {workflow.createdBy.name} • {new Date(workflow.createdAt).toLocaleDateString()}</p>
+                                    <h4 className="font-semibold text-ink group-hover:text-brand transition-colors">{workflow.title}</h4>
+                                    <p className="text-xs text-muted mt-1">Created by {workflow.createdBy?.name || 'User'} • {new Date(workflow.createdAt).toLocaleDateString()}</p>
                                 </div>
                                 <div className="text-right">
-                                    <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${workflow.status === 'APPROVED' || workflow.status === 'RESOLVED' ? 'bg-pill-blue-bg text-pill-blue-text' : workflow.status === 'REJECTED' ? 'bg-pill-coral-bg text-pill-coral-text' : 'bg-amber-500/10 text-amber-400'}`}>
+                                    <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${workflow.status === 'APPROVED' || workflow.status === 'RESOLVED' ? 'bg-pill-blue-bg text-pill-blue-text' : workflow.status === 'REJECTED' ? 'bg-pill-coral-bg text-pill-coral-text' : 'bg-pill-neutral-bg text-pill-neutral-text'}`}>
                                         {workflow.status}
                                     </span>
                                 </div>
@@ -138,28 +154,28 @@ const Dashboard = () => {
                     </div>
                 </div>
 
-                <div className="glass-card">
-                    <h3 className="text-xl font-bold text-white mb-6">Quick Actions</h3>
+                <div className="bg-card border border-line rounded-card p-6 shadow-sm">
+                    <h3 className="text-xl font-bold text-ink mb-6">Quick Actions</h3>
                     <div className="space-y-4">
                         <button 
                             onClick={() => setIsInviteOpen(true)}
-                            className="w-full flex items-center gap-4 p-4 rounded-2xl bg-gradient-to-br from-brand/10 to-primary-500/10 border border-white/10 hover:border-primary-500/30 transition-all text-left group"
+                            className="w-full flex items-center gap-4 p-4 rounded-row bg-sheet border border-line hover:border-brand/40 transition-all text-left group"
                         >
-                            <div className="w-10 h-10 rounded-xl bg-primary-500 flex items-center justify-center text-white">
+                            <div className="w-10 h-10 rounded-controls bg-brand flex items-center justify-center text-white">
                                 <Users className="w-5 h-5" />
                             </div>
                             <div>
-                                <span className="block font-bold text-white group-hover:text-primary-400 transition-colors">Invite Team</span>
+                                <span className="block font-bold text-ink group-hover:text-brand transition-colors">Invite Team</span>
                                 <span className="text-xs text-muted">Add members to your org</span>
                             </div>
                         </button>
 
-                        <div className="p-6 rounded-2xl bg-card/50 border border-white/5 mt-8">
-                            <h4 className="font-bold text-white mb-2 underline decoration-primary-500 underline-offset-4">Workflow Health</h4>
+                        <div className="p-6 rounded-card bg-hover/40 border border-line mt-8">
+                            <h4 className="font-bold text-ink mb-2">Workflow Health</h4>
                             <p className="text-sm text-muted">Your organization has {stats.pending} pending requests requiring attention.</p>
-                            <div className="w-full bg-card h-2 rounded-full mt-4 overflow-hidden">
+                            <div className="w-full bg-card h-2 rounded-full mt-4 overflow-hidden border border-line">
                                 <div
-                                    className="bg-primary-500 h-full rounded-full shadow-[0_0_10px_rgba(14,165,233,0.5)]"
+                                    className="bg-brand h-full rounded-full"
                                     style={{ width: `${workflows?.length ? (stats.approved / workflows.length) * 100 : 0}%` }}
                                 ></div>
                             </div>

@@ -63,7 +63,7 @@ export const MobileNav = () => {
                                     ? isDark
                                         ? 'bg-brand text-white shadow-sm'
                                         : 'bg-white text-frame shadow-sm'
-                                    : 'bg-card/60 text-muted border border-line/40 hover:text-white hover:bg-hover'
+                                    : 'bg-card/15 text-frame-muted border border-line/40 hover:text-white hover:bg-white/5'
                             }
                         `}
                     >

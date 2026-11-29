@@ -3,6 +3,8 @@ export default {
     content: [
         "./index.html",
         "./src/**/*.{js,ts,jsx,tsx}",
+        "./client/index.html",
+        "./client/src/**/*.{js,ts,jsx,tsx}",
     ],
     theme: {
         extend: {
@@ -14,6 +16,9 @@ export default {
                 ink: 'var(--color-ink)',
                 muted: 'var(--color-muted)',
                 hover: 'var(--color-hover)',
+                'frame-text': 'var(--color-frame-text)',
+                'frame-muted': 'var(--color-frame-muted)',
+                'frame-hover': 'var(--color-frame-hover)',
                 'radar-bg': 'var(--color-radar-bg)',
                 brand: {
                     DEFAULT: 'var(--color-brand)',
