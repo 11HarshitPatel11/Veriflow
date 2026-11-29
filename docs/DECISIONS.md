@@ -66,3 +66,11 @@ This document records the intentional design and security decisions made during 
 - **Password Reset (`POST /api/auth/reset-password/:token`)**: Revokes ALL active sessions for the user across all devices and clears any lockout.
 - **Password Change (`POST /api/auth/change-password`)**: Revokes ALL OTHER active sessions while preserving the current active session.
 - **Last Admin Protection (`POST /api/organizations/:orgId/leave`)**: A user cannot leave an organization if they are the sole remaining `ADMIN` in that organization (returns 400 `CANNOT_LEAVE_AS_LAST_ADMIN`).
+
+---
+
+## 11. Refresh Cookie Migration & Backward Compatibility (`orbit_refresh_token` -> `veriflow_refresh_token`)
+- **Context:** Renaming the product from ORBIT to Veriflow involves updating the session refresh cookie name from `orbit_refresh_token` to `veriflow_refresh_token`. A breaking change would invalidate active sessions and forcibly log out all users.
+- **Decision:** For one release cycle, `POST /api/auth/refresh` supports dual-cookie resolution, accepting either `veriflow_refresh_token` or legacy `orbit_refresh_token`. Upon presenting a valid legacy cookie, the endpoint rotates the session, issues `veriflow_refresh_token`, and explicitly clears `orbit_refresh_token` (`Max-Age=0`).
+- **Logout Behavior:** Both `POST /api/auth/logout` and `POST /api/auth/logout-all` always clear both `veriflow_refresh_token` and `orbit_refresh_token` cookies.
+- **Scheduled Removal Date:** This backward compatibility shim will be removed in release **`v0.5.0`** (estimated January 30, 2027).

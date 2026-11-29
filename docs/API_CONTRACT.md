@@ -9,7 +9,7 @@ All endpoints requiring authentication enforce `protect` and `tenantGuard` (via 
 |:---|:---|:---|:---|:---|
 | **POST** `/api/auth/login` | `client/src/store/authStore.js:44`<br>`client/src/pages/Login.jsx:40` | `auth.routes.js`<br>`loginSchema` | `{ email, password }` | **OK** |
 | **POST** `/api/auth/register` | `client/src/store/authStore.js:61`<br>`client/src/pages/Register.jsx:54` | `auth.routes.js`<br>`registerSchema` | `{ name, email, password }` (Strict: no orgName) | **OK** |
-| **POST** `/api/auth/refresh` | `client/src/services/api.js:77`<br>`client/src/store/authStore.js:108` | `auth.routes.js`<br>Cookie + CSRF Check | Cookie: `orbit_refresh_token`, Header: `X-Requested-With` | **OK** |
+| **POST** `/api/auth/refresh` | `client/src/services/api.js:77`<br>`client/src/store/authStore.js:108` | `auth.routes.js`<br>Cookie + CSRF Check | Cookie: `veriflow_refresh_token` (also accepts legacy `orbit_refresh_token`), Header: `X-Requested-With` | **OK** |
 | **POST** `/api/auth/logout` | `client/src/store/authStore.js:83` | `auth.routes.js`<br>Cookie + CSRF Check | Header: `X-Requested-With` | **OK** |
 | **POST** `/api/auth/logout-all` | `client/src/pages/Settings.jsx:167` | `auth.routes.js`<br>`protect` + CSRF Check | Header: `Authorization`, `X-Requested-With` | **OK** |
 | **GET** `/api/auth/sessions` | `client/src/pages/Settings.jsx:92` | `auth.routes.js`<br>`protect` | Header: `Authorization` | **OK** |

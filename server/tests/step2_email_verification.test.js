@@ -265,10 +265,18 @@ describe('STEP 2: Email Verification & Migration', () => {
         // Refresh with cookie set to dummy token must also be rejected
         const refreshWithCookieRes = await request(app)
             .post('/api/auth/refresh')
-            .set('Cookie', [`orbit_refresh_token=${dummyToken}`])
+            .set('Cookie', [`veriflow_refresh_token=${dummyToken}`])
             .set('X-Requested-With', 'XMLHttpRequest');
 
         expect(refreshWithCookieRes.status).toBe(401);
+
+        // Also rejected when presenting dummy token under legacy cookie name
+        const refreshWithLegacyCookieRes = await request(app)
+            .post('/api/auth/refresh')
+            .set('Cookie', [`orbit_refresh_token=${dummyToken}`])
+            .set('X-Requested-With', 'XMLHttpRequest');
+
+        expect(refreshWithLegacyCookieRes.status).toBe(401);
     });
 
     it('migrate-002: dry-run reports planned backfill, real run updates users, and second run is idempotent', async () => {
