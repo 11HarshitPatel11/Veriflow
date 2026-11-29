@@ -1,6 +1,6 @@
 import React from 'react';
 import { Sun, Moon } from 'lucide-react';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/themeContextDef';
 
 /**
  * ThemeToggle component
@@ -11,7 +11,7 @@ import { useTheme } from '../../context/ThemeContext';
  * @param {string} [props.className]
  */
 export function ThemeToggle({ className = '' }) {
-    const { theme, toggleTheme, isDark } = useTheme();
+    const { toggleTheme, isDark } = useTheme();
 
     const handleKeyDown = (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -42,7 +42,7 @@ export function ThemeToggle({ className = '' }) {
             {/* Visual icons in background */}
             <div className="absolute inset-0 px-1.5 flex items-center justify-between pointer-events-none text-muted">
                 <Moon className={`w-3.5 h-3.5 transition-opacity duration-hover ${isDark ? 'opacity-100 text-brand-tint' : 'opacity-40'}`} strokeWidth={1.75} />
-                <Sun className={`w-3.5 h-3.5 transition-opacity duration-hover ${!isDark ? 'opacity-100 text-amber-500' : 'opacity-40'}`} strokeWidth={1.75} />
+                <Sun className={`w-3.5 h-3.5 transition-opacity duration-hover ${!isDark ? 'opacity-100 text-ink' : 'opacity-40'}`} strokeWidth={1.75} />
             </div>
 
             {/* 250ms Sliding Thumb */}

@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { Toaster } from 'react-hot-toast';
+import { Toast } from './components/ui';
 
 import useAuthStore from './store/authStore';
 
@@ -33,6 +33,11 @@ import Communication from './pages/Communication';
 import CalendarModule from './pages/Calendar';
 import Members from './pages/Members';
 
+// Dev-only design playground route (completely excluded from production build)
+const DesignPlayground = import.meta.env.DEV
+    ? React.lazy(() => import('./pages/dev/DesignPlayground'))
+    : null;
+
 function App() {
     const { checkAuth } = useAuthStore();
 
@@ -42,19 +47,20 @@ function App() {
 
     return (
         <BrowserRouter>
-            <Toaster
-                position="top-right"
-                toastOptions={{
-                    style: {
-                        background: '#0f172a',
-                        color: '#f8fafc',
-                        border: '1px solid rgba(255, 255, 255, 0.1)',
-                        borderRadius: '0.75rem',
-                        backdropFilter: 'blur(16px)',
-                    },
-                }}
-            />
+            <Toast />
             <Routes>
+                {/* Dev-only Route: Component Playground & Design Specs */}
+                {import.meta.env.DEV && DesignPlayground && (
+                    <Route
+                        path="/dev/design"
+                        element={
+                            <React.Suspense fallback={<div className="min-h-screen bg-frame" />}>
+                                <DesignPlayground />
+                            </React.Suspense>
+                        }
+                    />
+                )}
+
                 {/* Public Only Auth Routes */}
                 <Route
                     path="/login"

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { getInitialTheme, applyTheme, STORAGE_KEY } from '../context/ThemeContext';
+import { getInitialTheme, applyTheme, STORAGE_KEY } from '../context/themeUtils';
 
 describe('Veriflow Theme System (data-theme & persistence)', () => {
     let mockStorage;

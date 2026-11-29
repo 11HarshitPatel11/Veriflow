@@ -1,0 +1,13 @@
+/**
+ * Extracts 1-2 uppercase initials from a name
+ * @param {string} [name]
+ * @returns {string}
+ */
+export function getInitials(name = '') {
+    if (!name) return 'VF';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length >= 2) {
+        return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return name.slice(0, 2).toUpperCase();
+}
