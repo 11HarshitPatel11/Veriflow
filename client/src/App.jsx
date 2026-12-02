@@ -33,9 +33,12 @@ import Communication from './pages/Communication';
 import CalendarModule from './pages/Calendar';
 import Members from './pages/Members';
 
-// Dev-only design playground route (completely excluded from production build)
+// Dev-only design playground routes (completely excluded from production build)
 const DesignPlayground = import.meta.env.DEV
     ? React.lazy(() => import('./pages/dev/DesignPlayground'))
+    : null;
+const DesignOverviewReplica = import.meta.env.DEV
+    ? React.lazy(() => import('./pages/dev/DesignOverviewReplica'))
     : null;
 
 function App() {
@@ -49,13 +52,23 @@ function App() {
         <BrowserRouter>
             <Toast />
             <Routes>
-                {/* Dev-only Route: Component Playground & Design Specs */}
+                {/* Dev-only Routes: Component Playground & Design Overview Replica */}
                 {import.meta.env.DEV && DesignPlayground && (
                     <Route
                         path="/dev/design"
                         element={
                             <React.Suspense fallback={<div className="min-h-screen bg-frame" />}>
                                 <DesignPlayground />
+                            </React.Suspense>
+                        }
+                    />
+                )}
+                {import.meta.env.DEV && DesignOverviewReplica && (
+                    <Route
+                        path="/dev/design/overview"
+                        element={
+                            <React.Suspense fallback={<div className="min-h-screen bg-frame" />}>
+                                <DesignOverviewReplica />
                             </React.Suspense>
                         }
                     />

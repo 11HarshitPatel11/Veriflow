@@ -17,7 +17,7 @@ export function Card({
     return (
         <div
             className={`
-                bg-card border border-line rounded-card p-6
+                bg-card border border-line rounded-card p-[24px] max-[860px]:p-[20px] min-w-0
                 transition-all duration-hover ease-veriflow
                 ${interactive ? 'hover:border-line/80 hover:bg-hover/50 cursor-pointer active:scale-97' : ''}
                 ${className}

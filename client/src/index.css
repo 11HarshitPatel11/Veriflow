@@ -52,3 +52,33 @@ body {
   scrollbar-width: none;
 }
 
+/* Veriflow Overview 7fr/5fr Grid Layout matching reference */
+.vf-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-areas:
+    "hero radar"
+    "needs radar"
+    "work dec";
+  gap: 24px;
+}
+
+.vf-area-hero { grid-area: hero; }
+.vf-area-radar { grid-area: radar; }
+.vf-area-needs { grid-area: needs; }
+.vf-area-work { grid-area: work; }
+.vf-area-dec { grid-area: dec; }
+
+@media (max-width: 1100px) {
+  .vf-overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "hero"
+      "radar"
+      "needs"
+      "work"
+      "dec";
+  }
+}
+
+

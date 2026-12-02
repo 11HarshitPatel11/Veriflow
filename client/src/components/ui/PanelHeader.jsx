@@ -12,17 +12,19 @@ import React from 'react';
 export function PanelHeader({
     title,
     meta,
+    titleClassName = '',
+    metaClassName = '',
     className = '',
 }) {
     return (
-        <div className={`flex items-center justify-between gap-4 mb-4 select-none ${className}`}>
-            <span className="text-eyebrow font-bold uppercase tracking-[0.12em] text-muted">
+        <div className={`flex items-center gap-[12px] mb-[8px] min-h-[24px] select-none ${className}`}>
+            <h2 className={`m-0 text-[12px] font-bold uppercase tracking-[0.12em] leading-[1.45] text-muted ${titleClassName}`}>
                 {title}
-            </span>
+            </h2>
             {meta && (
-                <div className="flex items-center gap-2 text-meta text-muted">
+                <small className={`ml-auto text-[12px] leading-[1.45] text-muted flex items-center gap-[6px] ${metaClassName}`}>
                     {meta}
-                </div>
+                </small>
             )}
         </div>
     );
