@@ -7,13 +7,13 @@ import React from 'react';
 export function ProjectTileWebsite({ className = '' }) {
     return (
         <svg viewBox="0 0 24 24" className={`w-7 h-7 rounded-[7px] shrink-0 ${className}`} aria-hidden="true">
-            <rect width="24" height="24" rx="7" fill="#2F6BFF" />
+            <rect width="24" height="24" rx="7" fill="#2A66FF" />
             <rect x="3.500" y="5" width="17" height="14" rx="2.500" fill="#fff" />
-            <path d="M3.500 9h17" stroke="#2F6BFF" strokeWidth="1.200" />
-            <circle cx="6" cy="7" r=".7" fill="#2F6BFF" />
-            <circle cx="8" cy="7" r=".7" fill="#2F6BFF" />
+            <path d="M3.500 9h17" stroke="#2A66FF" strokeWidth="1.200" />
+            <circle cx="6" cy="7" r=".7" fill="#2A66FF" />
+            <circle cx="8" cy="7" r=".7" fill="#2A66FF" />
             <rect x="5.500" y="11" width="7" height="6" rx="1" fill="#BFD3FF" />
-            <rect x="14" y="11" width="4.500" height="2" rx="1" fill="#2F6BFF" />
+            <rect x="14" y="11" width="4.500" height="2" rx="1" fill="#2A66FF" />
             <rect x="14" y="14.500" width="4.500" height="2.500" rx="1" fill="#8FB0FF" />
         </svg>
     );
@@ -25,7 +25,7 @@ export function ProjectTileMobile({ className = '' }) {
             <rect width="24" height="24" rx="7" fill="#1F4FD6" />
             <rect x="7.500" y="3.500" width="9" height="17" rx="2.600" fill="#fff" />
             <rect x="9" y="6" width="6" height="7" rx="1.500" fill="#BFD3FF" />
-            <rect x="9" y="14.500" width="6" height="1.500" rx=".75" fill="#2F6BFF" />
+            <rect x="9" y="14.500" width="6" height="1.500" rx=".75" fill="#2A66FF" />
             <rect x="9" y="17" width="3.500" height="1.200" rx=".6" fill="#8FB0FF" />
         </svg>
     );

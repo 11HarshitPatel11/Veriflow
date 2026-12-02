@@ -16,7 +16,7 @@ export function IllustratedAvatar1({ className = '', width = 40, height = 40, ..
                 </clipPath>
             </defs>
             <g clipPath={`url(#${clipId})`}>
-                <rect width="40" height="40" fill="#2F6BFF" />
+                <rect width="40" height="40" fill="#2A66FF" />
                 <path d="M11.500 17c-1-8 3-12 8.500-12s9.500 4 8.500 12l1.500 10c-3 2.500-6.500 3-10 3S13 29.500 10 27z" fill="#1B1F2A" />
                 <path d="M4 41c0-8 6.500-12.500 16-12.500S36 33 36 41z" fill="#121826" />
                 <rect x="17" y="23" width="6" height="7" rx="2" fill="#F1C7A5" />
@@ -74,7 +74,7 @@ export function IllustratedAvatar3({ className = '', width = 40, height = 40, ..
             </defs>
             <g clipPath={`url(#${clipId})`}>
                 <rect width="40" height="40" fill="#BFD3FF" />
-                <path d="M4 41c0-8 6.500-12.500 16-12.500S36 33 36 41z" fill="#2F6BFF" />
+                <path d="M4 41c0-8 6.500-12.500 16-12.500S36 33 36 41z" fill="#2A66FF" />
                 <rect x="17" y="23" width="6" height="7" rx="2" fill="#E3AE88" />
                 <path d="M16.200 28.800 20 33.500l3.800-4.700z" fill="#E3AE88" />
                 <path d="M16.200 28.800 20 33.500 14.500 31zM23.800 28.800 20 33.500l5.500-2.500z" fill="#fff" />

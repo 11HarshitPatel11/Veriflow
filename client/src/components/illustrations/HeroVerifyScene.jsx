@@ -33,7 +33,7 @@ export function HeroVerifyScene({ className = '' }) {
                 </g>
                 <rect x="116" y="44" width="84" height="6.500" rx="3.200" fill="#121826" fillOpacity=".85" />
                 <rect x="116" y="56" width="56" height="5" rx="2.500" fill="#9AA7C0" fillOpacity=".75" />
-                <circle cx="236" cy="53" r="8" fill="#2F6BFF" />
+                <circle cx="236" cy="53" r="8" fill="#2A66FF" />
                 <path d="m232 53 3 3 5-5.500" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
 
                 <rect x="76" y="82" width="176" height="38" rx="11" fill="#fff" />
@@ -42,7 +42,7 @@ export function HeroVerifyScene({ className = '' }) {
                 </g>
                 <rect x="116" y="92" width="64" height="6.500" rx="3.200" fill="#121826" fillOpacity=".85" />
                 <rect x="116" y="104" width="70" height="5" rx="2.500" fill="#9AA7C0" fillOpacity=".75" />
-                <circle cx="236" cy="101" r="8" fill="#2F6BFF" />
+                <circle cx="236" cy="101" r="8" fill="#2A66FF" />
                 <path d="m232 101 3 3 5-5.500" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
 
                 <rect x="76" y="130" width="176" height="38" rx="11" fill="#fff" />
@@ -66,7 +66,7 @@ export function HeroVerifyScene({ className = '' }) {
 
             <g filter={`url(#${shadowId})`}>
                 <rect x="170" y="176" width="124" height="34" rx="17" fill="#121826" />
-                <circle cx="189" cy="193" r="10" fill="#2F6BFF" />
+                <circle cx="189" cy="193" r="10" fill="#2A66FF" />
                 <path d="m184 193.500 3.500 3.500 6.500-7" stroke="#fff" strokeWidth="2.200" strokeLinecap="round" strokeLinejoin="round" />
                 <rect x="206" y="188" width="72" height="6.500" rx="3.200" fill="#fff" />
                 <rect x="206" y="198" width="44" height="4" rx="2" fill="#8FB0FF" />

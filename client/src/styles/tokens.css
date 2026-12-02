@@ -28,7 +28,7 @@
   --color-frame-hover: #1C2640;
 
   /* Brand Tokens (--bl, --bd, --bt) */
-  --color-brand: #2F6BFF;
+  --color-brand: #2A66FF;
   --color-brand-dark: #1F4FD6;
   --color-brand-tint: #8FB0FF;
   --color-brand-text-dark: #A9C2FF;
@@ -64,14 +64,14 @@
 
   /* Segmented Control Tokens (--segb, --segon) */
   --seg-bg: #121826;
-  --seg-active-bg: #2F6BFF;
+  --seg-active-bg: #2A66FF;
 
   /* Active Navigation Indicator (--abg, --atx) */
-  --nav-active-pill: #2F6BFF;
+  --nav-active-pill: #2A66FF;
   --nav-active-text: #FFFFFF;
 
   /* Focus Ring */
-  --focus-ring-color: #2F6BFF;
+  --focus-ring-color: #2A66FF;
 
   /* Radii Scale */
   --radius-chip: 4px;
@@ -120,7 +120,7 @@
   --color-frame-hover: #1C2640;
 
   /* Brand Tokens */
-  --color-brand: #2F6BFF;
+  --color-brand: #2A66FF;
   --color-brand-dark: #1F4FD6;
   --color-brand-tint: #8FB0FF;
   --color-brand-text-dark: #1F4FD6;
@@ -163,7 +163,7 @@
   --nav-active-text: #121826;
 
   /* Focus Ring */
-  --focus-ring-color: #2F6BFF;
+  --focus-ring-color: #2A66FF;
 }
 
 /* ==========================================================================

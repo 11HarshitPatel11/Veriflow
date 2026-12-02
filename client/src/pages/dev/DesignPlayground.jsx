@@ -117,7 +117,7 @@ export function DesignPlayground() {
                         </div>
                         <div className="p-3 rounded-control bg-brand text-white text-center">
                             <div className="text-meta font-bold">Brand Blue</div>
-                            <div className="text-[11px] opacity-80 font-mono mt-1">#2F6BFF</div>
+                            <div className="text-[11px] opacity-80 font-mono mt-1">#2A66FF</div>
                         </div>
                         <div className="p-3 rounded-control bg-coral text-white text-center">
                             <div className="text-meta font-bold">Coral</div>

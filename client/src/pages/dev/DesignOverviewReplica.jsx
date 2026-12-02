@@ -105,8 +105,8 @@ const NEEDS_YOU = [
 
 const WORKLOAD_ROWS = [
     { name: 'Neha', avatarVariant: 3, widthPct: 100, label: '110%', colorHex: '#FF7A6B', over: true },
-    { name: 'Karan', avatarVariant: 2, widthPct: 92, label: '92%', colorHex: '#2F6BFF', over: false },
-    { name: 'Riya', avatarVariant: 1, widthPct: 70, label: '70%', colorHex: '#2F6BFF', over: false },
+    { name: 'Karan', avatarVariant: 2, widthPct: 92, label: '92%', colorHex: '#2A66FF', over: false },
+    { name: 'Riya', avatarVariant: 1, widthPct: 70, label: '70%', colorHex: '#2A66FF', over: false },
     { name: 'Aman', avatarVariant: 4, widthPct: 55, label: '55%', colorHex: '#8FB0FF', over: false },
 ];
 

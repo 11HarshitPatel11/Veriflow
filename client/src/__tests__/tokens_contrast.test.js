@@ -45,7 +45,7 @@ describe('Design Tokens Contrast Verification (WCAG AA >= 4.5:1)', () => {
             heroBtnBg: '#121826',
             heroBtnHover: '#0B101C',
             segBg: '#121826',
-            segOn: '#2F6BFF',
+            segOn: '#2A66FF',
         };
 
         it('ensures text-ink (#F2F5FB) has >= 4.5:1 contrast on all dark surfaces', () => {
@@ -88,10 +88,9 @@ describe('Design Tokens Contrast Verification (WCAG AA >= 4.5:1)', () => {
             expect(getContrastRatio('#FFFFFF', darkSurfaces.navy2)).toBeGreaterThanOrEqual(4.5);
         });
 
-        it('ensures segmented control text has >= 4.5:1 contrast on segBg and segOn (4.50:1 rounded for exact ref #2F6BFF)', () => {
+        it('ensures segmented control text and brand #2A66FF have >= 4.5:1 contrast (~4.73:1)', () => {
             expect(getContrastRatio('#9AA7C0', darkSurfaces.segBg)).toBeGreaterThanOrEqual(4.5);
-            // Reference --segon/--bl is #2F6BFF with #FFFFFF text = 4.4988:1 (4.50:1 rounded)
-            expect(Number(getContrastRatio('#FFFFFF', darkSurfaces.segOn).toFixed(2))).toBeGreaterThanOrEqual(4.5);
+            expect(getContrastRatio('#FFFFFF', darkSurfaces.segOn)).toBeGreaterThanOrEqual(4.5);
         });
 
         it('ensures radar island text (#FFFFFF, #AEB8CF) has >= 4.5:1 contrast on radar bg (#0E1320)', () => {

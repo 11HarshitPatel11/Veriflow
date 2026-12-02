@@ -28,13 +28,13 @@ Veriflow ("Veri" + "flow") uses an accessible, strict design system based on an 
 | `line` | `--color-line` | `#E3E9F4` | Soft light borders and dividers |
 | `ink` | `--color-ink` | `#121826` | Deep charcoal primary text |
 | `muted` | `--color-muted` | `#5B667D` | Secondary text (contrast $\ge$ 4.5:1 on white) |
-| `radar-bg` | `--color-radar-bg` | `#F5F8FF` | Light tint inset background |
+| `radar-bg` | `--color-radar-bg` | `#121826` | Dark inset island background for radar visualization |
 | `hover` | `--color-hover` | `#F5F8FF` | Soft light blue hover highlight |
 
 ### Brand & Status Tokens (Both Themes)
 | Token Name | CSS Variable | Hex / Value | Usage |
 |---|---|---|---|
-| `brand-blue` | `--color-brand` | `#2F6BFF` | Primary action buttons, active states, key branding |
+| `brand-blue` | `--color-brand` | `#2A66FF` | Primary action buttons, active states, key branding |
 | `brand-blue-dark` | `--color-brand-dark` | `#1F4FD6` | Button hover and pressed active states, light theme text |
 | `brand-blue-tint` | `--color-brand-tint` | `#8FB0FF` | Wordmark accent ("flow"), decorative highlights |
 | `brand-blue-text-dark` | `--color-brand-text-dark` | `#A9C2FF` | Small blue text on dark backgrounds ($\ge$ 4.5:1 contrast) |

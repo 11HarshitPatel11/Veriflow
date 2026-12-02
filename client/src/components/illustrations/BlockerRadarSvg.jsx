@@ -36,7 +36,7 @@ export function BlockerRadarSvg({ className = '' }) {
                 strokeDasharray="6 4"
             />
 
-            <circle cx="200" cy="200" r="9" fill="#2F6BFF" stroke="#fff" strokeWidth="2" />
+            <circle cx="200" cy="200" r="9" fill="#2A66FF" stroke="#fff" strokeWidth="2" />
             <circle cx="90" cy="330" r="5" fill="#BFD3FF" />
             <circle cx="159" cy="87" r="5" fill="#BFD3FF" />
             <circle cx="40" cy="142" r="5" fill="#BFD3FF" />
