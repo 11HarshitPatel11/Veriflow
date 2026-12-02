@@ -35,11 +35,11 @@ export function ProgressBar({
                 aria-valuenow={clamped}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                className="w-full h-2 rounded-full bg-hover overflow-hidden"
+                className="w-full h-2 rounded-[4px] bg-track overflow-hidden"
             >
                 <div
                     style={{ width: `${clamped}%` }}
-                    className={`h-full rounded-full transition-all duration-entrance ease-veriflow ${colorClasses}`}
+                    className={`h-2 rounded-[4px] vf-grow ${colorClasses}`}
                 />
             </div>
         </div>

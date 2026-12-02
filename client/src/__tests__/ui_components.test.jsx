@@ -170,13 +170,13 @@ describe('UI Component Library Tests', () => {
     describe('Pills & Tints', () => {
         it('renders approval, blocked, and neutral variants with token classes', () => {
             const htmlAppr = renderToString(<Pill variant="approval">Approved</Pill>);
-            expect(htmlAppr).toContain('bg-[var(--pill-blue-bg)]');
+            expect(htmlAppr).toContain('bg-pill-blue-bg');
 
             const htmlBlocked = renderToString(<Pill variant="blocked">Blocked</Pill>);
-            expect(htmlBlocked).toContain('bg-[var(--pill-coral-bg)]');
+            expect(htmlBlocked).toContain('bg-pill-coral-bg');
 
             const htmlNeutral = renderToString(<Pill variant="neutral">Neutral</Pill>);
-            expect(htmlNeutral).toContain('bg-[var(--pill-neutral-bg)]');
+            expect(htmlNeutral).toContain('bg-pill-neutral-bg');
         });
     });
 });

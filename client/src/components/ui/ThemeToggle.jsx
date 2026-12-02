@@ -3,9 +3,8 @@ import { Sun, Moon } from 'lucide-react';
 import { useTheme } from '../../context/themeContextDef';
 
 /**
- * ThemeToggle component
- * Moon / Sun pill switch with 250ms thumb slide transition, full keyboard accessibility,
- * and high-contrast styling adhering to Veriflow design tokens.
+ * ThemeToggle component matching Veriflow reference `.tg`:
+ * 68x36 pill on navy frame, sliding 28px blue thumb (250ms ease-veriflow).
  *
  * @param {object} props
  * @param {string} [props.className]
@@ -25,44 +24,34 @@ export function ThemeToggle({ className = '' }) {
             type="button"
             role="switch"
             aria-checked={isDark}
-            aria-label="Toggle dark/light theme"
+            aria-label="Toggle light theme"
+            title="Toggle light theme"
             tabIndex={0}
             onClick={toggleTheme}
             onKeyDown={handleKeyDown}
             className={`
-                relative inline-flex items-center w-14 h-8 p-1 rounded-full
-                bg-card border border-line
-                hover:border-brand/50 active:scale-97
-                transition-all duration-toggle ease-veriflow
-                focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-frame
-                cursor-pointer select-none
+                relative inline-flex items-center justify-between w-[68px] h-[36px] px-[9px] rounded-[18px]
+                bg-navy-2 border border-navy-line text-white
+                hover:border-brand-tint
+                transition-colors duration-hover ease-veriflow
+                focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-frame
+                cursor-pointer select-none shrink-0
                 ${className}
             `}
         >
-            {/* Visual icons in background */}
-            <div className="absolute inset-0 px-1.5 flex items-center justify-between pointer-events-none text-muted">
-                <Moon className={`w-3.5 h-3.5 transition-opacity duration-hover ${isDark ? 'opacity-100 text-brand-tint' : 'opacity-40'}`} strokeWidth={1.75} />
-                <Sun className={`w-3.5 h-3.5 transition-opacity duration-hover ${!isDark ? 'opacity-100 text-ink' : 'opacity-40'}`} strokeWidth={1.75} />
-            </div>
-
-            {/* 250ms Sliding Thumb */}
+            {/* 250ms Sliding Blue Thumb (left=3px in dark, +32px in light) */}
             <span
+                aria-hidden="true"
                 className={`
-                    relative z-10 w-6 h-6 rounded-full shadow-sm
-                    flex items-center justify-center
+                    absolute top-[3px] left-[3px] w-[28px] h-[28px] rounded-full bg-brand
                     transition-transform duration-toggle ease-veriflow
-                    ${isDark
-                        ? 'translate-x-0 bg-brand text-white shadow-brand/20'
-                        : 'translate-x-6 bg-white text-ink border border-line'
-                    }
+                    ${isDark ? 'translate-x-0' : 'translate-x-[32px]'}
                 `}
-            >
-                {isDark ? (
-                    <Moon className="w-3.5 h-3.5 text-white" strokeWidth={1.75} />
-                ) : (
-                    <Sun className="w-3.5 h-3.5 text-ink" strokeWidth={1.75} />
-                )}
-            </span>
+            />
+
+            {/* Icons rendered above thumb in crisp white */}
+            <Moon className="relative z-10 w-[15px] h-[15px] text-white shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <Sun className="relative z-10 w-[15px] h-[15px] text-white shrink-0" strokeWidth={1.75} aria-hidden="true" />
         </button>
     );
 }

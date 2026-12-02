@@ -39,39 +39,34 @@ export const Button = React.forwardRef(function Button(
 ) {
     const isDisabled = disabled || loading;
 
-    // Heights and paddings aligned to strict 8px grid
+    // Heights and paddings aligned to Veriflow reference
     const sizeClasses = {
-        sm: 'h-control-sm px-3 text-meta gap-1.5 rounded-control',
-        md: 'h-control-md px-4 text-body font-medium gap-2 rounded-control',
-        lg: 'h-control-lg px-5 text-body font-semibold gap-2.5 rounded-control',
-    }[size] || 'h-control-md px-4 text-body font-medium gap-2 rounded-control';
+        sm: 'h-[36px] px-4 text-[13px] font-bold gap-2 rounded-control',
+        md: 'h-[40px] px-4 text-body font-bold gap-2 rounded-control',
+        lg: 'h-[44px] px-[22px] text-[14px] font-bold gap-2 rounded-control',
+    }[size] || 'h-[36px] px-4 text-[13px] font-bold gap-2 rounded-control';
 
     // Variant color mappings from tokens
     const variantClasses = {
         primary: `
-            bg-brand text-white border border-transparent
-            hover:bg-brand-dark shadow-sm
-            active:bg-brand-dark
+            bg-brand text-white border border-brand
+            hover:bg-brand-dark hover:border-brand-dark hover:text-white
         `,
         secondary: `
-            bg-card text-ink border border-line
-            hover:bg-hover hover:border-line/80
-            active:bg-hover
+            bg-transparent text-ink border border-btn-border
+            hover:border-brand hover:text-btn-hover-text hover:bg-btn-hover-bg
         `,
         ghost: `
             bg-transparent text-muted border border-transparent
             hover:bg-hover hover:text-ink
-            active:bg-hover
         `,
         'hero-inverse': `
-            bg-white text-frame border border-transparent font-bold
-            hover:bg-white/90 shadow-sm
-            active:bg-white/80
+            bg-hero-btn-bg text-hero-btn-text border border-hero-btn-bg font-bold
+            hover:bg-hero-btn-hover-bg hover:border-hero-btn-hover-bg hover:text-hero-btn-text
         `,
         danger: `
-            bg-coral text-white border border-transparent
-            hover:opacity-90 shadow-sm
-            active:opacity-100
+            bg-coral text-white border border-coral
+            hover:opacity-90
         `,
     }[variant] || '';
 

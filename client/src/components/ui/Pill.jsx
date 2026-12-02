@@ -20,16 +20,16 @@ export function Pill({
     className = '',
 }) {
     const variantClasses = {
-        approval: 'bg-[var(--pill-blue-bg)] text-[var(--pill-blue-text)] border border-brand/20',
-        blocked: 'bg-[var(--pill-coral-bg)] text-[var(--pill-coral-text)] border border-coral/20',
-        neutral: 'bg-[var(--pill-neutral-bg)] text-[var(--pill-neutral-text)] border border-line',
-    }[variant] || 'bg-[var(--pill-neutral-bg)] text-[var(--pill-neutral-text)] border border-line';
+        approval: 'bg-pill-blue-bg text-pill-blue-text',
+        blocked: 'bg-pill-coral-bg text-pill-coral-text',
+        neutral: 'bg-pill-neutral-bg text-pill-neutral-text',
+    }[variant] || 'bg-pill-neutral-bg text-pill-neutral-text';
 
     return (
         <span
             className={`
-                inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-sm
-                text-eyebrow font-bold uppercase tracking-[0.12em] select-none shrink-0
+                inline-flex items-center justify-center gap-1.5 px-2 py-[3px] rounded-pill
+                text-[11px] font-bold uppercase tracking-[0.06em] leading-[1.45] select-none shrink-0
                 ${variantClasses}
                 ${className}
             `}

@@ -48,8 +48,8 @@ export function SegmentedControl({
             role="radiogroup"
             aria-label={ariaLabel}
             className={`
-                inline-flex items-center p-1 rounded-control
-                bg-card border border-line gap-1 select-none
+                inline-flex items-center p-1 rounded-row
+                bg-seg-bg select-none
                 ${className}
             `}
         >
@@ -66,13 +66,13 @@ export function SegmentedControl({
                         onClick={() => onChange?.(option.value)}
                         onKeyDown={(e) => handleKeyDown(e, idx)}
                         className={`
-                            relative inline-flex items-center justify-center gap-1.5 px-3 py-1.5
-                            text-meta font-semibold rounded-sm transition-all duration-toggle ease-veriflow
-                            focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 focus-visible:ring-offset-card
-                            active:scale-97 cursor-pointer
+                            relative inline-flex items-center justify-center gap-1.5 h-[36px] px-4
+                            text-[13px] font-bold rounded-seg transition-all duration-hover ease-veriflow
+                            focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-frame
+                            cursor-pointer
                             ${isSelected
-                                ? 'bg-[var(--nav-active-pill)] text-[var(--nav-active-text)] shadow-sm'
-                                : 'text-muted hover:text-ink hover:bg-hover'
+                                ? 'bg-seg-active-bg text-white'
+                                : 'bg-transparent text-muted hover:text-ink'
                             }
                         `}
                     >
