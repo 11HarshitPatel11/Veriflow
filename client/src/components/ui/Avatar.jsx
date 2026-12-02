@@ -5,11 +5,11 @@ import { getInitials } from './avatarUtils';
  * 4 Illustrated Default Avatars ported directly from docs/design/veriflow-overview-reference.html.
  * Uses unique clipPath IDs per instance so multiple SVGs on a page never conflict.
  */
-export function IllustratedAvatar1({ className = '', ...rest }) {
+export function IllustratedAvatar1({ className = '', width = 40, height = 40, ...rest }) {
     const uid = useId();
     const clipId = `av1-clip-${uid}`;
     return (
-        <svg viewBox="0 0 40 40" className={className} {...rest}>
+        <svg width={width} height={height} viewBox="0 0 40 40" className={className} {...rest}>
             <defs>
                 <clipPath id={clipId}>
                     <circle cx="20" cy="20" r="20" />
@@ -34,11 +34,11 @@ export function IllustratedAvatar1({ className = '', ...rest }) {
     );
 }
 
-export function IllustratedAvatar2({ className = '', ...rest }) {
+export function IllustratedAvatar2({ className = '', width = 40, height = 40, ...rest }) {
     const uid = useId();
     const clipId = `av2-clip-${uid}`;
     return (
-        <svg viewBox="0 0 40 40" className={className} {...rest}>
+        <svg width={width} height={height} viewBox="0 0 40 40" className={className} {...rest}>
             <defs>
                 <clipPath id={clipId}>
                     <circle cx="20" cy="20" r="20" />
@@ -62,11 +62,11 @@ export function IllustratedAvatar2({ className = '', ...rest }) {
     );
 }
 
-export function IllustratedAvatar3({ className = '', ...rest }) {
+export function IllustratedAvatar3({ className = '', width = 40, height = 40, ...rest }) {
     const uid = useId();
     const clipId = `av3-clip-${uid}`;
     return (
-        <svg viewBox="0 0 40 40" className={className} {...rest}>
+        <svg width={width} height={height} viewBox="0 0 40 40" className={className} {...rest}>
             <defs>
                 <clipPath id={clipId}>
                     <circle cx="20" cy="20" r="20" />
@@ -93,11 +93,11 @@ export function IllustratedAvatar3({ className = '', ...rest }) {
     );
 }
 
-export function IllustratedAvatar4({ className = '', ...rest }) {
+export function IllustratedAvatar4({ className = '', width = 40, height = 40, ...rest }) {
     const uid = useId();
     const clipId = `av4-clip-${uid}`;
     return (
-        <svg viewBox="0 0 40 40" className={className} {...rest}>
+        <svg width={width} height={height} viewBox="0 0 40 40" className={className} {...rest}>
             <defs>
                 <clipPath id={clipId}>
                     <circle cx="20" cy="20" r="20" />

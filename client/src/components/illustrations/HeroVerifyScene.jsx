@@ -28,8 +28,8 @@ export function HeroVerifyScene({ className = '' }) {
 
             <g filter={`url(#${shadowId})`}>
                 <rect x="76" y="34" width="176" height="38" rx="11" fill="#fff" />
-                <g transform="translate(86, 42) scale(0.55)">
-                    <IllustratedAvatar4 />
+                <g transform="translate(86, 42)">
+                    <IllustratedAvatar4 width={22} height={22} />
                 </g>
                 <rect x="116" y="44" width="84" height="6.500" rx="3.200" fill="#121826" fillOpacity=".85" />
                 <rect x="116" y="56" width="56" height="5" rx="2.500" fill="#9AA7C0" fillOpacity=".75" />
@@ -37,8 +37,8 @@ export function HeroVerifyScene({ className = '' }) {
                 <path d="m232 53 3 3 5-5.500" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
 
                 <rect x="76" y="82" width="176" height="38" rx="11" fill="#fff" />
-                <g transform="translate(86, 90) scale(0.55)">
-                    <IllustratedAvatar2 />
+                <g transform="translate(86, 90)">
+                    <IllustratedAvatar2 width={22} height={22} />
                 </g>
                 <rect x="116" y="92" width="64" height="6.500" rx="3.200" fill="#121826" fillOpacity=".85" />
                 <rect x="116" y="104" width="70" height="5" rx="2.500" fill="#9AA7C0" fillOpacity=".75" />
@@ -46,8 +46,8 @@ export function HeroVerifyScene({ className = '' }) {
                 <path d="m232 101 3 3 5-5.500" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
 
                 <rect x="76" y="130" width="176" height="38" rx="11" fill="#fff" />
-                <g transform="translate(86, 138) scale(0.55)">
-                    <IllustratedAvatar3 />
+                <g transform="translate(86, 138)">
+                    <IllustratedAvatar3 width={22} height={22} />
                 </g>
                 <rect x="116" y="140" width="92" height="6.500" rx="3.200" fill="#121826" fillOpacity=".85" />
                 <rect x="116" y="152" width="48" height="5" rx="2.500" fill="#9AA7C0" fillOpacity=".75" />
