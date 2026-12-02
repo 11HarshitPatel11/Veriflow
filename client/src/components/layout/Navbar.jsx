@@ -17,7 +17,7 @@ import useActiveOrg from '../../hooks/useActiveOrg';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { Avatar } from '../ui/Avatar';
 
-export const Navbar = () => {
+export const Navbar = ({ onOpenPalette }) => {
     const { user, logout } = useAuthStore();
     const { orgName } = useActiveOrg();
     const location = useLocation();
@@ -87,10 +87,6 @@ export const Navbar = () => {
                 setShowNotifications(false);
                 setShowUserMenu(false);
             }
-            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-                event.preventDefault();
-                navigate('/workflows');
-            }
         };
 
         document.addEventListener('mousedown', handleClickOutside);
@@ -125,7 +121,10 @@ export const Navbar = () => {
             <button
                 type="button"
                 aria-label="Open command palette"
-                onClick={() => navigate('/workflows')}
+                onClick={() => {
+                    if (onOpenPalette) onOpenPalette();
+                    else navigate('/workflows');
+                }}
                 className="ml-auto flex items-center gap-[10px] w-[320px] min-w-0 h-[40px] px-[12px] rounded-control bg-navy-2 border border-navy-line text-frame-muted font-sans cursor-pointer transition-colors duration-hover ease-veriflow hover:border-brand-tint hover:text-white max-[860px]:w-auto max-[860px]:flex-1 max-[860px]:ml-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-frame"
             >
                 <Search className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />

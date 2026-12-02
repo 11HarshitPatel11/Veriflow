@@ -1,5 +1,5 @@
-import React from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion as Motion, useReducedMotion } from 'framer-motion';
 import { Building2, LogOut } from 'lucide-react';
 import AppShellLayout from './AppShellLayout';
@@ -7,11 +7,68 @@ import Sidebar from './Sidebar';
 import Navbar from './Navbar';
 import MobileNav from './MobileNav';
 import useAuthStore from '../../store/authStore';
+import { NAVIGATION_CHORDS, isTypingTarget } from '../command-palette/commandRegistry';
+
+const CommandPalette = React.lazy(() => import('../command-palette/CommandPalette'));
 
 export const Layout = () => {
     const { user, logout } = useAuthStore();
     const location = useLocation();
+    const navigate = useNavigate();
     const shouldReduceMotion = useReducedMotion();
+    const [paletteOpen, setPaletteOpen] = useState(false);
+    const chordTimerRef = useRef(null);
+    const awaitingChordRef = useRef(false);
+
+    useEffect(() => {
+        const clearChord = () => {
+            awaitingChordRef.current = false;
+            if (chordTimerRef.current) {
+                clearTimeout(chordTimerRef.current);
+                chordTimerRef.current = null;
+            }
+        };
+
+        const handleKeyDown = (e) => {
+            // Ctrl/Cmd+K always toggles palette (except if modified further)
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                clearChord();
+                setPaletteOpen((prev) => !prev);
+                return;
+            }
+
+            // Skip chord shortcuts while typing inside form inputs or when palette/modifiers active
+            if (paletteOpen || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) {
+                clearChord();
+                return;
+            }
+
+            const key = e.key.toLowerCase();
+            if (awaitingChordRef.current) {
+                const target = NAVIGATION_CHORDS[key];
+                clearChord();
+                if (target) {
+                    e.preventDefault();
+                    navigate(target.path);
+                }
+                return;
+            }
+
+            if (key === 'g') {
+                awaitingChordRef.current = true;
+                chordTimerRef.current = setTimeout(() => {
+                    awaitingChordRef.current = false;
+                }, 900);
+            }
+        };
+
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            clearChord();
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [navigate, paletteOpen]);
 
     if (user && (!Array.isArray(user.organizations) || user.organizations.length === 0)) {
         return (
@@ -42,7 +99,7 @@ export const Layout = () => {
     return (
         <AppShellLayout
             sidebar={<Sidebar />}
-            topbar={<Navbar />}
+            topbar={<Navbar onOpenPalette={() => setPaletteOpen(true)} />}
             mobileNav={<MobileNav />}
         >
             <Motion.div
@@ -57,6 +114,12 @@ export const Layout = () => {
             >
                 <Outlet />
             </Motion.div>
+
+            {paletteOpen && (
+                <Suspense fallback={null}>
+                    <CommandPalette isOpen={paletteOpen} onClose={() => setPaletteOpen(false)} />
+                </Suspense>
+            )}
         </AppShellLayout>
     );
 };
