@@ -1,82 +1,255 @@
+import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import api from '../services/api';
-import { Clock, ShieldAlert, User, Activity } from 'lucide-react';
+import { Clock, Search } from 'lucide-react';
 import useActiveOrg from '../hooks/useActiveOrg';
+import {
+    Avatar,
+    Card,
+    EmptyState,
+    ErrorState,
+    Input,
+    Pill,
+    Select,
+    Skeleton,
+} from '../components/ui';
+
+const DATE_RANGE_OPTIONS = [
+    { value: 'all', label: 'All time' },
+    { value: '24h', label: 'Last 24 hours' },
+    { value: '7d', label: 'Last 7 days' },
+    { value: '30d', label: 'Last 30 days' },
+];
 
 const AuditLogs = () => {
     const { orgId, hasRole } = useActiveOrg();
     const canViewLogs = hasRole('ADMIN', 'HR');
 
-    const { data: logs, isLoading } = useQuery({
+    const [searchQuery, setSearchQuery] = useState('');
+    const [actionFilter, setActionFilter] = useState('ALL');
+    const [entityFilter, setEntityFilter] = useState('ALL');
+    const [dateWindow, setDateWindow] = useState('all');
+    const [nowMs, setNowMs] = useState(() => Date.now());
+
+    const {
+        data: logs = [],
+        isLoading,
+        isError,
+        refetch,
+    } = useQuery({
         queryKey: ['audit-logs', orgId],
         queryFn: async () => {
             const { data } = await api.get('/audit');
             return data;
         },
-        enabled: canViewLogs
+        enabled: canViewLogs,
     });
+
+    const actionOptions = useMemo(() => {
+        const actions = Array.from(new Set(logs.map((l) => l.action).filter(Boolean)));
+        return [
+            { value: 'ALL', label: 'All actions' },
+            ...actions.map((a) => ({ value: a, label: a.replace(/_/g, ' ') })),
+        ];
+    }, [logs]);
+
+    const entityOptions = useMemo(() => {
+        const entities = Array.from(new Set(logs.map((l) => l.entityType).filter(Boolean)));
+        return [
+            { value: 'ALL', label: 'All entities' },
+            ...entities.map((e) => ({ value: e, label: e })),
+        ];
+    }, [logs]);
+
+    const filteredLogs = useMemo(() => {
+        const cutoffMs =
+            dateWindow === '24h'
+                ? 24 * 60 * 60 * 1000
+                : dateWindow === '7d'
+                ? 7 * 24 * 60 * 60 * 1000
+                : dateWindow === '30d'
+                ? 30 * 24 * 60 * 60 * 1000
+                : 0;
+        const q = searchQuery.trim().toLowerCase();
+
+        return logs.filter((log) => {
+            if (actionFilter !== 'ALL' && log.action !== actionFilter) return false;
+            if (entityFilter !== 'ALL' && log.entityType !== entityFilter) return false;
+            if (cutoffMs > 0 && nowMs - new Date(log.createdAt).getTime() > cutoffMs) {
+                return false;
+            }
+            if (q) {
+                const actorName = (log.actorId?.name || 'System').toLowerCase();
+                const actionText = (log.action || '').toLowerCase();
+                const entityText = `${log.entityType || ''} ${log.entityId || ''}`.toLowerCase();
+                if (!actorName.includes(q) && !actionText.includes(q) && !entityText.includes(q)) {
+                    return false;
+                }
+            }
+            return true;
+        });
+    }, [logs, actionFilter, entityFilter, dateWindow, searchQuery, nowMs]);
 
     if (!canViewLogs) {
         return (
-            <div className="flex flex-col items-center justify-center h-[70vh] text-muted animate-fade-in">
-                <ShieldAlert className="w-20 h-20 mb-4 text-coral/50" />
-                <h2 className="text-2xl font-bold text-white mb-2">Access Denied</h2>
-                <p>Only ADMIN and HR roles can view organization audit logs.</p>
+            <div className="max-w-3xl mx-auto py-12 animate-fade-in">
+                <EmptyState
+                    variant="403"
+                    title="Access denied"
+                    description="Only ADMIN and HR roles can view organization audit logs."
+                />
             </div>
         );
     }
 
-    if (isLoading) return <div className="animate-pulse space-y-4">
-        {[1, 2, 3, 4, 5].map(i => <div key={i} className="h-24 glass rounded-2xl"></div>)}
-    </div>;
+    if (isLoading) {
+        return (
+            <div className="space-y-4">
+                <Skeleton variant="text" width="220px" />
+                <Skeleton variant="row" />
+                <Skeleton variant="row" />
+                <Skeleton variant="row" />
+                <Skeleton variant="row" />
+            </div>
+        );
+    }
+
+    if (isError) {
+        return (
+            <ErrorState
+                title="Could not load audit logs"
+                message="Unable to retrieve immutable audit records for this organization."
+                onRetry={refetch}
+            />
+        );
+    }
 
     return (
-        <div className="space-y-6 animate-fade-in">
+        <div className="space-y-6 animate-fade-in pb-12">
             <div>
-                <h1 className="text-3xl font-bold text-white">Audit Logs</h1>
-                <p className="text-muted mt-2">Immutable record of all system events and actions.</p>
+                <h1 className="text-[28px] sm:text-[34px] font-bold tracking-[-0.025em] text-ink leading-tight">
+                    Audit logs
+                </h1>
+                <p className="text-body text-muted mt-1">
+                    Immutable chronological record of workspace actions and role changes.
+                </p>
             </div>
 
-            <div className="glass-card">
-                <div className="space-y-4">
-                    {logs?.map((log) => (
-                        <div key={log._id} className="flex items-start gap-4 p-4 rounded-xl bg-white/5 border border-white/5 hover:border-white/10 transition-colors">
-                            <div className="w-10 h-10 rounded-xl bg-card flex items-center justify-center shrink-0">
-                                <Activity className="w-5 h-5 text-primary-400" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <div className="flex justify-between items-start gap-4">
-                                    <h4 className="font-semibold text-white truncate break-all">{log.action.replace(/_/g, ' ')}</h4>
-                                    <span className="text-xs text-muted flex items-center gap-1 shrink-0">
-                                        <Clock className="w-3 h-3" />
-                                        {new Date(log.createdAt).toLocaleString()}
-                                    </span>
-                                </div>
-                                <div className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-2 md:gap-4 text-sm text-muted">
-                                    <div className="flex items-center gap-2 truncate break-all">
-                                        <User className="w-4 h-4 shrink-0" />
-                                        <span>{log.actorId?.name || 'System'}</span>
-                                    </div>
-                                    <div className="truncate break-all">
-                                        <span className="font-semibold text-ink">Entity: </span>
-                                        {log.entityType} ({log.entityId.substring(0,8)}...)
-                                    </div>
-                                </div>
-                                {log.details && Object.keys(log.details).length > 0 && (
-                                    <pre className="mt-3 p-3 rounded-lg bg-frame/50 text-xs text-ink overflow-x-auto border border-white/5 max-w-full">
-                                        {JSON.stringify(log.details, null, 2)}
-                                    </pre>
-                                )}
-                            </div>
-                        </div>
-                    ))}
-                    {(!logs || logs.length === 0) && (
-                        <div className="text-center text-muted py-10">
-                            No logs found for this organization.
-                        </div>
-                    )}
+            {/* Filters Bar */}
+            <Card className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <Input
+                    aria-label="Search audit logs"
+                    placeholder="Filter by actor, action, ID..."
+                    leftIcon={<Search className="w-4 h-4" aria-hidden="true" />}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                <Select
+                    aria-label="Filter by action"
+                    value={actionFilter}
+                    options={actionOptions}
+                    onChange={(e) => setActionFilter(e.target.value)}
+                />
+                <Select
+                    aria-label="Filter by entity"
+                    value={entityFilter}
+                    options={entityOptions}
+                    onChange={(e) => setEntityFilter(e.target.value)}
+                />
+                <Select
+                    aria-label="Filter by date range"
+                    value={dateWindow}
+                    options={DATE_RANGE_OPTIONS}
+                    onChange={(e) => {
+                        setNowMs(Date.now());
+                        setDateWindow(e.target.value);
+                    }}
+                />
+            </Card>
+
+            {filteredLogs.length === 0 ? (
+                <EmptyState
+                    variant="results"
+                    title="No audit events match"
+                    description="Try clearing your search query or expanding the date window."
+                    actionLabel={
+                        searchQuery || actionFilter !== 'ALL' || entityFilter !== 'ALL' || dateWindow !== 'all'
+                            ? 'Reset filters'
+                            : undefined
+                    }
+                    onAction={() => {
+                        setSearchQuery('');
+                        setActionFilter('ALL');
+                        setEntityFilter('ALL');
+                        setDateWindow('all');
+                    }}
+                />
+            ) : (
+                <div className="rounded-card border border-line bg-card overflow-hidden">
+                    <div className="max-h-[640px] overflow-auto">
+                        <table className="w-full text-left border-collapse min-w-[720px]">
+                            <thead className="sticky top-0 z-10 bg-card border-b border-line text-[11px] uppercase tracking-wider text-muted font-semibold">
+                                <tr>
+                                    <th scope="col" className="px-4 py-3">Action</th>
+                                    <th scope="col" className="px-4 py-3">Actor</th>
+                                    <th scope="col" className="px-4 py-3">Entity</th>
+                                    <th scope="col" className="px-4 py-3">Details</th>
+                                    <th scope="col" className="px-4 py-3 text-right">Timestamp</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-line text-sm">
+                                {filteredLogs.map((log) => (
+                                    <tr key={log._id} className="hover:bg-hover/60 transition-colors align-top">
+                                        <td className="px-4 py-3 whitespace-nowrap">
+                                            <Pill
+                                                variant={
+                                                    log.action?.includes('REJECT') ||
+                                                    log.action?.includes('DELETE') ||
+                                                    log.action?.includes('REVOKE')
+                                                        ? 'blocked'
+                                                        : 'approval'
+                                                }
+                                            >
+                                                {log.action.replace(/_/g, ' ')}
+                                            </Pill>
+                                        </td>
+                                        <td className="px-4 py-3 whitespace-nowrap">
+                                            <div className="flex items-center gap-2">
+                                                <Avatar
+                                                    userId={log.actorId?._id}
+                                                    name={log.actorId?.name || 'System'}
+                                                    size="xs"
+                                                />
+                                                <span className="font-medium text-ink">
+                                                    {log.actorId?.name || 'System'}
+                                                </span>
+                                            </div>
+                                        </td>
+                                        <td className="px-4 py-3 whitespace-nowrap text-muted font-mono text-xs">
+                                            {log.entityType} · {log.entityId?.slice(0, 8)}
+                                        </td>
+                                        <td className="px-4 py-3 max-w-xs">
+                                            {log.details && Object.keys(log.details).length > 0 ? (
+                                                <code className="block truncate text-xs text-muted bg-hover px-2 py-1 rounded">
+                                                    {JSON.stringify(log.details)}
+                                                </code>
+                                            ) : (
+                                                <span className="text-xs text-muted">—</span>
+                                            )}
+                                        </td>
+                                        <td className="px-4 py-3 whitespace-nowrap text-right text-xs text-muted">
+                                            <span className="inline-flex items-center gap-1">
+                                                <Clock className="w-3 h-3" aria-hidden="true" />
+                                                {new Date(log.createdAt).toLocaleString()}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-            </div>
+            )}
         </div>
     );
 };

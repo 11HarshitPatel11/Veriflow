@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Building2, CheckCircle, XCircle, LogIn, UserPlus, GitBranch, Shield, ArrowRight } from 'lucide-react';
+import { Building2, XCircle, LogIn, UserPlus, Shield, ArrowRight } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
+import AuthSplitLayout from '../components/auth/AuthSplitLayout';
 import LoadingButton from '../components/common/LoadingButton';
+import { Pill, Skeleton } from '../components/ui';
 
 export const Join = () => {
     const [searchParams] = useSearchParams();
@@ -94,32 +96,36 @@ export const Join = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-frame flex flex-col items-center justify-center p-4">
-                <div className="w-12 h-12 border-3 border-primary-500/30 border-t-primary-500 rounded-full animate-spin mb-4" />
-                <p className="text-muted text-sm">Validating invitation...</p>
-            </div>
+            <AuthSplitLayout>
+                <div className="bg-card border border-line rounded-card p-6 sm:p-8 shadow-sm space-y-4">
+                    <Skeleton variant="text" width="60%" />
+                    <Skeleton variant="row" />
+                    <Skeleton variant="row" />
+                    <p className="text-muted text-xs text-center pt-2">Validating invitation...</p>
+                </div>
+            </AuthSplitLayout>
         );
     }
 
     if (error) {
         return (
-            <div className="min-h-screen bg-frame flex flex-col items-center justify-center p-6 relative overflow-hidden">
-                <div className="glass-card max-w-md w-full text-center space-y-6 animate-slide-up">
-                    <div className="w-16 h-16 bg-pill-coral-bg border border-coral/20 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-coral/10">
-                        <XCircle className="w-8 h-8 text-coral" />
+            <AuthSplitLayout>
+                <div className="bg-card border border-line rounded-card p-6 sm:p-8 shadow-sm text-center space-y-5 animate-slide-up">
+                    <div className="w-14 h-14 bg-pill-coral-bg border border-coral/25 rounded-card flex items-center justify-center mx-auto">
+                        <XCircle className="w-7 h-7 text-coral" aria-hidden="true" />
                     </div>
                     <div>
-                        <h2 className="text-2xl font-bold text-white">Invalid Invitation</h2>
+                        <h1 className="text-2xl font-bold text-ink">Invalid invitation</h1>
                         <p className="text-muted text-sm mt-2">{error}</p>
                     </div>
                     <Link
                         to="/"
-                        className="inline-block bg-card hover:bg-hover text-white px-6 py-2.5 rounded-xl font-medium transition-colors border border-white/10 text-sm"
+                        className="inline-flex items-center justify-center w-full h-control-md bg-hover hover:bg-card text-ink px-5 rounded-btn font-semibold transition-colors border border-line text-sm"
                     >
                         Go to Home
                     </Link>
                 </div>
-            </div>
+            </AuthSplitLayout>
         );
     }
 
@@ -129,102 +135,90 @@ export const Join = () => {
     const isEmailMismatch = user && invitedEmail && user.email.toLowerCase() !== invitedEmail.toLowerCase();
 
     return (
-        <div className="min-h-screen bg-frame flex flex-col justify-center items-center p-6 relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-full h-full pointer-events-none">
-                <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-primary-600/20 rounded-full blur-[120px]" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-brand/20 rounded-full blur-[120px]" />
-            </div>
-
-            <div className="w-full max-w-md z-10 space-y-8">
-                <div className="text-center">
-                    <div className="inline-flex items-center justify-center p-3 rounded-2xl bg-gradient-to-br from-primary-400 to-primary-600 mb-4 group transition-transform hover:scale-105 duration-300 shadow-lg shadow-primary-500/20">
-                        <GitBranch className="text-white w-10 h-10" />
-                    </div>
-                    <h1 className="text-4xl font-bold text-white tracking-tight">Veriflow</h1>
+        <AuthSplitLayout>
+            <div className="bg-card border border-line rounded-card p-6 sm:p-8 shadow-sm text-center space-y-5 animate-slide-up">
+                <div className="w-14 h-14 bg-pill-blue-bg border border-brand/25 rounded-card flex items-center justify-center mx-auto">
+                    <Building2 className="w-7 h-7 text-pill-blue-text" aria-hidden="true" />
                 </div>
 
-                <div className="glass-card text-center space-y-6 animate-slide-up">
-                    <div className="w-16 h-16 bg-primary-500/10 border border-primary-500/20 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-primary-500/10">
-                        <Building2 className="w-8 h-8 text-primary-400" />
-                    </div>
+                <div className="space-y-2">
+                    <h1 className="text-2xl font-bold text-ink">Join {orgName}</h1>
+                    <p className="text-muted text-sm flex items-center justify-center gap-2 flex-wrap">
+                        <span>You have been invited as</span>
+                        <Pill variant="approval">{role}</Pill>
+                    </p>
+                </div>
 
-                    <div>
-                        <h2 className="text-2xl font-bold text-white">Join {orgName}</h2>
-                        <p className="text-muted text-sm mt-2">
-                            You have been invited to join as{' '}
-                            <span className="text-primary-400 font-semibold px-2 py-0.5 rounded-md bg-primary-500/10 border border-primary-500/20">
-                                {role}
-                            </span>
+                {isEmailMismatch && (
+                    <div
+                        role="alert"
+                        aria-live="polite"
+                        className="p-4 rounded-row bg-pill-coral-bg border border-coral/30 text-pill-coral-text text-xs text-left space-y-2"
+                    >
+                        <p className="font-semibold flex items-center gap-1.5">
+                            <Shield className="w-4 h-4 text-coral" aria-hidden="true" /> Account mismatch
                         </p>
+                        <p>
+                            This invite was issued to <strong className="text-ink">{invitedEmail}</strong>, but you are currently signed in as <strong className="text-ink">{user.email}</strong>.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={handleSwitchAccount}
+                            className="text-pill-blue-text hover:underline font-semibold mt-1 block"
+                        >
+                            Switch to invited account
+                        </button>
                     </div>
+                )}
 
-                    {isEmailMismatch && (
-                        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs text-left space-y-2">
-                            <p className="font-semibold flex items-center gap-1.5">
-                                <Shield className="w-4 h-4 text-amber-400" /> Account mismatch
-                            </p>
-                            <p>
-                                This invite was issued to <strong className="text-white">{invitedEmail}</strong>, but you are currently signed in as <strong className="text-white">{user.email}</strong>.
-                            </p>
+                {!authToken ? (
+                    <div className="space-y-3 pt-2">
+                        <p className="text-xs text-muted">
+                            Sign in or create an account with <strong className="text-ink">{invitedEmail}</strong> to accept.
+                        </p>
+                        <div className="grid grid-cols-2 gap-3">
                             <button
                                 type="button"
-                                onClick={handleSwitchAccount}
-                                className="text-amber-400 hover:text-amber-300 font-medium underline mt-1 block"
+                                onClick={() => {
+                                    localStorage.setItem('pendingInviteToken', token);
+                                    navigate('/login');
+                                }}
+                                className="h-control-md px-4 rounded-btn bg-brand hover:bg-brand-dark text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2"
                             >
-                                Switch to invited account
+                                <LogIn className="w-4 h-4" aria-hidden="true" />
+                                Sign in
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    localStorage.setItem('pendingInviteToken', token);
+                                    navigate('/register');
+                                }}
+                                className="h-control-md px-4 rounded-btn bg-card hover:bg-hover text-ink font-semibold text-sm transition-colors flex items-center justify-center gap-2 border border-line"
+                            >
+                                <UserPlus className="w-4 h-4" aria-hidden="true" />
+                                Sign up
                             </button>
                         </div>
-                    )}
-
-                    {!authToken ? (
-                        <div className="space-y-3 pt-2">
-                            <p className="text-xs text-muted">
-                                Please sign in or create an account with <strong className="text-white">{invitedEmail}</strong> to accept.
-                            </p>
-                            <div className="grid grid-cols-2 gap-3">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        localStorage.setItem('pendingInviteToken', token);
-                                        navigate('/login');
-                                    }}
-                                    className="py-3 px-4 rounded-xl bg-primary-500 hover:bg-primary-600 text-white font-semibold text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-primary-500/20"
-                                >
-                                    <LogIn className="w-4 h-4" />
-                                    Sign In
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        localStorage.setItem('pendingInviteToken', token);
-                                        navigate('/register');
-                                    }}
-                                    className="py-3 px-4 rounded-xl bg-card hover:bg-hover text-ink font-semibold text-sm transition-all flex items-center justify-center gap-2 border border-white/10"
-                                >
-                                    <UserPlus className="w-4 h-4" />
-                                    Sign Up
-                                </button>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="pt-2">
-                            <LoadingButton
-                                type="button"
-                                variant="primary"
-                                loading={accepting}
-                                loadingText="Joining..."
-                                disabled={isEmailMismatch}
-                                icon={ArrowRight}
-                                onClick={handleAccept}
-                                className="w-full"
-                            >
-                                Accept & Join Workspace
-                            </LoadingButton>
-                        </div>
-                    )}
-                </div>
+                    </div>
+                ) : (
+                    <div className="pt-2">
+                        <LoadingButton
+                            type="button"
+                            variant="primary"
+                            loading={accepting}
+                            loadingText="Joining..."
+                            disabled={isEmailMismatch}
+                            icon={ArrowRight}
+                            onClick={handleAccept}
+                            className="w-full"
+                        >
+                            Accept &amp; join workspace
+                        </LoadingButton>
+                    </div>
+                )}
             </div>
-        </div>
+        </AuthSplitLayout>
     );
 };
 

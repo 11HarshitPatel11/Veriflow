@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
-import { CheckCircle2, XCircle, ArrowRight, RefreshCw, Mail } from 'lucide-react';
+import { CheckCircle2, XCircle, ArrowRight, RefreshCw } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
+import AuthSplitLayout from '../components/auth/AuthSplitLayout';
 import LoadingButton from '../components/common/LoadingButton';
 
 export const VerifyEmail = () => {
@@ -19,7 +20,6 @@ export const VerifyEmail = () => {
     const [token] = useState(() => rawToken);
 
     useEffect(() => {
-        // Strip token from the URL immediately so it is not leaked via history/referrer
         if (window.location.search) {
             window.history.replaceState({}, document.title, window.location.pathname);
         }
@@ -38,7 +38,6 @@ export const VerifyEmail = () => {
                 if (isMounted) {
                     setStatus('success');
                     toast.success('Email verified successfully!');
-                    // Refresh auth state to rehydrate emailVerifiedAt
                     await checkAuth();
                 }
             } catch (err) {
@@ -89,85 +88,78 @@ export const VerifyEmail = () => {
     };
 
     return (
-        <div className="min-h-screen bg-frame flex flex-col justify-center items-center p-6 relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-full h-full pointer-events-none">
-                <div className="absolute top-[-10%] right-[-10%] w-[40%] h-[40%] bg-primary-600/20 rounded-full blur-[120px]" />
-                <div className="absolute bottom-[-10%] left-[-10%] w-[40%] h-[40%] bg-brand/20 rounded-full blur-[120px]" />
+        <AuthSplitLayout>
+            <div className="bg-card border border-line rounded-card p-6 sm:p-8 shadow-sm text-center space-y-6">
+                {status === 'verifying' && (
+                    <div className="py-6 space-y-4">
+                        <div className="w-10 h-10 border-2 border-brand/30 border-t-brand rounded-full animate-spin mx-auto" />
+                        <h1 className="text-xl font-bold text-ink">Verifying your email...</h1>
+                        <p className="text-muted text-sm">Please hold on while we secure your account.</p>
+                    </div>
+                )}
+
+                {status === 'success' && (
+                    <div className="space-y-6 animate-slide-up">
+                        <div className="w-14 h-14 bg-pill-blue-bg border border-brand/25 rounded-card flex items-center justify-center mx-auto">
+                            <CheckCircle2 className="w-7 h-7 text-pill-blue-text" aria-hidden="true" />
+                        </div>
+
+                        <div>
+                            <h1 className="text-2xl font-bold text-ink">Email verified</h1>
+                            <p className="text-muted text-sm mt-2">
+                                Your email address has been verified. You can now create workspaces and accept team invitations.
+                            </p>
+                        </div>
+
+                        <LoadingButton
+                            type="button"
+                            variant="primary"
+                            icon={ArrowRight}
+                            onClick={handleContinue}
+                            className="w-full"
+                        >
+                            Continue to Veriflow
+                        </LoadingButton>
+                    </div>
+                )}
+
+                {status === 'error' && (
+                    <div className="space-y-6 animate-slide-up">
+                        <div className="w-14 h-14 bg-pill-coral-bg border border-coral/25 rounded-card flex items-center justify-center mx-auto">
+                            <XCircle className="w-7 h-7 text-coral" aria-hidden="true" />
+                        </div>
+
+                        <div>
+                            <h1 className="text-2xl font-bold text-ink">Verification failed</h1>
+                            <p className="text-muted text-sm mt-2">{errorMessage}</p>
+                        </div>
+
+                        <div className="space-y-3">
+                            {user?.email ? (
+                                <LoadingButton
+                                    type="button"
+                                    variant="primary"
+                                    icon={RefreshCw}
+                                    loading={resending}
+                                    loadingText="Resending..."
+                                    onClick={handleResend}
+                                    className="w-full"
+                                >
+                                    Send new verification link
+                                </LoadingButton>
+                            ) : (
+                                <Link
+                                    to="/login"
+                                    className="w-full h-control-md inline-flex items-center justify-center bg-brand hover:bg-brand-dark text-white font-semibold rounded-btn transition-colors"
+                                >
+                                    Return to Sign in
+                                </Link>
+                            )}
+                        </div>
+                    </div>
+                )}
             </div>
-
-            <div className="w-full max-w-md z-10">
-                <div className="glass-card text-center space-y-6">
-                    {status === 'verifying' && (
-                        <div className="py-6 space-y-4">
-                            <div className="w-12 h-12 border-3 border-primary-500/30 border-t-primary-500 rounded-full animate-spin mx-auto" />
-                            <h2 className="text-xl font-bold text-white">Verifying your email...</h2>
-                            <p className="text-muted text-sm">Please hold on while we secure your account.</p>
-                        </div>
-                    )}
-
-                    {status === 'success' && (
-                        <div className="space-y-6 animate-slide-up">
-                            <div className="w-16 h-16 bg-pill-blue-bg border border-brand/20 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-brand/10">
-                                <CheckCircle2 className="w-8 h-8 text-pill-blue-text" />
-                            </div>
-
-                            <div>
-                                <h2 className="text-2xl font-bold text-white">Email verified!</h2>
-                                <p className="text-muted text-sm mt-2">
-                                    Your email address has been verified. You now have full access to create organizations and accept team invitations.
-                                </p>
-                            </div>
-
-                            <LoadingButton
-                                type="button"
-                                variant="primary"
-                                icon={ArrowRight}
-                                onClick={handleContinue}
-                                className="w-full"
-                            >
-                                Continue to Veriflow
-                            </LoadingButton>
-                        </div>
-                    )}
-
-                    {status === 'error' && (
-                        <div className="space-y-6 animate-slide-up">
-                            <div className="w-16 h-16 bg-pill-coral-bg border border-coral/20 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-coral/10">
-                                <XCircle className="w-8 h-8 text-coral" />
-                            </div>
-
-                            <div>
-                                <h2 className="text-2xl font-bold text-white">Verification Failed</h2>
-                                <p className="text-muted text-sm mt-2">{errorMessage}</p>
-                            </div>
-
-                            <div className="space-y-3">
-                                {user?.email ? (
-                                    <LoadingButton
-                                        type="button"
-                                        variant="primary"
-                                        icon={RefreshCw}
-                                        loading={resending}
-                                        loadingText="Resending..."
-                                        onClick={handleResend}
-                                        className="w-full"
-                                    >
-                                        Send new verification link
-                                    </LoadingButton>
-                                ) : (
-                                    <Link
-                                        to="/login"
-                                        className="w-full inline-block bg-primary-500 hover:bg-primary-600 text-white font-semibold py-3 rounded-xl transition-all"
-                                    >
-                                        Return to Sign In
-                                    </Link>
-                                )}
-                            </div>
-                        </div>
-                    )}
-                </div>
-            </div>
-        </div>
+        </AuthSplitLayout>
     );
 };
 

@@ -1,501 +1,796 @@
 import { useEffect, useRef, useState } from 'react';
-import { MessageSquare, Hash, Megaphone, Send, Users, User, Menu, X, MoreVertical } from 'lucide-react';
+import {
+    Hash,
+    Megaphone,
+    Send,
+    Users,
+    Menu,
+    X,
+    Plus,
+} from 'lucide-react';
+import { format } from 'date-fns';
+import { toast } from 'react-hot-toast';
 import useAuthStore from '../store/authStore';
 import useActiveOrg from '../hooks/useActiveOrg';
 import useCommunicationStore from '../store/communicationStore';
 import { initSocket, getSocket, disconnectSocket } from '../lib/socket';
-import { format } from 'date-fns';
+import {
+    Avatar,
+    Button,
+    EmptyState,
+    ErrorState,
+    Input,
+    Modal,
+    Pill,
+    Skeleton,
+} from '../components/ui';
 
 export default function Communication() {
     const { token, user } = useAuthStore();
     const { isAdmin } = useActiveOrg();
 
-    const { 
-        activeTab, setTab, activeItem, setActiveItem, 
-        channels, conversations, announcements, messages,
-        fetchChannels, fetchConversations, fetchAnnouncements, 
-        fetchMessages, fetchDMMessages, sendMessage, addMessage, createAnnouncement
+    const {
+        activeTab,
+        setTab,
+        activeItem,
+        setActiveItem,
+        channels,
+        conversations,
+        announcements,
+        messages,
+        unreadCounts,
+        loadingLists,
+        loadingMessages,
+        error,
+        fetchChannels,
+        fetchConversations,
+        fetchAnnouncements,
+        fetchMessages,
+        fetchDMMessages,
+        sendMessage,
+        addMessage,
+        createAnnouncement,
+        createChannel,
+        createConversation,
     } = useCommunicationStore();
 
     const [msgInput, setMsgInput] = useState('');
     const [sidebarOpen, setSidebarOpen] = useState(false);
+
+    // Modal state
     const [showNewChannel, setShowNewChannel] = useState(false);
     const [newChannelName, setNewChannelName] = useState('');
+    const [channelError, setChannelError] = useState('');
+    const [creatingChannel, setCreatingChannel] = useState(false);
+
     const [showNewDM, setShowNewDM] = useState(false);
     const [dmUserId, setDmUserId] = useState('');
+    const [dmError, setDmError] = useState('');
+    const [creatingDM, setCreatingDM] = useState(false);
+
     const [showNewAnnouncement, setShowNewAnnouncement] = useState(false);
     const [annTitle, setAnnTitle] = useState('');
     const [annContent, setAnnContent] = useState('');
-    const messagesEndRef = useRef(null);
+    const [annError, setAnnError] = useState('');
+    const [creatingAnn, setCreatingAnn] = useState(false);
 
-    // Initialize socket
+    const messagesEndRef = useRef(null);
+    const currentUserId = user?._id || user?.id;
+
     useEffect(() => {
         if (token) {
             const socket = initSocket(token);
             socket.on('new_channel_message', (msg) => {
-                if (useCommunicationStore.getState().activeTab === 'channels' && useCommunicationStore.getState().activeItem === msg.channelId) {
+                const state = useCommunicationStore.getState();
+                if (state.activeTab === 'channels' && state.activeItem === msg.channelId) {
                     addMessage(msg);
                 }
             });
             socket.on('new_direct_message', (msg) => {
-                if (useCommunicationStore.getState().activeTab === 'dm' && useCommunicationStore.getState().activeItem === msg.conversationId) {
+                const state = useCommunicationStore.getState();
+                if (state.activeTab === 'dm' && state.activeItem === msg.conversationId) {
                     addMessage(msg);
                 }
             });
-            // announcement socket etc
         }
         return () => disconnectSocket();
     }, [token, addMessage]);
 
-    // Fetch lists
     useEffect(() => {
         fetchChannels();
         fetchConversations();
         fetchAnnouncements();
     }, [fetchChannels, fetchConversations, fetchAnnouncements]);
 
-    // Fetch active item details
     useEffect(() => {
         if (activeItem) {
             if (activeTab === 'channels') {
                 fetchMessages(activeItem);
-                const socket = getSocket();
-                socket?.emit('join_channel', activeItem);
+                getSocket()?.emit('join_channel', activeItem);
             } else if (activeTab === 'dm') {
                 fetchDMMessages(activeItem);
-                const socket = getSocket();
-                socket?.emit('join_conversation', activeItem);
+                getSocket()?.emit('join_conversation', activeItem);
             }
         }
     }, [activeItem, activeTab, fetchMessages, fetchDMMessages]);
 
-    const scrollToBottom = () => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    };
-
     useEffect(() => {
-        scrollToBottom();
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
 
-    const handleSend = (e) => {
+    const handleSend = async (e) => {
         e.preventDefault();
         if (!msgInput.trim()) return;
-        sendMessage(msgInput.trim());
+        const text = msgInput.trim();
         setMsgInput('');
+        try {
+            await sendMessage(text);
+        } catch (err) {
+            setMsgInput(text);
+            toast.error(err.response?.data?.message || 'Failed to send message');
+        }
     };
 
-    const handleCreateChannel = async () => {
-        if (!newChannelName.trim()) return;
+    const handleCreateChannel = async (e) => {
+        e.preventDefault();
+        if (!newChannelName.trim()) {
+            setChannelError('Channel name is required');
+            return;
+        }
+        setCreatingChannel(true);
+        setChannelError('');
         try {
-            const channel = await useCommunicationStore.getState().createChannel(newChannelName, 'Team Channel', 'public');
+            const channel = await createChannel(newChannelName.trim(), 'Team Channel', 'public');
             setShowNewChannel(false);
             setNewChannelName('');
             setTab('channels');
             setActiveItem(channel._id);
-        } catch {
-            alert('Error creating channel');
+            toast.success(`#${channel.name} created`);
+        } catch (err) {
+            const msg = err.response?.data?.message || 'Error creating channel';
+            setChannelError(msg);
+            toast.error(msg);
+        } finally {
+            setCreatingChannel(false);
         }
     };
 
-    const handleCreateDM = async () => {
-        if (!dmUserId.trim()) return;
+    const handleCreateDM = async (e) => {
+        e.preventDefault();
+        if (!dmUserId.trim()) {
+            setDmError('User ID is required');
+            return;
+        }
+        setCreatingDM(true);
+        setDmError('');
         try {
-            const conv = await useCommunicationStore.getState().createConversation(dmUserId);
+            const conv = await createConversation(dmUserId.trim());
             setShowNewDM(false);
             setDmUserId('');
             setTab('dm');
             setActiveItem(conv._id);
-        } catch(e) {
-            alert('Error creating DM: ' + (e.response?.data?.message || 'Failed'));
+        } catch (err) {
+            const msg = err.response?.data?.message || 'Failed to start conversation';
+            setDmError(msg);
+            toast.error(msg);
+        } finally {
+            setCreatingDM(false);
         }
     };
 
-    const handleCreateAnnouncement = async () => {
-        if (!annTitle.trim() || !annContent.trim()) return;
+    const handleCreateAnnouncement = async (e) => {
+        e.preventDefault();
+        if (!annTitle.trim() || !annContent.trim()) {
+            setAnnError('Title and message content are required');
+            return;
+        }
+        setCreatingAnn(true);
+        setAnnError('');
         try {
-            await createAnnouncement(annTitle, annContent, 'normal');
+            await createAnnouncement(annTitle.trim(), annContent.trim(), 'normal');
             setShowNewAnnouncement(false);
             setAnnTitle('');
             setAnnContent('');
-        } catch {
-            alert('Error posting announcement');
+            toast.success('Announcement published');
+        } catch (err) {
+            const msg = err.response?.data?.message || 'Error posting announcement';
+            setAnnError(msg);
+            toast.error(msg);
+        } finally {
+            setCreatingAnn(false);
         }
     };
 
+    const retryAll = () => {
+        fetchChannels();
+        fetchConversations();
+        fetchAnnouncements();
+    };
+
+    const activeChannel = channels.find((c) => c._id === activeItem);
+    const activeConv = conversations.find((c) => c._id === activeItem);
+    const activeOtherUser = activeConv?.participants?.find((p) => p._id !== currentUserId);
+
     return (
-        <div className="flex h-[calc(100vh-4rem)] max-h-[100vh] bg-card overflow-hidden relative border-t border-line shadow-inner">
-            {/* Mobile Sidebar Overlay */}
-            {sidebarOpen && (
-                <div 
-                    className="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-sm"
-                    onClick={() => setSidebarOpen(false)}
-                />
-            )}
-
-            {/* Sidebar (Left) */}
-            <div className={`
-                fixed lg:static inset-y-0 left-0 z-50
-                w-72 bg-frame border-r border-line 
-                flex flex-col transform transition-transform duration-300 ease-in-out
-                ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
-            `}>
-                <div className="p-4 flex items-center justify-between border-b border-line">
-                    <h2 className="text-xl font-bold font-outfit text-white flex items-center gap-2">
-                        <MessageSquare className="w-5 h-5 text-primary-500" />
-                        Communications
-                    </h2>
-                    <button className="lg:hidden text-muted hover:text-white" onClick={() => setSidebarOpen(false)}>
-                        <X className="w-5 h-5" />
-                    </button>
+        <div className="space-y-4 animate-fade-in">
+            <div className="flex items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-[28px] sm:text-[34px] font-bold tracking-[-0.025em] text-ink leading-tight">
+                        Communication
+                    </h1>
+                    <p className="text-body text-muted mt-0.5">
+                        Channels, direct messages, and organization announcements.
+                    </p>
                 </div>
-
-                <div className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide py-4 space-y-6">
-                    {/* Annoucement Section */}
-                    <div className="px-3">
-                        <button 
-                            onClick={() => { setTab('announcements'); setSidebarOpen(false); }}
-                            className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all
-                            ${activeTab === 'announcements' ? 'bg-primary-500/10 text-primary-400' : 'text-ink hover:bg-card/50 hover:text-white'}`}
-                        >
-                            <Megaphone className="w-4 h-4" /> Announcements
-                            {announcements.length > 0 && (
-                                <span className="ml-auto bg-primary-500/20 text-primary-400 py-0.5 px-2 rounded-full text-xs">{announcements.length}</span>
-                            )}
-                        </button>
-                        {isAdmin && (
-                            <button onClick={() => setShowNewAnnouncement(true)} className="w-full mt-2 text-xs font-bold text-muted hover:text-white bg-card/50 py-1.5 rounded-lg border border-line/50 transition-colors">
-                                + Post Announcement
-                            </button>
-                        )}
-                    </div>
-
-                    {/* Channels List */}
-                    <div className="px-3">
-                        <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-2 px-3 flex justify-between items-center">
-                            Channels
-                            <button onClick={() => setShowNewChannel(true)} className="hover:text-primary-400 transition-colors">+</button>
-                        </h3>
-                        <div className="space-y-0.5">
-                            {channels.map(channel => (
-                                <button
-                                    key={channel._id}
-                                    onClick={() => { setTab('channels'); setActiveItem(channel._id); setSidebarOpen(false); }}
-                                    className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors
-                                        ${activeTab === 'channels' && activeItem === channel._id ? 'bg-primary-500 text-white shadow-lg shadow-primary-500/20' : 'text-ink hover:bg-card hover:text-white'}`}
-                                >
-                                    <Hash className="w-4 h-4 opacity-70" /> {channel.name}
-                                    {useCommunicationStore.getState().unreadCounts[channel._id] > 0 && (
-                                        <div className="ml-auto w-2 h-2 rounded-full bg-coral shadow-[0_0_8px_rgba(239,68,68,0.8)]"></div>
-                                    )}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* DMs List */}
-                    <div className="px-3">
-                        <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-2 px-3 flex justify-between items-center">
-                            Direct Messages
-                            <button onClick={() => setShowNewDM(true)} className="hover:text-primary-400 font-bold transition-colors">+</button>
-                        </h3>
-                        <div className="space-y-0.5">
-                            {conversations.map(conv => {
-                                const otherUser = conv.participants.find(p => p._id !== user.id);
-                                return (
-                                    <button
-                                        key={conv._id}
-                                        onClick={() => { setTab('dm'); setActiveItem(conv._id); setSidebarOpen(false); }}
-                                        className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors
-                                            ${activeTab === 'dm' && activeItem === conv._id ? 'bg-primary-500 text-white shadow-lg shadow-primary-500/20' : 'text-ink hover:bg-card hover:text-white'}`}
-                                    >
-                                        <div className="relative">
-                                            {otherUser?.avatar ? (
-                                                <img src={otherUser.avatar} alt={otherUser.name} className="w-6 h-6 rounded-full object-cover" />
-                                            ) : (
-                                                <div className="w-6 h-6 rounded-full bg-hover flex items-center justify-center">
-                                                    <User className="w-3 h-3 text-ink" />
-                                                </div>
-                                            )}
-                                        </div>
-                                        <span className="truncate">{otherUser?.name || 'Unknown User'}</span>
-                                        {useCommunicationStore.getState().unreadCounts[conv._id] > 0 && (
-                                            <div className="ml-auto w-2 h-2 rounded-full bg-coral shadow-[0_0_8px_rgba(239,68,68,0.8)]"></div>
-                                        )}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    </div>
-                </div>
+                <button
+                    type="button"
+                    className="lg:hidden h-control-sm px-3 rounded-btn border border-line bg-card text-ink text-xs font-semibold inline-flex items-center gap-1.5"
+                    onClick={() => setSidebarOpen(true)}
+                >
+                    <Menu className="w-4 h-4" aria-hidden="true" />
+                    Channels
+                </button>
             </div>
 
-            {/* Main Content Area */}
-            <div className="flex-1 flex flex-col min-w-0 bg-card border-r border-line">
-                {/* Header */}
-                <header className="h-16 px-4 bg-card/80 backdrop-blur-md border-b border-line flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <button className="p-2 -ml-2 rounded-lg text-muted hover:text-white lg:hidden" onClick={() => setSidebarOpen(true)}>
-                            <Menu className="w-5 h-5" />
-                        </button>
-                        
-                        {activeTab === 'announcements' && (
-                            <div>
-                                <h1 className="text-lg font-bold text-white flex items-center gap-2">
-                                    <Megaphone className="w-5 h-5 text-primary-500" /> Official Announcements
-                                </h1>
-                            </div>
-                        )}
-                        {activeTab === 'channels' && activeItem && (
-                            <div>
-                                <h1 className="text-lg font-bold text-white flex items-center gap-1">
-                                    <Hash className="w-5 h-5 text-muted" /> 
-                                    {channels.find(c => c._id === activeItem)?.name}
-                                </h1>
-                                <p className="text-xs text-muted truncate">{channels.find(c => c._id === activeItem)?.description}</p>
-                            </div>
-                        )}
-                        {activeTab === 'dm' && activeItem && (
-                            <div className="flex items-center gap-3">
-                                {(() => {
-                                    const conv = conversations.find(c => c._id === activeItem);
-                                    if(conv) {
-                                         const otherUser = conv.participants.find(p => p._id !== user.id);
-                                         return (
-                                              <>
-                                                  {otherUser?.avatar ? (
-                                                      <img src={otherUser.avatar} alt="avatar" className="w-8 h-8 rounded-full border border-line" />
-                                                  ) : (
-                                                      <div className="w-8 h-8 rounded-full bg-card border border-line flex items-center justify-center">
-                                                          <User className="w-4 h-4 text-muted" />
-                                                      </div>
-                                                  )}
-                                                  <h1 className="text-lg font-bold text-white">{otherUser?.name}</h1>
-                                              </>
-                                         );
-                                    }
-                                })()}
-                            </div>
-                        )}
-                    </div>
-                    {/* Right action button */}
-                    <button className="p-2 text-muted hover:text-white hover:bg-card rounded-lg transition-colors hidden sm:block">
-                        <MoreVertical className="w-5 h-5" />
-                    </button>
-                </header>
+            <div className="flex h-[calc(100vh-220px)] min-h-[540px] rounded-card border border-line bg-card overflow-hidden relative">
+                {sidebarOpen && (
+                    <div
+                        className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+                        onClick={() => setSidebarOpen(false)}
+                    />
+                )}
 
-                {/* Messages / List feed */}
-                <div className="flex-1 overflow-y-auto p-4 sm:p-6 custom-scrollbar bg-card">
-                    
-                    {activeTab === 'announcements' ? (
-                        <div className="max-w-3xl mx-auto space-y-6">
-                            {announcements.map(ann => (
-                                <div key={ann._id} className="bg-frame p-6 rounded-2xl border border-line shadow-xl shadow-black/20">
-                                    <div className="flex justify-between items-start mb-4">
-                                        <div className="flex items-center gap-3">
-                                            <div className="flex flex-col">
-                                                <span className="text-white font-semibold text-lg">{ann.title}</span>
-                                                <span className="text-xs text-muted">
-                                                    Posted by {ann.createdBy.name} on {format(new Date(ann.createdAt), 'MMM d, h:mm a')}
+                {/* Left Channels & DMs Sidebar */}
+                <aside
+                    className={`fixed lg:static inset-y-0 left-0 z-50 w-72 bg-sheet border-r border-line flex flex-col transform transition-transform duration-200 ${
+                        sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+                    }`}
+                >
+                    <div className="h-14 px-4 flex items-center justify-between border-b border-line shrink-0">
+                        <span className="text-sm font-bold text-ink">Workspace rooms</span>
+                        <button
+                            type="button"
+                            className="lg:hidden p-1 text-muted hover:text-ink"
+                            aria-label="Close room sidebar"
+                            onClick={() => setSidebarOpen(false)}
+                        >
+                            <X className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto py-4 space-y-5 px-3">
+                        {/* Announcements */}
+                        <div className="space-y-2">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setTab('announcements');
+                                    setSidebarOpen(false);
+                                }}
+                                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-row text-sm font-semibold transition-colors ${
+                                    activeTab === 'announcements'
+                                        ? 'bg-pill-blue-bg text-pill-blue-text'
+                                        : 'text-ink hover:bg-hover'
+                                }`}
+                            >
+                                <Megaphone className="w-4 h-4" aria-hidden="true" />
+                                <span>Announcements</span>
+                                {announcements.length > 0 && (
+                                    <span className="ml-auto text-xs font-bold px-2 py-0.5 rounded-pill bg-hover text-ink">
+                                        {announcements.length}
+                                    </span>
+                                )}
+                            </button>
+
+                            {isAdmin && (
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    className="w-full"
+                                    leftIcon={<Plus className="w-3.5 h-3.5" />}
+                                    onClick={() => {
+                                        setAnnError('');
+                                        setShowNewAnnouncement(true);
+                                    }}
+                                >
+                                    Post announcement
+                                </Button>
+                            )}
+                        </div>
+
+                        {/* Channels */}
+                        <div>
+                            <div className="flex items-center justify-between px-3 mb-2">
+                                <span className="text-[11px] font-bold text-muted uppercase tracking-wider">
+                                    Channels
+                                </span>
+                                <button
+                                    type="button"
+                                    aria-label="Create channel"
+                                    onClick={() => {
+                                        setChannelError('');
+                                        setShowNewChannel(true);
+                                    }}
+                                    className="p-1 text-muted hover:text-ink rounded hover:bg-hover transition-colors"
+                                >
+                                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                            </div>
+
+                            {loadingLists ? (
+                                <div className="space-y-2 px-1">
+                                    <Skeleton variant="text" height="32px" />
+                                    <Skeleton variant="text" height="32px" />
+                                </div>
+                            ) : (
+                                <div className="space-y-1">
+                                    {channels.map((channel) => {
+                                        const isActive =
+                                            activeTab === 'channels' && activeItem === channel._id;
+                                        return (
+                                            <button
+                                                type="button"
+                                                key={channel._id}
+                                                onClick={() => {
+                                                    setTab('channels');
+                                                    setActiveItem(channel._id);
+                                                    setSidebarOpen(false);
+                                                }}
+                                                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-row text-sm font-medium transition-colors ${
+                                                    isActive
+                                                        ? 'bg-brand text-white'
+                                                        : 'text-ink hover:bg-hover'
+                                                }`}
+                                            >
+                                                <Hash className="w-4 h-4 opacity-75 shrink-0" aria-hidden="true" />
+                                                <span className="truncate">{channel.name}</span>
+                                                {unreadCounts[channel._id] > 0 && (
+                                                    <span className="ml-auto w-2 h-2 rounded-full bg-coral shrink-0" />
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                    {channels.length === 0 && (
+                                        <p className="text-xs text-muted px-3 py-1">No channels yet</p>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Direct Messages */}
+                        <div>
+                            <div className="flex items-center justify-between px-3 mb-2">
+                                <span className="text-[11px] font-bold text-muted uppercase tracking-wider">
+                                    Direct messages
+                                </span>
+                                <button
+                                    type="button"
+                                    aria-label="Start direct message"
+                                    onClick={() => {
+                                        setDmError('');
+                                        setShowNewDM(true);
+                                    }}
+                                    className="p-1 text-muted hover:text-ink rounded hover:bg-hover transition-colors"
+                                >
+                                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                            </div>
+
+                            <div className="space-y-1">
+                                {conversations.map((conv) => {
+                                    const otherUser = conv.participants.find(
+                                        (p) => p._id !== currentUserId
+                                    );
+                                    const isActive = activeTab === 'dm' && activeItem === conv._id;
+                                    return (
+                                        <button
+                                            type="button"
+                                            key={conv._id}
+                                            onClick={() => {
+                                                setTab('dm');
+                                                setActiveItem(conv._id);
+                                                setSidebarOpen(false);
+                                            }}
+                                            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-row text-sm font-medium transition-colors ${
+                                                isActive
+                                                    ? 'bg-brand text-white'
+                                                    : 'text-ink hover:bg-hover'
+                                            }`}
+                                        >
+                                            <Avatar
+                                                userId={otherUser?._id}
+                                                src={otherUser?.avatar}
+                                                name={otherUser?.name || 'User'}
+                                                size="xs"
+                                            />
+                                            <span className="truncate">
+                                                {otherUser?.name || 'Unknown User'}
+                                            </span>
+                                            {unreadCounts[conv._id] > 0 && (
+                                                <span className="ml-auto w-2 h-2 rounded-full bg-coral shrink-0" />
+                                            )}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+
+                {/* Main Thread Panel */}
+                <div className="flex-1 flex flex-col min-w-0 bg-card">
+                    <header className="h-14 px-4 border-b border-line flex items-center justify-between shrink-0 bg-card">
+                        <div className="flex items-center gap-3 min-w-0">
+                            {activeTab === 'announcements' && (
+                                <div className="flex items-center gap-2">
+                                    <Megaphone className="w-4 h-4 text-pill-blue-text" aria-hidden="true" />
+                                    <h2 className="text-base font-bold text-ink">
+                                        Official announcements
+                                    </h2>
+                                </div>
+                            )}
+                            {activeTab === 'channels' && activeChannel && (
+                                <div className="min-w-0">
+                                    <h2 className="text-base font-bold text-ink flex items-center gap-1.5">
+                                        <Hash className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+                                        <span className="truncate">{activeChannel.name}</span>
+                                    </h2>
+                                    {activeChannel.description && (
+                                        <p className="text-xs text-muted truncate">
+                                            {activeChannel.description}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+                            {activeTab === 'dm' && activeOtherUser && (
+                                <div className="flex items-center gap-2.5">
+                                    <Avatar
+                                        userId={activeOtherUser._id}
+                                        src={activeOtherUser.avatar}
+                                        name={activeOtherUser.name}
+                                        size="sm"
+                                    />
+                                    <h2 className="text-base font-bold text-ink truncate">
+                                        {activeOtherUser.name}
+                                    </h2>
+                                </div>
+                            )}
+                            {!activeItem && activeTab !== 'announcements' && (
+                                <h2 className="text-sm font-semibold text-muted">
+                                    Select a channel or conversation
+                                </h2>
+                            )}
+                        </div>
+                    </header>
+
+                    {/* Feed / Messages Body */}
+                    <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+                        {error ? (
+                            <ErrorState
+                                title="Unable to load messages"
+                                message={error}
+                                onRetry={retryAll}
+                            />
+                        ) : activeTab === 'announcements' ? (
+                            <div className="max-w-3xl mx-auto space-y-4">
+                                {announcements.length === 0 ? (
+                                    <EmptyState
+                                        variant="messages"
+                                        title="No announcements yet"
+                                        description="Organization-wide broadcasts from workspace admins will appear here."
+                                    />
+                                ) : (
+                                    announcements.map((ann) => (
+                                        <div
+                                            key={ann._id}
+                                            className="bg-hover/40 p-5 rounded-card border border-line space-y-3"
+                                        >
+                                            <div className="flex items-start justify-between gap-4">
+                                                <div>
+                                                    <h3 className="text-base font-bold text-ink">
+                                                        {ann.title}
+                                                    </h3>
+                                                    <p className="text-xs text-muted mt-0.5">
+                                                        Posted by {ann.createdBy?.name || 'Admin'} on{' '}
+                                                        {format(new Date(ann.createdAt), 'MMM d, h:mm a')}
+                                                    </p>
+                                                </div>
+                                                <div className="flex items-center gap-2 shrink-0">
+                                                    {ann.priority === 'urgent' && (
+                                                        <Pill variant="blocked">Urgent</Pill>
+                                                    )}
+                                                    {ann.isPinned && (
+                                                        <Pill variant="approval">Pinned</Pill>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            <div className="text-sm text-ink whitespace-pre-wrap leading-relaxed">
+                                                {ann.content}
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        ) : !activeItem ? (
+                            <div className="h-full flex items-center justify-center">
+                                <EmptyState
+                                    variant="messages"
+                                    title="Select a channel or chat"
+                                    description="Pick a workspace channel or direct message thread from the sidebar to collaborate."
+                                    className="border-none bg-transparent"
+                                />
+                            </div>
+                        ) : loadingMessages ? (
+                            <div className="space-y-3 max-w-3xl mx-auto">
+                                <Skeleton variant="row" />
+                                <Skeleton variant="row" />
+                                <Skeleton variant="row" />
+                            </div>
+                        ) : messages.length === 0 ? (
+                            <div className="h-full flex items-center justify-center">
+                                <EmptyState
+                                    variant="messages"
+                                    title="No messages yet"
+                                    description="Send the first message below to start the conversation."
+                                    className="border-none bg-transparent"
+                                />
+                            </div>
+                        ) : (
+                            <div className="flex flex-col gap-1 max-w-4xl mx-auto">
+                                {messages.map((msg, i) => {
+                                    const senderId = msg.senderId?._id;
+                                    const isMine = senderId === currentUserId;
+                                    const showAvatar =
+                                        i === 0 || messages[i - 1]?.senderId?._id !== senderId;
+
+                                    return (
+                                        <div
+                                            key={msg._id}
+                                            className={`flex ${isMine ? 'justify-end' : 'justify-start'} ${
+                                                showAvatar ? 'mt-4' : 'mt-0.5'
+                                            }`}
+                                        >
+                                            {!isMine && showAvatar && (
+                                                <div className="mr-2.5 shrink-0">
+                                                    <Avatar
+                                                        userId={senderId}
+                                                        src={msg.senderId?.avatar}
+                                                        name={msg.senderId?.name || 'User'}
+                                                        size="sm"
+                                                    />
+                                                </div>
+                                            )}
+                                            {!isMine && !showAvatar && (
+                                                <div className="w-8 mr-2.5 shrink-0" />
+                                            )}
+
+                                            <div
+                                                className={`flex flex-col max-w-[80%] sm:max-w-[70%] ${
+                                                    isMine ? 'items-end' : 'items-start'
+                                                }`}
+                                            >
+                                                {!isMine && showAvatar && (
+                                                    <span className="text-xs font-medium text-muted ml-1 mb-1">
+                                                        {msg.senderId?.name}
+                                                    </span>
+                                                )}
+                                                <div
+                                                    className={`px-3.5 py-2 text-sm leading-relaxed ${
+                                                        isMine
+                                                            ? 'bg-brand text-white rounded-card rounded-tr-sm'
+                                                            : 'bg-hover text-ink rounded-card rounded-tl-sm border border-line'
+                                                    }`}
+                                                >
+                                                    {msg.content}
+                                                </div>
+                                                <span className="text-[11px] text-muted mt-1 mx-1">
+                                                    {format(new Date(msg.createdAt), 'h:mm a')}
                                                 </span>
                                             </div>
                                         </div>
-                                        {ann.priority === 'urgent' && <span className="bg-pill-coral-bg text-coral text-xs px-2 py-1 rounded font-semibold uppercase">Urgent</span>}
-                                        {ann.isPinned && <span className="text-primary-500 text-xs px-2 py-1 border border-primary-500/30 rounded font-semibold uppercase">Pinned</span>}
-                                    </div>
-                                    <div className="text-ink whitespace-pre-wrap">{ann.content}</div>
-                                </div>
-                            ))}
-                            {announcements.length === 0 && (
-                                <div className="text-center py-20 text-muted">
-                                    <Megaphone className="w-12 h-12 mx-auto mb-4 opacity-20" />
-                                    <p>No official announcements yet.</p>
-                                </div>
-                            )}
-                        </div>
-                    ) : (!activeItem ? (
-                        <div className="h-full flex flex-col items-center justify-center text-muted">
-                            <MessageSquare className="w-16 h-16 mb-4 opacity-20" />
-                            <h2 className="text-xl font-medium text-ink">Select a communication</h2>
-                            <p className="mt-2 text-sm text-muted max-w-sm text-center">Join a channel or start a direct message to collaborate with your team.</p>
-                        </div>
-                    ) : (
-                        <div className="flex flex-col gap-1 max-w-5xl mx-auto">
-                            {messages.map((msg, i) => {
-                                const isMine = msg.senderId._id === (user._id || user.id);
-                                const showAvatar = i === 0 || messages[i - 1]?.senderId._id !== msg.senderId._id;
-                                
-                                return (
-                                    <div key={msg._id} className={`flex ${isMine ? 'justify-end' : 'justify-start'} ${showAvatar ? 'mt-4' : 'mt-0.5'}`}>
-                                        {!isMine && showAvatar && (
-                                            <div className="w-8 h-8 rounded-full bg-card text-muted flex items-center justify-center flex-shrink-0 mr-2 border border-line">
-                                                {msg.senderId.avatar ? <img src={msg.senderId.avatar} className="w-full h-full rounded-full object-cover" /> : <User className="w-4 h-4" />}
-                                            </div>
-                                        )}
-                                        {!isMine && !showAvatar && <div className="w-8 mr-2 flex-shrink-0"></div>}
+                                    );
+                                })}
+                                <div ref={messagesEndRef} className="h-2" />
+                            </div>
+                        )}
+                    </div>
 
-                                        <div className={`flex flex-col max-w-[80%] sm:max-w-[70%] ${isMine ? 'items-end' : 'items-start'}`}>
-                                            {!isMine && showAvatar && <span className="text-xs text-muted ml-1 mb-1">{msg.senderId.name}</span>}
-                                            <div className={`px-4 py-2 text-[15px] leading-relaxed shadow-sm
-                                                ${isMine 
-                                                    ? 'bg-primary-600 text-white rounded-2xl rounded-tr-sm' 
-                                                    : 'bg-card text-ink rounded-2xl rounded-tl-sm border border-line/50'
-                                                }`}
-                                            >
-                                                {msg.content}
-                                            </div>
-                                            <span className="text-[10px] text-muted mt-1 mx-1">
-                                                {format(new Date(msg.createdAt), 'h:mm a')}
-                                            </span>
-                                        </div>
-                                    </div>
-                                )
-                            })}
-                            <div ref={messagesEndRef} className="h-4" />
+                    {/* Composer */}
+                    {(activeTab === 'channels' || activeTab === 'dm') && activeItem && (
+                        <div className="p-3.5 bg-sheet border-t border-line shrink-0">
+                            <form
+                                onSubmit={handleSend}
+                                className="max-w-4xl mx-auto flex items-end gap-2.5 rounded-row bg-card border border-line px-3 py-2 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/25 transition-all"
+                            >
+                                <label htmlFor="comm-message-input" className="sr-only">
+                                    Message input
+                                </label>
+                                <textarea
+                                    id="comm-message-input"
+                                    value={msgInput}
+                                    onChange={(e) => setMsgInput(e.target.value)}
+                                    placeholder="Message... (Enter to send, Shift+Enter for new line)"
+                                    className="w-full max-h-28 min-h-[2.25rem] bg-transparent text-ink placeholder:text-muted focus:outline-none resize-none py-1.5 text-sm flex-1"
+                                    rows={1}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter' && !e.shiftKey) {
+                                            e.preventDefault();
+                                            handleSend(e);
+                                        }
+                                    }}
+                                />
+                                <button
+                                    type="submit"
+                                    disabled={!msgInput.trim()}
+                                    aria-label="Send message"
+                                    className="p-2 rounded-row bg-brand hover:bg-brand-dark text-white disabled:bg-hover disabled:text-muted shrink-0 transition-colors"
+                                >
+                                    <Send className="w-4 h-4" aria-hidden="true" />
+                                </button>
+                            </form>
                         </div>
-                    ))}
+                    )}
                 </div>
 
-                {/* Input Area */}
+                {/* Right Members Rail */}
                 {(activeTab === 'channels' || activeTab === 'dm') && activeItem && (
-                    <div className="p-4 bg-frame/80 backdrop-blur-xl border-t border-line mt-auto pl-safe pb-safe shadow-t-xl">
-                        <form onSubmit={handleSend} className="max-w-5xl mx-auto flex items-end gap-3 rounded-xl bg-card border border-line p-2 pl-4 focus-within:border-primary-500 focus-within:ring-1 focus-within:ring-primary-500 transition-all">
-                            <textarea
-                                value={msgInput}
-                                onChange={(e) => setMsgInput(e.target.value)}
-                                placeholder="Message..."
-                                className="w-full max-h-32 min-h-[2.5rem] bg-transparent text-ink placeholder:text-muted focus:outline-none resize-none py-2 text-[15px] scrollbar-hide flex-1"
-                                rows={1}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter' && !e.shiftKey) {
-                                        e.preventDefault();
-                                        handleSend(e);
-                                    }
-                                }}
-                            />
-                            <button
-                                type="submit"
-                                disabled={!msgInput.trim()}
-                                className="p-2.5 rounded-lg bg-primary-600 text-white disabled:bg-card disabled:text-muted flex-shrink-0 transition-colors shadow-lg shadow-primary-500/20 disabled:shadow-none hover:bg-primary-500"
-                            >
-                                <Send className="w-4 h-4" />
-                            </button>
-                        </form>
-                        <div className="text-center mt-2 text-[11px] text-muted max-w-5xl mx-auto">
-                            <strong>Shift + Enter</strong> to add a new line
+                    <aside className="hidden xl:block w-64 bg-sheet border-l border-line p-4 overflow-y-auto shrink-0">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-muted flex items-center gap-2 border-b border-line pb-3 mb-3">
+                            <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                            {activeTab === 'channels' ? 'Channel members' : 'Participants'}
+                        </h3>
+                        <div className="space-y-2.5">
+                            {(activeTab === 'channels'
+                                ? activeChannel?.members
+                                : activeConv?.participants
+                            )?.map((member) => (
+                                <div key={member._id} className="flex items-center gap-2.5 py-1">
+                                    <Avatar
+                                        userId={member._id}
+                                        src={member.avatar}
+                                        name={member.name || 'Member'}
+                                        size="xs"
+                                    />
+                                    <span className="text-sm text-ink truncate">
+                                        {member.name}
+                                        {member._id === currentUserId && ' (You)'}
+                                    </span>
+                                </div>
+                            ))}
                         </div>
-                    </div>
+                    </aside>
                 )}
             </div>
 
-            {/* Right Panel (Hidden on mobile) */}
-            {(activeTab === 'channels' || activeTab === 'dm') && activeItem && (
-                <div className="hidden xl:block w-72 bg-frame border-l border-line p-4 overflow-y-auto scrollbar-hide">
-                    {activeTab === 'channels' && (
-                        <div>
-                            <h3 className="font-semibold text-white flex items-center gap-2 border-b border-line pb-3 mb-4">
-                                <Users className="w-4 h-4 text-muted" /> Channel Members
-                            </h3>
-                            <div className="space-y-3">
-                                {channels.find(c => c._id === activeItem)?.members?.map(member => (
-                                    <div key={member._id} className="flex items-center gap-3 hover:bg-card p-2 rounded-lg transition-colors cursor-default">
-                                        <div className="w-8 h-8 rounded-full bg-card flex items-center justify-center border border-line overflow-hidden">
-                                            {member.avatar ? <img src={member.avatar} alt="avatar" className="w-full h-full object-cover" /> : <User className="w-4 h-4 text-muted" />}
-                                        </div>
-                                    <span className={`text-sm ${member._id === (user._id || user.id) ? 'text-muted' : 'text-ink'}`}>
-                                        {member.name} {member._id === (user._id || user.id) && '(You)'}
-                                        </span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-                    {activeTab === 'dm' && (
-                        <div>
-                            <h3 className="font-semibold text-white flex items-center gap-2 border-b border-line pb-3 mb-4">
-                                <Users className="w-4 h-4 text-muted" /> Chat Members
-                            </h3>
-                            <div className="space-y-3">
-                                {conversations.find(c => c._id === activeItem)?.participants?.map(member => (
-                                    <div key={member._id} className="flex items-center gap-3 hover:bg-card p-2 rounded-lg transition-colors cursor-default">
-                                        <div className="w-8 h-8 rounded-full bg-card flex items-center justify-center border border-line overflow-hidden">
-                                            {member.avatar ? <img src={member.avatar} alt="avatar" className="w-full h-full object-cover" /> : <User className="w-4 h-4 text-muted" />}
-                                        </div>
-                                    <span className={`text-sm ${member._id === (user._id || user.id) ? 'text-muted' : 'text-ink'}`}>
-                                        {member.name} {member._id === (user._id || user.id) && '(You)'}
-                                        </span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-                </div>
-            )}
-            {/* Modals */}
-            {showNewChannel && (
-                <div className="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4 backdrop-blur-sm">
-                    <div className="bg-card border border-line p-6 rounded-2xl w-full max-w-sm">
-                        <h3 className="text-lg font-bold text-white mb-4">Create Team Channel</h3>
-                        <input 
-                            type="text" 
-                            placeholder="Channel name (e.g. engineering)" 
-                            className="w-full bg-frame border border-line rounded-lg p-3 text-white mb-4 focus:ring-1 focus:ring-primary-500 outline-none"
-                            value={newChannelName}
-                            onChange={e => setNewChannelName(e.target.value)}
-                        />
-                        <div className="flex gap-3 justify-end mt-2">
-                            <button onClick={() => setShowNewChannel(false)} className="text-muted hover:text-white font-medium px-2">Cancel</button>
-                            <button onClick={handleCreateChannel} className="bg-primary-600 hover:bg-primary-500 text-white px-4 py-2 rounded-lg font-medium shadow-lg shadow-primary-500/20">Create Channel</button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            {/* New Channel Modal */}
+            <Modal
+                isOpen={showNewChannel}
+                onClose={() => setShowNewChannel(false)}
+                title="Create team channel"
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setShowNewChannel(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="new-channel-form"
+                            variant="primary"
+                            loading={creatingChannel}
+                        >
+                            Create channel
+                        </Button>
+                    </>
+                }
+            >
+                <form id="new-channel-form" onSubmit={handleCreateChannel} className="space-y-4">
+                    <Input
+                        id="new-channel-name"
+                        label="Channel name"
+                        placeholder="e.g. engineering"
+                        value={newChannelName}
+                        error={channelError}
+                        onChange={(e) => {
+                            setNewChannelName(e.target.value);
+                            if (channelError) setChannelError('');
+                        }}
+                    />
+                </form>
+            </Modal>
 
-            {showNewDM && (
-                <div className="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4 backdrop-blur-sm">
-                    <div className="bg-card border border-line p-6 rounded-2xl w-full max-w-sm">
-                        <h3 className="text-lg font-bold text-white mb-4">Start Direct Message</h3>
-                        <input 
-                            type="text" 
-                            placeholder="Enter exact User ID to invite..." 
-                            className="w-full bg-frame border border-line rounded-lg p-3 text-white mb-4 focus:ring-1 focus:ring-primary-500 outline-none font-mono text-sm"
-                            value={dmUserId}
-                            onChange={e => setDmUserId(e.target.value)}
-                        />
-                        <div className="text-xs text-muted mb-4 bg-frame/50 p-3 rounded-lg">
-                            Demo Tip: Find another user's ID from the Settings &gt; Roles Matrix table, or MongoDB shell.
-                        </div>
-                        <div className="flex gap-3 justify-end mt-2">
-                            <button onClick={() => setShowNewDM(false)} className="text-muted hover:text-white font-medium px-2">Cancel</button>
-                            <button onClick={handleCreateDM} className="bg-primary-600 hover:bg-primary-500 text-white px-4 py-2 rounded-lg font-medium shadow-lg shadow-primary-500/20">Start Chat</button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            {/* New DM Modal */}
+            <Modal
+                isOpen={showNewDM}
+                onClose={() => setShowNewDM(false)}
+                title="Start direct message"
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setShowNewDM(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="new-dm-form"
+                            variant="primary"
+                            loading={creatingDM}
+                        >
+                            Start chat
+                        </Button>
+                    </>
+                }
+            >
+                <form id="new-dm-form" onSubmit={handleCreateDM} className="space-y-3">
+                    <Input
+                        id="new-dm-userid"
+                        label="Teammate User ID"
+                        placeholder="Paste member ID..."
+                        value={dmUserId}
+                        error={dmError}
+                        onChange={(e) => {
+                            setDmUserId(e.target.value);
+                            if (dmError) setDmError('');
+                        }}
+                    />
+                </form>
+            </Modal>
 
-            {showNewAnnouncement && (
-                <div className="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4 backdrop-blur-sm">
-                    <div className="bg-card border border-line p-6 rounded-2xl w-full max-w-lg">
-                        <h3 className="text-lg font-bold text-white mb-4">Post Organization Announcement</h3>
-                        <input 
-                            type="text" 
-                            placeholder="Announcement Title" 
-                            className="w-full bg-frame border border-line rounded-lg p-3 text-white mb-4 focus:ring-1 focus:ring-primary-500 outline-none"
-                            value={annTitle}
-                            onChange={e => setAnnTitle(e.target.value)}
-                        />
-                        <textarea 
-                            placeholder="Write your official message..." 
-                            className="w-full bg-frame border border-line rounded-lg p-3 text-white mb-4 focus:ring-1 focus:ring-primary-500 outline-none min-h-[120px] resize-none"
+            {/* New Announcement Modal */}
+            <Modal
+                isOpen={showNewAnnouncement}
+                onClose={() => setShowNewAnnouncement(false)}
+                title="Post announcement"
+                maxWidth="max-w-lg"
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setShowNewAnnouncement(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="new-announcement-form"
+                            variant="primary"
+                            loading={creatingAnn}
+                        >
+                            Broadcast now
+                        </Button>
+                    </>
+                }
+            >
+                <form id="new-announcement-form" onSubmit={handleCreateAnnouncement} className="space-y-4">
+                    <Input
+                        id="ann-title"
+                        label="Title"
+                        placeholder="Announcement headline"
+                        value={annTitle}
+                        onChange={(e) => {
+                            setAnnTitle(e.target.value);
+                            if (annError) setAnnError('');
+                        }}
+                    />
+                    <div className="flex flex-col gap-1.5">
+                        <label htmlFor="ann-content" className="text-meta font-medium text-ink">
+                            Message
+                        </label>
+                        <textarea
+                            id="ann-content"
+                            rows={4}
                             value={annContent}
-                            onChange={e => setAnnContent(e.target.value)}
+                            onChange={(e) => {
+                                setAnnContent(e.target.value);
+                                if (annError) setAnnError('');
+                            }}
+                            placeholder="Write your official organization update..."
+                            className="w-full px-3.5 py-2.5 text-body rounded-row bg-card text-ink placeholder:text-muted border border-line focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
                         />
-                        <div className="flex gap-3 justify-end mt-2">
-                            <button onClick={() => setShowNewAnnouncement(false)} className="text-muted hover:text-white font-medium px-2">Cancel</button>
-                            <button onClick={handleCreateAnnouncement} className="bg-primary-600 hover:bg-primary-500 text-white px-4 py-2 rounded-lg font-medium shadow-lg shadow-primary-500/20">Broadcast Now</button>
-                        </div>
                     </div>
-                </div>
-            )}
+                    {annError && (
+                        <p role="alert" aria-live="polite" className="text-xs text-coral">
+                            {annError}
+                        </p>
+                    )}
+                </form>
+            </Modal>
         </div>
     );
 }

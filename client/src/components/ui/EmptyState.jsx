@@ -33,10 +33,14 @@ export function EmptyState({
     actionLabel,
     onAction,
     customIcon,
+    variant = 'default',
     className = '',
 }) {
     return (
-        <div className={`flex flex-col items-center justify-center text-center p-8 rounded-card border border-line bg-card/40 ${className}`}>
+        <div
+            data-empty-variant={variant}
+            className={`flex flex-col items-center justify-center text-center p-8 rounded-card border border-line bg-card/40 ${className}`}
+        >
             <div className="w-40 h-30 mb-4 flex items-center justify-center">
                 {customIcon || <EmptyIllustration className="w-full h-full" />}
             </div>

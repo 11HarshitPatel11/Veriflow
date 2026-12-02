@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Mail, ArrowLeft, CheckCircle2, GitBranch } from 'lucide-react';
+import { Mail, ArrowLeft, CheckCircle2 } from 'lucide-react';
 
 import api from '../services/api';
+import AuthSplitLayout from '../components/auth/AuthSplitLayout';
 import FormField from '../components/common/FormField';
 import LoadingButton from '../components/common/LoadingButton';
 
@@ -19,6 +20,7 @@ export const ForgotPassword = () => {
     const {
         register,
         handleSubmit,
+        setFocus,
         formState: { errors, isSubmitting },
     } = useForm({
         resolver: zodResolver(forgotPasswordSchema),
@@ -27,101 +29,92 @@ export const ForgotPassword = () => {
         },
     });
 
+    const onInvalid = (fieldErrors) => {
+        const firstKey = Object.keys(fieldErrors)[0];
+        if (firstKey) setFocus(firstKey);
+    };
+
     const onSubmit = async (values) => {
         try {
             await api.post('/auth/forgot-password', { email: values.email });
         } catch {
-            // Server always returns 200 generic response, ignore any transient error
+            // Server always returns generic success response
         } finally {
             setSubmitted(true);
         }
     };
 
     return (
-        <div className="min-h-screen bg-frame flex flex-col justify-center items-center p-6 relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-full h-full pointer-events-none">
-                <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-primary-600/20 rounded-full blur-[120px]" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-brand/20 rounded-full blur-[120px]" />
-            </div>
+        <AuthSplitLayout>
+            <div className="bg-card border border-line rounded-card p-6 sm:p-8 shadow-sm">
+                {submitted ? (
+                    <div className="text-center space-y-5 animate-slide-up" role="status" aria-live="polite">
+                        <div className="w-14 h-14 bg-pill-blue-bg border border-brand/25 rounded-card flex items-center justify-center mx-auto">
+                            <CheckCircle2 className="w-7 h-7 text-pill-blue-text" aria-hidden="true" />
+                        </div>
 
-            <div className="w-full max-w-md z-10 space-y-8">
-                <div className="text-center">
-                    <div className="inline-flex items-center justify-center p-3 rounded-2xl bg-gradient-to-br from-primary-400 to-primary-600 mb-4 group transition-transform hover:scale-105 duration-300 shadow-lg shadow-primary-500/20">
-                        <GitBranch className="text-white w-10 h-10" />
+                        <div>
+                            <h1 className="text-2xl font-bold text-ink mb-2">Check your inbox</h1>
+                            <p className="text-muted text-sm">
+                                If an account matches that email address, we have sent instructions to reset your password. The link expires in 30 minutes.
+                            </p>
+                        </div>
+
+                        <Link
+                            to="/login"
+                            className="inline-flex items-center justify-center gap-2 w-full h-control-md px-5 rounded-btn bg-hover hover:bg-card text-ink font-semibold text-body transition-colors border border-line"
+                        >
+                            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                            Return to Sign in
+                        </Link>
                     </div>
-                    <h1 className="text-4xl font-bold text-white tracking-tight">Veriflow</h1>
-                </div>
+                ) : (
+                    <div className="space-y-5">
+                        <div>
+                            <h1 className="text-2xl font-bold text-ink">Forgot password</h1>
+                            <p className="text-sm text-muted mt-1">
+                                Enter your registered email address and we will send you a secure reset link.
+                            </p>
+                        </div>
 
-                <div className="glass-card">
-                    {submitted ? (
-                        <div className="text-center space-y-6 animate-slide-up">
-                            <div className="w-16 h-16 bg-pill-blue-bg border border-brand/20 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-brand/10">
-                                <CheckCircle2 className="w-8 h-8 text-pill-blue-text" />
-                            </div>
+                        <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4" noValidate>
+                            <FormField label="Email address" id="forgot-email" error={errors.email} required>
+                                <div className="relative">
+                                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" aria-hidden="true" />
+                                    <input
+                                        {...register('email')}
+                                        id="forgot-email"
+                                        type="email"
+                                        autoComplete="email"
+                                        placeholder="name@company.com"
+                                        className="w-full h-control-md bg-card border border-line rounded-row pl-10 pr-4 text-body text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 transition-all"
+                                    />
+                                </div>
+                            </FormField>
 
-                            <div>
-                                <h2 className="text-2xl font-semibold text-white mb-2">Check your inbox</h2>
-                                <p className="text-muted text-sm">
-                                    If an account matches that email address, we have sent instructions to reset your password. The link expires in 30 minutes.
-                                </p>
-                            </div>
+                            <LoadingButton
+                                type="submit"
+                                loading={isSubmitting}
+                                loadingText="Sending reset link..."
+                                className="w-full"
+                            >
+                                Send reset link
+                            </LoadingButton>
+                        </form>
 
+                        <div className="text-center pt-2 border-t border-line">
                             <Link
                                 to="/login"
-                                className="inline-flex items-center justify-center gap-2 w-full py-3 px-6 rounded-xl bg-card hover:bg-hover text-ink font-semibold transition-all border border-white/10"
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-ink transition-colors pt-2"
                             >
-                                <ArrowLeft className="w-4 h-4" />
-                                Return to Sign In
+                                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                                Back to Sign in
                             </Link>
                         </div>
-                    ) : (
-                        <div className="space-y-6">
-                            <div>
-                                <h2 className="text-2xl font-semibold text-white mb-2">Forgot Password</h2>
-                                <p className="text-sm text-muted">
-                                    Enter your registered email address and we will send you a secure link to reset your password.
-                                </p>
-                            </div>
-
-                            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-                                <FormField label="Email address" id="forgot-email" error={errors.email} required>
-                                    <div className="relative">
-                                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted pointer-events-none" />
-                                        <input
-                                            {...register('email')}
-                                            id="forgot-email"
-                                            type="email"
-                                            autoComplete="email"
-                                            placeholder="name@company.com"
-                                            className="w-full bg-card border border-white/10 rounded-xl py-3 pl-11 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors"
-                                        />
-                                    </div>
-                                </FormField>
-
-                                <LoadingButton
-                                    type="submit"
-                                    loading={isSubmitting}
-                                    loadingText="Sending reset link..."
-                                    className="w-full"
-                                >
-                                    Send Reset Link
-                                </LoadingButton>
-                            </form>
-
-                            <div className="text-center pt-2">
-                                <Link
-                                    to="/login"
-                                    className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-white transition-colors"
-                                >
-                                    <ArrowLeft className="w-4 h-4" />
-                                    Back to Sign In
-                                </Link>
-                            </div>
-                        </div>
-                    )}
-                </div>
+                    </div>
+                )}
             </div>
-        </div>
+        </AuthSplitLayout>
     );
 };
 
