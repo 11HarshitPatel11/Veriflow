@@ -23,6 +23,7 @@ import {
     SegmentedControl,
     ThemeToggle,
 } from '../../components/ui';
+import { AppShellLayout } from '../../components/layout/AppShellLayout';
 import { VeriflowLogo } from '../../components/illustrations/VeriflowLogo';
 import { ProjectTile } from '../../components/illustrations/ProjectTiles';
 import { HeroVerifyScene } from '../../components/illustrations/HeroVerifyScene';
@@ -133,140 +134,142 @@ const RANGE_OPTIONS = [
 export function DesignOverviewReplica() {
     const [range, setRange] = useState('today');
 
-    return (
-        <div
-            data-testid="overview-replica-app"
-            className="grid grid-cols-[232px_minmax(0,1fr)] max-[860px]:grid-cols-[minmax(0,1fr)] min-h-screen min-[861px]:min-h-[1040px] bg-frame text-ink font-sans text-[14px] leading-[1.45] antialiased"
-        >
-            {/* Sidebar (.side) */}
-            <aside className="py-[22px] px-[14px] flex flex-col gap-[26px] text-frame-muted max-[860px]:hidden">
-                <div className="px-[8px]">
-                    <VeriflowLogo />
+    const sidebarContent = (
+        <aside className="py-[22px] px-[14px] flex flex-col gap-[26px] text-frame-muted max-[860px]:hidden">
+            <div className="px-[8px]">
+                <VeriflowLogo />
+            </div>
+
+            <button
+                type="button"
+                aria-label="Switch workspace"
+                className="flex items-center gap-[10px] p-[10px] border border-navy-line rounded-control bg-navy-2 text-white font-sans text-left cursor-pointer transition-colors duration-hover ease-veriflow hover:border-brand-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-frame"
+            >
+                <div className="w-[28px] h-[28px] rounded-[7px] bg-brand grid place-items-center font-bold text-white shrink-0">
+                    P
                 </div>
-
-                <button
-                    type="button"
-                    aria-label="Switch workspace"
-                    className="flex items-center gap-[10px] p-[10px] border border-navy-line rounded-control bg-navy-2 text-white font-sans text-left cursor-pointer transition-colors duration-hover ease-veriflow hover:border-brand-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-frame"
-                >
-                    <div className="w-[28px] h-[28px] rounded-[7px] bg-brand grid place-items-center font-bold text-white shrink-0">
-                        P
-                    </div>
-                    <div>
-                        <b className="block text-[14px] leading-[1.2] font-bold text-white">PixelCraft</b>
-                        <small className="text-frame-muted text-[12px]">Admin · 5 members</small>
-                    </div>
-                    <ChevronsUpDown className="w-[18px] h-[18px] ml-auto text-frame-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                </button>
-
-                <nav aria-label="Primary" className="flex flex-col gap-[2px]">
-                    {NAV_ITEMS.map((item) => {
-                        const NavIcon = item.icon;
-                        return (
-                            <a
-                                key={item.id}
-                                href={`#${item.id}`}
-                                onClick={(e) => e.preventDefault()}
-                                aria-current={item.active ? 'page' : undefined}
-                                className={`
-                                    flex items-center gap-[12px] h-[40px] px-[12px] rounded-control no-underline
-                                    transition-[background,color,transform] duration-hover ease-veriflow active:scale-[0.98]
-                                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-frame
-                                    ${item.active
-                                        ? 'bg-nav-active-pill text-nav-active-text font-bold'
-                                        : 'text-frame-muted font-medium hover:bg-navy-2 hover:text-white'
-                                    }
-                                `}
-                            >
-                                <NavIcon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                                <span>{item.label}</span>
-                                {item.badge !== undefined && (
-                                    <em
-                                        className={`ml-auto not-italic text-[12px] font-bold min-w-[20px] h-[20px] rounded-control grid place-items-center px-[6px] ${
-                                            item.active ? 'bg-white/30 text-white' : 'bg-brand text-white'
-                                        }`}
-                                    >
-                                        {item.badge}
-                                    </em>
-                                )}
-                            </a>
-                        );
-                    })}
-                </nav>
-
                 <div>
-                    <div className="text-[11px] font-bold tracking-[0.12em] uppercase text-frame-label px-[12px] pb-[8px]">
-                        Projects
-                    </div>
-                    <nav aria-label="Projects" className="flex flex-col gap-[2px]">
-                        {PROJECTS.map((proj) => (
-                            <a
-                                key={proj.id}
-                                href={`#project-${proj.id}`}
-                                onClick={(e) => e.preventDefault()}
-                                className="flex items-center gap-[12px] h-[40px] px-[12px] rounded-control text-frame-muted no-underline font-medium hover:bg-navy-2 hover:text-white active:scale-[0.98] transition-[background,color,transform] duration-hover ease-veriflow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-frame"
-                            >
-                                <ProjectTile index={proj.tileIndex} />
-                                <span>{proj.label}</span>
-                            </a>
-                        ))}
-                    </nav>
+                    <b className="block text-[14px] leading-[1.2] font-bold text-white">PixelCraft</b>
+                    <small className="text-frame-muted text-[12px]">Admin · 5 members</small>
                 </div>
-            </aside>
+                <ChevronsUpDown className="w-[18px] h-[18px] ml-auto text-frame-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            </button>
 
-            {/* Main Container (.main) */}
-            <div className="flex flex-col min-w-0 pr-[12px] pb-[12px] max-[860px]:p-0">
-                {/* Topbar (.chrome) */}
-                <header className="flex items-center gap-[14px] h-[64px] pl-[12px] pr-[8px] text-frame-muted max-[860px]:h-[56px] max-[860px]:px-[16px]">
-                    <div className="max-[860px]:hidden">
-                        PixelCraft / <b className="text-white font-bold">Overview</b>
-                    </div>
-
-                    <button
-                        type="button"
-                        aria-label="Open command palette"
-                        className="ml-auto flex items-center gap-[10px] w-[320px] h-[40px] px-[12px] rounded-control bg-navy-2 border border-navy-line text-frame-muted font-sans cursor-pointer transition-colors duration-hover ease-veriflow hover:border-brand-tint hover:text-white max-[860px]:w-auto max-[860px]:flex-1 max-[860px]:ml-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-frame"
-                    >
-                        <Search className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                        <span>Search or jump to…</span>
-                        <span className="ml-auto text-[11px] font-bold border border-navy-line rounded-chip px-[6px] py-[1px] text-white">
-                            Ctrl K
-                        </span>
-                    </button>
-
-                    <ThemeToggle />
-
-                    <Avatar
-                        illustratedVariant={1}
-                        alt="Riya, admin"
-                        size="md"
-                        className="border-2 border-navy-line"
-                    />
-                </header>
-
-                {/* Mobile Scrolling Pill Bar (.mnav) */}
-                <nav
-                    aria-label="Sections"
-                    className="hidden max-[860px]:flex gap-[8px] overflow-x-auto px-[16px] pt-[4px] pb-[14px] no-scrollbar"
-                >
-                    {MOBILE_NAV_ITEMS.map((item) => (
+            <nav aria-label="Primary" className="flex flex-col gap-[2px]">
+                {NAV_ITEMS.map((item) => {
+                    const NavIcon = item.icon;
+                    return (
                         <a
                             key={item.id}
                             href={`#${item.id}`}
                             onClick={(e) => e.preventDefault()}
-                            className={`flex-none h-[44px] px-[16px] flex items-center rounded-[22px] border no-underline font-bold whitespace-nowrap ${
-                                item.active
-                                    ? 'bg-nav-active-pill border-nav-active-pill text-nav-active-text'
-                                    : 'border-navy-line text-frame-muted'
-                            }`}
+                            aria-current={item.active ? 'page' : undefined}
+                            className={`
+                                flex items-center gap-[12px] h-[40px] px-[12px] rounded-control no-underline
+                                transition-[background,color,transform] duration-hover ease-veriflow active:scale-[0.98]
+                                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-frame
+                                ${item.active
+                                    ? 'bg-nav-active-pill text-nav-active-text font-bold'
+                                    : 'text-frame-muted font-medium hover:bg-navy-2 hover:text-white'
+                                }
+                            `}
                         >
-                            {item.label}
+                            <NavIcon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{item.label}</span>
+                            {item.badge !== undefined && (
+                                <em
+                                    className={`ml-auto not-italic text-[12px] font-bold min-w-[20px] h-[20px] rounded-control grid place-items-center px-[6px] ${
+                                        item.active ? 'bg-white/30 text-white' : 'bg-brand text-white'
+                                    }`}
+                                >
+                                    {item.badge}
+                                </em>
+                            )}
+                        </a>
+                    );
+                })}
+            </nav>
+
+            <div>
+                <div className="text-[11px] font-bold tracking-[0.12em] uppercase text-frame-label px-[12px] pb-[8px]">
+                    Projects
+                </div>
+                <nav aria-label="Projects" className="flex flex-col gap-[2px]">
+                    {PROJECTS.map((proj) => (
+                        <a
+                            key={proj.id}
+                            href={`#project-${proj.id}`}
+                            onClick={(e) => e.preventDefault()}
+                            className="flex items-center gap-[12px] h-[40px] px-[12px] rounded-control text-frame-muted no-underline font-medium hover:bg-navy-2 hover:text-white active:scale-[0.98] transition-[background,color,transform] duration-hover ease-veriflow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-frame"
+                        >
+                            <ProjectTile index={proj.tileIndex} />
+                            <span>{proj.label}</span>
                         </a>
                     ))}
                 </nav>
+            </div>
+        </aside>
+    );
 
-                {/* Inset Sheet (.sheet) */}
-                <div className="bg-sheet border border-line rounded-sheet pt-[36px] px-[40px] pb-[44px] flex flex-col gap-[28px] flex-1 max-[1100px]:py-[32px] max-[1100px]:px-[24px] max-[860px]:rounded-t-[20px] max-[860px]:rounded-b-none max-[860px]:pt-[24px] max-[860px]:px-[16px] max-[860px]:pb-[32px]">
+    const topbarContent = (
+        <header className="flex items-center gap-[14px] h-[64px] pl-[12px] pr-[8px] text-frame-muted max-[860px]:h-[56px] max-[860px]:px-[16px]">
+            <div className="max-[860px]:hidden">
+                PixelCraft / <b className="text-white font-bold">Overview</b>
+            </div>
+
+            <button
+                type="button"
+                aria-label="Open command palette"
+                className="ml-auto flex items-center gap-[10px] w-[320px] h-[40px] px-[12px] rounded-control bg-navy-2 border border-navy-line text-frame-muted font-sans cursor-pointer transition-colors duration-hover ease-veriflow hover:border-brand-tint hover:text-white max-[860px]:w-auto max-[860px]:flex-1 max-[860px]:ml-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-frame"
+            >
+                <Search className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>Search or jump to…</span>
+                <span className="ml-auto text-[11px] font-bold border border-navy-line rounded-chip px-[6px] py-[1px] text-white">
+                    Ctrl K
+                </span>
+            </button>
+
+            <ThemeToggle />
+
+            <Avatar
+                illustratedVariant={1}
+                alt="Riya, admin"
+                size="md"
+                className="border-2 border-navy-line"
+            />
+        </header>
+    );
+
+    const mobileNavContent = (
+        <nav
+            aria-label="Sections"
+            className="hidden max-[860px]:flex gap-[8px] overflow-x-auto px-[16px] pt-[4px] pb-[14px] no-scrollbar"
+        >
+            {MOBILE_NAV_ITEMS.map((item) => (
+                <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    onClick={(e) => e.preventDefault()}
+                    className={`flex-none h-[44px] px-[16px] flex items-center rounded-[22px] border no-underline font-bold whitespace-nowrap ${
+                        item.active
+                            ? 'bg-nav-active-pill border-nav-active-pill text-nav-active-text'
+                            : 'border-navy-line text-frame-muted'
+                    }`}
+                >
+                    {item.label}
+                </a>
+            ))}
+        </nav>
+    );
+
+    return (
+        <AppShellLayout
+            testId="overview-replica-app"
+            sidebar={sidebarContent}
+            topbar={topbarContent}
+            mobileNav={mobileNavContent}
+            mainAs="div"
+        >
                     {/* Header (.head) */}
                     <div className="flex items-end gap-[24px] flex-wrap vf-rise" style={{ '--i': 0 }}>
                         <div>
@@ -479,9 +482,7 @@ export function DesignOverviewReplica() {
                             </div>
                         </Card>
                     </div>
-                </div>
-            </div>
-        </div>
+        </AppShellLayout>
     );
 }
 

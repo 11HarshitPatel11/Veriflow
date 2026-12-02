@@ -9,8 +9,8 @@ import {
     FileCheck,
     AlertCircle,
     ChevronRight,
-    MoreVertical
 } from 'lucide-react';
+import { Pill, Button, Avatar } from '../components/ui';
 
 const Workflows = () => {
     const [searchParams] = useSearchParams();
@@ -38,55 +38,63 @@ const Workflows = () => {
         return matchesFilter && matchesSearch;
     }) || [];
 
-    if (isLoading) return <div className="space-y-6">
-        <div className="h-10 w-full glass rounded-xl"></div>
-        {[1, 2, 3, 4, 5].map(i => <div key={i} className="h-20 glass rounded-xl"></div>)}
-    </div>;
+    if (isLoading) {
+        return (
+            <div className="space-y-6">
+                <div className="h-10 w-full bg-hover rounded-control animate-pulse" />
+                {[1, 2, 3, 4, 5].map(i => (
+                    <div key={i} className="h-20 bg-card border border-line rounded-card animate-pulse" />
+                ))}
+            </div>
+        );
+    }
 
-    const getStatusStyle = (status) => {
-        switch (status) {
-            case 'APPROVED':
-            case 'RESOLVED': return 'bg-pill-blue-bg text-pill-blue-text border-brand/20';
-            case 'REJECTED': return 'bg-pill-coral-bg text-pill-coral-text border-coral/20';
-            default: return 'bg-amber-500/10 text-amber-400 border-amber-500/20';
-        }
+    const getStatusVariant = (status) => {
+        if (status === 'APPROVED' || status === 'RESOLVED') return 'approval';
+        if (status === 'REJECTED') return 'blocked';
+        return 'neutral';
     };
 
     return (
-        <div className="space-y-8 animate-fade-in">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="space-y-7 text-ink">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
                 <div>
-                    <h1 className="text-3xl font-bold text-white">Workflows</h1>
-                    <p className="text-muted mt-2">Manage all active and completed operations.</p>
+                    <div className="text-[12px] font-bold tracking-[0.12em] uppercase text-muted">
+                        Operations
+                    </div>
+                    <h1 className="mt-[6px] text-title max-[860px]:text-title-mobile font-bold tracking-[-0.035em] leading-[1] text-ink">
+                        Workflows
+                    </h1>
                 </div>
-                <Link
-                    to="/workflows/create"
-                    className="w-full md:w-auto justify-center bg-primary-500 hover:bg-primary-600 text-white px-6 py-3 rounded-xl font-semibold transition-all shadow-lg shadow-primary-500/20 flex items-center gap-2"
-                >
-                    <Plus className="w-5 h-5" /> New Workflow
+                <Link to="/workflows/create" className="w-full md:w-auto no-underline">
+                    <Button variant="primary" size="md" leftIcon={<Plus className="w-4 h-4" />} className="w-full md:w-auto">
+                        New Workflow
+                    </Button>
                 </Link>
             </div>
 
             <div className="flex flex-col md:flex-row gap-4">
                 <div className="flex-1 relative">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted" />
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-muted" strokeWidth={1.75} />
                     <input
                         type="text"
                         placeholder="Search by title..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full bg-card border border-white/10 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors"
+                        className="w-full h-[40px] bg-card border border-line rounded-control pl-10 pr-4 text-ink placeholder:text-muted outline-none focus:border-brand transition-colors"
                     />
                 </div>
                 <div className="flex flex-wrap gap-2">
                     {['ALL', 'APPROVAL', 'INCIDENT'].map(f => (
                         <button
                             key={f}
+                            type="button"
                             onClick={() => setFilter(f)}
-                            className={`px-4 py-3 rounded-xl font-semibold text-sm transition-all border ${filter === f
-                                    ? 'bg-primary-500/10 border-primary-500 text-primary-400'
-                                    : 'bg-card border-white/10 text-muted hover:bg-white/5'
-                                }`}
+                            className={`h-[40px] px-4 rounded-control font-bold text-[13px] transition-colors border cursor-pointer ${
+                                filter === f
+                                    ? 'bg-brand border-brand text-white'
+                                    : 'bg-card border-btn-border text-ink hover:border-brand hover:text-btn-hover-text hover:bg-btn-hover-bg'
+                            }`}
                         >
                             {f}
                         </button>
@@ -94,52 +102,54 @@ const Workflows = () => {
                 </div>
             </div>
 
-            <div className="glass-card overflow-hidden !p-0">
+            <div className="bg-card border border-line rounded-card overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                         <thead>
-                            <tr className="border-b border-white/5 bg-white/5">
-                                <th className="px-6 py-4 text-xs font-bold text-muted uppercase tracking-widest">Workflow</th>
-                                <th className="px-6 py-4 text-xs font-bold text-muted uppercase tracking-widest">Type</th>
-                                <th className="px-6 py-4 text-xs font-bold text-muted uppercase tracking-widest">Creator</th>
-                                <th className="px-6 py-4 text-xs font-bold text-muted uppercase tracking-widest">Date</th>
-                                <th className="px-6 py-4 text-xs font-bold text-muted uppercase tracking-widest">Status</th>
+                            <tr className="border-b border-line bg-hover/50">
+                                <th className="px-6 py-4 text-[12px] font-bold text-muted uppercase tracking-[0.12em]">Workflow</th>
+                                <th className="px-6 py-4 text-[12px] font-bold text-muted uppercase tracking-[0.12em]">Type</th>
+                                <th className="px-6 py-4 text-[12px] font-bold text-muted uppercase tracking-[0.12em]">Creator</th>
+                                <th className="px-6 py-4 text-[12px] font-bold text-muted uppercase tracking-[0.12em]">Date</th>
+                                <th className="px-6 py-4 text-[12px] font-bold text-muted uppercase tracking-[0.12em]">Status</th>
                                 <th className="px-6 py-4"></th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-white/5">
+                        <tbody className="divide-y divide-line">
                             {filteredWorkflows.map((workflow) => (
-                                <tr key={workflow._id} className="hover:bg-white/[0.02] bg-transparent transition-colors group">
-                                    <td className="px-6 py-5">
-                                        <Link to={`/workflows/${workflow._id}`} className="block">
-                                            <span className="text-white font-bold group-hover:text-primary-400 transition-colors">{workflow.title}</span>
-                                            <span className="block text-xs text-muted mt-1 line-clamp-1">{workflow.description}</span>
+                                <tr key={workflow._id} className="hover:bg-hover transition-colors group">
+                                    <td className="px-6 py-4">
+                                        <Link to={`/workflows/${workflow._id}`} className="block no-underline">
+                                            <span className="text-ink font-bold text-[15px] group-hover:text-brand transition-colors">{workflow.title}</span>
+                                            <span className="block text-[13px] text-muted mt-0.5 line-clamp-1">{workflow.description}</span>
                                         </Link>
                                     </td>
-                                    <td className="px-6 py-5">
+                                    <td className="px-6 py-4">
                                         <div className="flex items-center gap-2">
-                                            {workflow.type === 'APPROVAL' ? <FileCheck className="w-4 h-4 text-primary-400" /> : <AlertCircle className="w-4 h-4 text-pill-coral-text" />}
-                                            <span className="text-sm text-ink font-medium">{workflow.type}</span>
+                                            {workflow.type === 'APPROVAL' ? (
+                                                <FileCheck className="w-4 h-4 text-brand" />
+                                            ) : (
+                                                <AlertCircle className="w-4 h-4 text-coral" />
+                                            )}
+                                            <span className="text-[13px] text-ink font-medium">{workflow.type}</span>
                                         </div>
                                     </td>
-                                    <td className="px-6 py-5">
+                                    <td className="px-6 py-4">
                                         <div className="flex items-center gap-2">
-                                            <div className="w-6 h-6 rounded-full bg-card flex items-center justify-center text-[10px] text-white font-bold">
-                                                {workflow.createdBy.name.charAt(0)}
-                                            </div>
-                                            <span className="text-sm text-ink">{workflow.createdBy.name}</span>
+                                            <Avatar name={workflow.createdBy?.name || 'User'} size="xs" />
+                                            <span className="text-[13px] text-ink">{workflow.createdBy?.name || 'User'}</span>
                                         </div>
                                     </td>
-                                    <td className="px-6 py-5 text-sm text-muted">
+                                    <td className="px-6 py-4 text-[13px] text-muted">
                                         {new Date(workflow.createdAt).toLocaleDateString()}
                                     </td>
-                                    <td className="px-6 py-5">
-                                        <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border ${getStatusStyle(workflow.status)}`}>
+                                    <td className="px-6 py-4">
+                                        <Pill variant={getStatusVariant(workflow.status)}>
                                             {workflow.status}
-                                        </span>
+                                        </Pill>
                                     </td>
-                                    <td className="px-6 py-5 text-right">
-                                        <Link to={`/workflows/${workflow._id}`} className="p-2 text-muted hover:text-white transition-colors inline-block">
+                                    <td className="px-6 py-4 text-right">
+                                        <Link to={`/workflows/${workflow._id}`} className="p-2 text-muted hover:text-ink transition-colors inline-block">
                                             <ChevronRight className="w-5 h-5" />
                                         </Link>
                                     </td>

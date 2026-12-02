@@ -1,86 +1,70 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import {
-    LayoutGrid,
-    Inbox,
-    CheckCircle2,
-    Layers,
-    ShieldCheck,
-    AlertTriangle,
-    MessageSquare,
-    Calendar,
-    ClipboardList,
-} from 'lucide-react';
-import { useTheme } from '../../context/themeContextDef';
 import useActiveOrg from '../../hooks/useActiveOrg';
 import useCommunicationStore from '../../store/communicationStore';
 
+/**
+ * Mobile horizontal scrolling pill nav matching `.mnav` in
+ * docs/design/veriflow-overview-reference.html (max-width: 860px).
+ */
 export const MobileNav = () => {
     const location = useLocation();
-    const { isDark } = useTheme();
     const { hasRole } = useActiveOrg();
     const { unreadCounts } = useCommunicationStore();
 
     const totalUnread = Object.values(unreadCounts || {}).reduce((a, b) => a + b, 0);
 
     const navItems = [
-        { id: 'overview', label: 'Overview', path: '/', icon: LayoutGrid, exact: true },
-        { id: 'inbox', label: 'Inbox', path: '/communication', icon: Inbox, badge: totalUnread || 4 },
-        { id: 'tasks', label: 'My tasks', path: '/workflows', icon: CheckCircle2 },
-        { id: 'projects', label: 'Projects', path: '/workflows', icon: Layers },
-        { id: 'approvals', label: 'Approvals', path: '/workflows', icon: ShieldCheck, badge: 2 },
-        { id: 'incidents', label: 'Incidents', path: '/workflows', icon: AlertTriangle },
-        { id: 'chat', label: 'Chat', path: '/communication', icon: MessageSquare },
-        { id: 'calendar', label: 'Calendar', path: '/calendar', icon: Calendar },
-        { id: 'audit', label: 'Audit', path: '/audit', icon: ClipboardList, roles: ['ADMIN', 'HR'] },
+        { id: 'overview', label: 'Overview', path: '/', exact: true },
+        { id: 'inbox', label: 'Inbox', path: '/communication', badge: totalUnread > 0 ? totalUnread : undefined },
+        { id: 'workflows', label: 'Workflows', path: '/workflows', matchPrefix: '/workflows', excludePath: '/workflows/create' },
+        { id: 'create', label: 'New', path: '/workflows/create', exact: true },
+        { id: 'calendar', label: 'Calendar', path: '/calendar' },
+        { id: 'members', label: 'Members', path: '/members', roles: ['ADMIN', 'HR'] },
+        { id: 'audit', label: 'Audit', path: '/audit', roles: ['ADMIN', 'HR'] },
+        { id: 'settings', label: 'Settings', path: '/settings' },
     ];
 
-    const filtered = navItems.filter((item) => {
-        if (!item.roles) return true;
-        return hasRole(...item.roles);
-    });
+    const filtered = navItems.filter((item) => !item.roles || hasRole(...item.roles));
 
     return (
         <nav
             aria-label="Mobile navigation"
-            className="lg:hidden flex items-center gap-2 px-3 py-2 bg-frame border-b border-line/30 overflow-x-auto no-scrollbar shrink-0 select-none z-10"
+            className="hidden max-[860px]:flex gap-[8px] overflow-x-auto px-[16px] pt-[4px] pb-[14px] no-scrollbar select-none"
         >
             {filtered.map((item) => {
-                const IconComponent = item.icon;
-                const isActive = item.exact
-                    ? location.pathname === item.path
-                    : location.pathname.startsWith(item.path) && (item.path !== '/' || location.pathname === '/');
+                let isActive = false;
+                if (item.exact) {
+                    isActive = location.pathname === item.path;
+                } else if (item.matchPrefix) {
+                    isActive =
+                        location.pathname.startsWith(item.matchPrefix) &&
+                        location.pathname !== item.excludePath;
+                } else {
+                    isActive = location.pathname.startsWith(item.path);
+                }
 
                 return (
                     <Link
                         key={item.id}
                         to={item.path}
+                        aria-current={isActive ? 'page' : undefined}
                         className={`
-                            min-h-[44px] px-3.5 rounded-full flex items-center gap-2 shrink-0
-                            text-xs font-semibold transition-all duration-hover ease-veriflow active:scale-97
-                            ${
-                                isActive
-                                    ? isDark
-                                        ? 'bg-brand text-white shadow-sm'
-                                        : 'bg-white text-frame shadow-sm'
-                                    : 'bg-card/15 text-frame-muted border border-line/40 hover:text-white hover:bg-white/5'
+                            flex-none h-[44px] px-[16px] flex items-center gap-2 rounded-[22px]
+                            border no-underline font-bold whitespace-nowrap transition-colors duration-hover ease-veriflow
+                            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-frame
+                            ${isActive
+                                ? 'bg-nav-active-pill border-nav-active-pill text-nav-active-text'
+                                : 'border-navy-line text-frame-muted hover:text-white'
                             }
                         `}
                     >
-                        <IconComponent className="w-4 h-4 shrink-0" strokeWidth={1.75} />
                         <span>{item.label}</span>
                         {item.badge !== undefined && (
                             <span
-                                className={`
-                                    ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold
-                                    ${
-                                        isActive
-                                            ? isDark
-                                                ? 'bg-white/20 text-white'
-                                                : 'bg-frame text-white'
-                                            : 'bg-brand text-white'
-                                    }
-                                `}
+                                className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                    isActive ? 'bg-frame text-white' : 'bg-brand text-white'
+                                }`}
                             >
                                 {item.badge}
                             </span>
