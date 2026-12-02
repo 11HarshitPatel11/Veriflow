@@ -1,6 +1,6 @@
 import React from 'react';
 import VeriflowLogo from '../illustrations/VeriflowLogo';
-import HeroVerifyScene from '../illustrations/HeroVerifyScene';
+import { AuthSplitIllustration } from '../illustrations/EmptyIllustrations';
 import ThemeToggle from '../ui/ThemeToggle';
 
 /**
@@ -42,7 +42,7 @@ export function AuthSplitLayout({
                     </div>
 
                     <div className="hidden sm:flex items-center justify-center rounded-hero bg-navy-2 border border-navy-line p-6 overflow-hidden">
-                        {illustration || <HeroVerifyScene className="w-full max-w-[300px] h-auto" />}
+                        {illustration || <AuthSplitIllustration className="w-full max-w-[340px] h-auto" />}
                     </div>
                 </div>
 
