@@ -198,7 +198,7 @@ export const Dashboard = () => {
                                 ? `${needsYou.length} ${needsYou.length === 1 ? 'item needs' : 'items need'} you`
                                 : 'All clear'}
                         </h2>
-                        <p className="mt-[6px] mb-0 text-[15px] max-w-[300px] text-white/95">
+                        <p className="mt-[6px] mb-0 text-[15px] max-w-[300px] text-white">
                             {hasPending
                                 ? `${pendingApprovals.length} pending approval${pendingApprovals.length === 1 ? '' : 's'} for your role · ${assignedIncidents.length} assigned open incident${assignedIncidents.length === 1 ? '' : 's'}.`
                                 : 'No approvals wait on your sign-off and no open incidents are assigned to you.'}
@@ -227,19 +227,19 @@ export const Dashboard = () => {
                 {/* Real Counts Ledger */}
                 <div className="relative grid grid-cols-3 border-t border-white/40 pt-[18px]">
                     <div className="pr-[16px]">
-                        <small className="block text-[13px] font-medium text-white/90">Open workflows</small>
+                        <small className="block text-[13px] font-medium text-white">Open workflows</small>
                         <b className="text-[30px] max-[860px]:text-[24px] font-bold tracking-[-0.03em]">
                             {stats.openCount}
                         </b>
                     </div>
                     <div className="pr-[16px] pl-[20px] max-[860px]:pl-[12px] border-l border-white/40">
-                        <small className="block text-[13px] font-medium text-white/90">Attention / Rejected</small>
+                        <small className="block text-[13px] font-medium text-white">Attention / Rejected</small>
                         <b className="text-[30px] max-[860px]:text-[24px] font-bold tracking-[-0.03em]">
                             {stats.rejectedOrIncidentOpen}
                         </b>
                     </div>
                     <div className="pr-[16px] pl-[20px] max-[860px]:pl-[12px] border-l border-white/40">
-                        <small className="block text-[13px] font-medium text-white/90">Completed</small>
+                        <small className="block text-[13px] font-medium text-white">Completed</small>
                         <b className="text-[30px] max-[860px]:text-[24px] font-bold tracking-[-0.03em]">
                             {stats.completedCount}
                         </b>
@@ -325,7 +325,7 @@ export const Dashboard = () => {
                     <PanelHeader
                         title="Recent workflows"
                         meta={
-                            <Link to="/workflows" className="text-brand font-bold hover:underline no-underline">
+                            <Link to="/workflows" className="text-pill-blue-text font-bold hover:underline no-underline">
                                 View all ({stats.totalCount})
                             </Link>
                         }

@@ -18,7 +18,7 @@ import { ThemeToggle } from '../ui/ThemeToggle';
 import { Avatar } from '../ui/Avatar';
 
 export const Navbar = ({ onOpenPalette }) => {
-    const { user, logout } = useAuthStore();
+    const { user, token, logout } = useAuthStore();
     const { orgName } = useActiveOrg();
     const location = useLocation();
     const navigate = useNavigate();
@@ -51,6 +51,7 @@ export const Navbar = ({ onOpenPalette }) => {
             const { data } = await api.get('/notifications');
             return data;
         },
+        enabled: Boolean(token),
         refetchInterval: 15000,
     });
 
