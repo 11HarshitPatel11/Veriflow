@@ -149,3 +149,33 @@ The `feat/infrastructure` milestone provides the required architectural building
 - **Fail-Closed Security**: Redis-backed rate limiting ensuring security under horizontal scale.
 - **Unified Observability**: `/health` and `/ready` probes for automated container orchestration, accompanied by graceful zero-downtime shutdown handling.
 - **Engineering Constitution (`RULES.md`)**: Strict guidelines governing tenancy, Zod schemas, atomic updates, and test coverage for all upcoming TaskFlow PRs.
+
+---
+
+## 5. Client Architecture (Veriflow Design System & SPA)
+
+The frontend (`client/src/`) is a React 19 + Vite 7 + Tailwind CSS v3 SPA structured around token-driven theming, lazy route splitting, and tenant-aware state:
+
+```
+client/src/
+├── styles/tokens.css            # Dark (default) & Light ([data-theme="light"]) CSS custom properties
+├── context/ThemeContext.jsx     # Theme persistence (veriflow_theme) & document attribute sync
+├── components/
+│   ├── ui/                      # Design primitives (Button, Input, Select, Card, Pill, Modal, Avatar, Skeleton, EmptyState, ErrorState)
+│   ├── illustrations/           # Inline theme-aware SVGs (<3KB each): VeriflowLogo, HeroVerifyScene, ProjectTiles, EmptyIllustrations
+│   ├── auth/AuthSplitLayout.jsx # Split navy-brand + themed-form shell for all Auth & Onboarding routes
+│   ├── layout/                  # Persistent Navy shell (Layout, Sidebar, Navbar, MobileNav, WorkspaceSwitcher)
+│   ├── command-palette/         # Lazy-loaded Ctrl/Cmd+K modal & extensible commandRegistry.js + g->d/a/c/k chords
+│   └── common/                  # Route guards (ProtectedRoute, PublicOnlyRoute, VerifiedRoute, RoleRoute) & form helpers
+├── pages/                       # Route-split pages via React.lazy() in App.jsx (+ dev-only pages/dev/ excluded in prod)
+├── store/                       # Zustand stores (authStore, communicationStore, calendarStore)
+├── hooks/useActiveOrg.js        # Active tenant context, orgId, role & hasRole() helpers
+├── services/api.js              # Axios client with single-flight refresh rotation & x-org-id header injection
+└── utils/                       # Pure helpers (overviewMetrics.js, storageMigration.js)
+```
+
+### Key Client Patterns
+- **Route Splitting:** All pages and `CommandPalette` are loaded via `React.lazy()` + `Suspense` in `App.jsx`, cutting the main entry chunk from `624 kB` to `339 kB` (`102.65 kB` gzip).
+- **Dev Playground Isolation:** `/dev/design` and `/dev/design/overview` are gated behind `import.meta.env.DEV` so zero design-sandbox code ships in `client/dist/`.
+- **Single-Flight Token Refresh:** `services/api.js` deduplicates concurrent `401` refresh calls so expired access tokens rotate cleanly via the `veriflow_refresh_token` HttpOnly cookie.
+- **Deterministic Illustrated Avatars:** `Avatar.jsx` falls back deterministically from `userId` to 1 of 4 inline SVG portraits when no profile image URL is present.
