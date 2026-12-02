@@ -23,6 +23,12 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Guaranteed visible keyboard focus indicator in both themes */
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
 /* Custom Scrollbar styled strictly with Veriflow tokens */
 ::-webkit-scrollbar {
   width: 8px;

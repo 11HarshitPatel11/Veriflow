@@ -17,6 +17,12 @@ export function AuthSplitLayout({
 }) {
     return (
         <div className="min-h-screen bg-sheet text-ink flex flex-col lg:flex-row">
+            <a
+                href="#main-content"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-btn focus:bg-brand focus:text-white focus:font-semibold"
+            >
+                Skip to content
+            </a>
             {/* Left Navy Brand Panel */}
             <aside className="bg-frame text-white border-b lg:border-b-0 lg:border-r border-navy-line lg:w-[46%] xl:w-[44%] flex flex-col justify-between p-6 sm:p-10 lg:p-12 shrink-0">
                 <div className="flex items-center justify-between gap-4">
@@ -58,7 +64,7 @@ export function AuthSplitLayout({
                     <ThemeToggle />
                 </div>
 
-                <main className="flex-1 flex flex-col justify-center items-center p-6 sm:p-10">
+                <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col justify-center items-center p-6 sm:p-10 outline-none">
                     <div className={`w-full ${maxWidth} space-y-6`}>
                         {children}
                     </div>
