@@ -1,69 +1,106 @@
+import React, { useState, useMemo } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import api from '../services/api';
-import useAuthStore from '../store/authStore';
 import { toast } from 'react-hot-toast';
 import {
-    Clock,
-    CheckCircle2,
-    XCircle,
-    AlertCircle,
-    TrendingUp,
-    Users,
+    ArrowRight,
     FileCheck,
-    X,
-    Mail
+    AlertCircle,
+    Users,
+    CheckCircle2,
+    Plus,
+    Mail,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { useState } from 'react';
+import api from '../services/api';
+import useAuthStore from '../store/authStore';
+import useActiveOrg from '../hooks/useActiveOrg';
+import { computeOverviewMetrics } from '../utils/overviewMetrics';
+import {
+    Avatar,
+    Button,
+    Card,
+    EmptyState,
+    ErrorState,
+    Input,
+    Modal,
+    PanelHeader,
+    Pill,
+    SegmentedControl,
+    Select,
+    Skeleton,
+} from '../components/ui';
+import { HeroVerifyScene } from '../components/illustrations/HeroVerifyScene';
 
-const StatCard = ({ title, value, color, ...props }) => {
-    const Icon = props.icon;
-    return (
-        <div className="bg-card border border-line rounded-card p-5 flex items-center gap-5 shadow-sm">
-            <div className={`w-14 h-14 rounded-2xl ${color} flex items-center justify-center shrink-0`}>
-                <Icon className="text-white w-7 h-7" />
-            </div>
-            <div>
-                <p className="text-muted text-sm font-medium">{title}</p>
-                <p className="text-3xl font-bold text-ink mt-1">{value}</p>
-            </div>
-        </div>
-    );
-};
+const RANGE_OPTIONS = [
+    { value: 'today', label: 'Today' },
+    { value: 'week', label: 'This week' },
+    { value: 'all', label: 'All' },
+];
 
-const Dashboard = () => {
-    const { orgId } = useAuthStore();
+const INVITE_ROLE_OPTIONS = [
+    { value: 'EMPLOYEE', label: 'Employee' },
+    { value: 'MANAGER', label: 'Manager' },
+    { value: 'HR', label: 'HR' },
+    { value: 'ADMIN', label: 'Admin' },
+];
+
+export const Dashboard = () => {
+    const navigate = useNavigate();
+    const { user, orgId } = useAuthStore();
+    const { role: userRole, hasRole } = useActiveOrg();
+
+    const [range, setRange] = useState('all');
     const [isInviteOpen, setIsInviteOpen] = useState(false);
     const [inviteLoading, setInviteLoading] = useState(false);
+    const [inviteError, setInviteError] = useState('');
     const [inviteForm, setInviteForm] = useState({ email: '', role: 'EMPLOYEE' });
 
-    const { data: workflows, isLoading } = useQuery({
-        queryKey: ['workflows'],
+    const { data: workflows, isLoading, isError, refetch } = useQuery({
+        queryKey: ['workflows', orgId],
         queryFn: async () => {
             const { data } = await api.get('/workflows');
             return data;
-        }
+        },
     });
+
+    const metrics = useMemo(
+        () => computeOverviewMetrics(workflows, user, userRole, range),
+        [workflows, user, userRole, range]
+    );
+
+    const todayLabel = useMemo(() => {
+        return new Date().toLocaleDateString('en-US', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+        });
+    }, []);
 
     const handleInviteSubmit = async (e) => {
         e.preventDefault();
-        setInviteLoading(true);
+        setInviteError('');
+
         const activeOrgId = orgId || localStorage.getItem('orgId');
         if (!activeOrgId) {
-            toast.error('No active organization selected');
-            setInviteLoading(false);
+            setInviteError('No active workspace selected.');
             return;
         }
+        if (!inviteForm.email.trim()) {
+            setInviteError('Please enter a valid work email address.');
+            return;
+        }
+
+        setInviteLoading(true);
         try {
             await api.post(`/orgs/${activeOrgId}/invite`, {
-                email: inviteForm.email,
-                role: inviteForm.role
+                email: inviteForm.email.trim(),
+                role: inviteForm.role,
             });
             toast.success('Invitation sent successfully!');
             setIsInviteOpen(false);
             setInviteForm({ email: '', role: 'EMPLOYEE' });
         } catch (error) {
-            toast.error(error.response?.data?.message || 'Failed to invite user');
+            setInviteError(error.response?.data?.message || 'Failed to send invitation');
         } finally {
             setInviteLoading(false);
         }
@@ -71,176 +108,371 @@ const Dashboard = () => {
 
     if (isLoading) {
         return (
-            <div className="space-y-8 animate-fade-in">
-                <div className="flex justify-between items-center">
+            <div className="flex flex-col gap-[28px]">
+                <div className="flex items-end justify-between gap-6 flex-wrap">
                     <div className="space-y-2">
-                        <div className="h-9 w-64 bg-hover rounded-controls animate-pulse" />
-                        <div className="h-4 w-96 bg-hover rounded-controls animate-pulse" />
+                        <Skeleton variant="text" width={180} />
+                        <Skeleton variant="row" width={240} height={44} />
                     </div>
-                    <div className="h-11 w-36 bg-hover rounded-controls animate-pulse" />
+                    <Skeleton variant="row" width={240} height={44} />
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    {[1, 2, 3, 4].map((i) => (
-                        <div key={i} className="h-28 bg-card border border-line rounded-card animate-pulse" />
-                    ))}
-                </div>
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                    <div className="lg:col-span-2 h-[450px] bg-card border border-line rounded-card animate-pulse" />
-                    <div className="h-[450px] bg-card border border-line rounded-card animate-pulse" />
+                <Skeleton variant="card" height={280} />
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <Skeleton variant="card" height={320} className="lg:col-span-2" />
+                    <Skeleton variant="card" height={320} />
                 </div>
             </div>
         );
     }
 
-    const stats = {
-        pending: workflows?.filter(w => w.status === 'SUBMITTED' || w.status === 'OPEN').length || 0,
-        approved: workflows?.filter(w => w.status === 'APPROVED' || w.status === 'RESOLVED').length || 0,
-        rejected: workflows?.filter(w => w.status === 'REJECTED').length || 0,
-        total: workflows?.length || 0
-    };
+    if (isError) {
+        return (
+            <div className="flex flex-col gap-[28px]">
+                <div>
+                    <div className="text-[12px] font-bold tracking-[0.12em] uppercase text-muted">
+                        {todayLabel}
+                    </div>
+                    <h1 className="mt-[6px] mb-0 text-[44px] max-[860px]:text-[34px] font-bold tracking-[-0.035em] leading-[1] text-ink">
+                        Overview
+                    </h1>
+                </div>
+                <ErrorState
+                    title="Unable to load overview data"
+                    message="We couldn't fetch your organization's workflows and approvals right now."
+                    onRetry={() => refetch()}
+                />
+            </div>
+        );
+    }
+
+    const { needsYou, pendingApprovals, assignedIncidents, stats } = metrics;
+    const hasPending = needsYou.length > 0;
+    const firstItem = needsYou[0];
+    const recentWorkflows = Array.isArray(workflows) ? workflows.slice(0, 6) : [];
+    const canInvite = hasRole('ADMIN', 'HR');
 
     return (
-        <div className="space-y-8 animate-fade-in relative text-ink">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="flex flex-col gap-[28px] text-ink">
+            {/* Page Header */}
+            <div className="flex items-end gap-[24px] flex-wrap vf-rise" style={{ '--i': 0 }}>
                 <div>
-                    <h1 className="text-3xl font-bold text-ink">Dashboard Overview</h1>
-                    <p className="text-muted mt-2">Track your organization's processes and approvals.</p>
-                </div>
-                <Link
-                    to="/workflows/create"
-                    className="w-full sm:w-auto text-center bg-brand hover:bg-brand-dark text-white px-6 py-3 rounded-controls font-semibold transition-all shadow-sm"
-                >
-                    New Workflow
-                </Link>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                <StatCard title="Active Workflows" value={stats.pending} icon={Clock} color="bg-brand" />
-                <StatCard title="Completed" value={stats.approved} icon={CheckCircle2} color="bg-brand" />
-                <StatCard title="Rejected" value={stats.rejected} icon={XCircle} color="bg-coral" />
-                <StatCard title="Total" value={stats.total} icon={TrendingUp} color="bg-brand-dark" />
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-2 bg-card border border-line rounded-card p-6 h-[500px] flex flex-col shadow-sm">
-                    <h3 className="text-xl font-bold text-ink mb-6">Recent Activity</h3>
-                    <div className="flex-1 overflow-y-auto pr-2 space-y-4">
-                        {workflows?.slice(0, 10).map((workflow) => (
-                            <Link
-                                key={workflow._id}
-                                to={`/workflows/${workflow._id}`}
-                                className="flex items-center gap-4 p-4 rounded-row bg-sheet border border-line hover:border-brand/40 transition-all group"
-                            >
-                                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${workflow.type === 'APPROVAL' ? 'bg-pill-blue-bg text-pill-blue-text' : 'bg-pill-coral-bg text-pill-coral-text'}`}>
-                                    {workflow.type === 'APPROVAL' ? <FileCheck className="w-6 h-6" /> : <AlertCircle className="w-6 h-6" />}
-                                </div>
-                                <div className="flex-1">
-                                    <h4 className="font-semibold text-ink group-hover:text-brand transition-colors">{workflow.title}</h4>
-                                    <p className="text-xs text-muted mt-1">Created by {workflow.createdBy?.name || 'User'} • {new Date(workflow.createdAt).toLocaleDateString()}</p>
-                                </div>
-                                <div className="text-right">
-                                    <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${workflow.status === 'APPROVED' || workflow.status === 'RESOLVED' ? 'bg-pill-blue-bg text-pill-blue-text' : workflow.status === 'REJECTED' ? 'bg-pill-coral-bg text-pill-coral-text' : 'bg-pill-neutral-bg text-pill-neutral-text'}`}>
-                                        {workflow.status}
-                                    </span>
-                                </div>
-                            </Link>
-                        ))}
-                        {workflows?.length === 0 && (
-                            <div className="h-full flex flex-col items-center justify-center text-muted">
-                                <FileCheck className="w-16 h-16 mb-4 opacity-20" />
-                                <p>No workflows found yet.</p>
-                            </div>
-                        )}
+                    <div className="text-[12px] font-bold tracking-[0.12em] uppercase text-muted">
+                        {todayLabel}
                     </div>
+                    <h1 className="mt-[6px] mb-0 text-[44px] max-[860px]:text-[34px] font-bold tracking-[-0.035em] leading-[1] text-ink">
+                        Overview
+                    </h1>
                 </div>
 
-                <div className="bg-card border border-line rounded-card p-6 shadow-sm">
-                    <h3 className="text-xl font-bold text-ink mb-6">Quick Actions</h3>
-                    <div className="space-y-4">
-                        <button 
-                            onClick={() => setIsInviteOpen(true)}
-                            className="w-full flex items-center gap-4 p-4 rounded-row bg-sheet border border-line hover:border-brand/40 transition-all text-left group"
-                        >
-                            <div className="w-10 h-10 rounded-controls bg-brand flex items-center justify-center text-white">
-                                <Users className="w-5 h-5" />
-                            </div>
-                            <div>
-                                <span className="block font-bold text-ink group-hover:text-brand transition-colors">Invite Team</span>
-                                <span className="text-xs text-muted">Add members to your org</span>
-                            </div>
-                        </button>
+                <SegmentedControl
+                    ariaLabel="Metrics range"
+                    options={RANGE_OPTIONS}
+                    value={range}
+                    onChange={setRange}
+                    className="ml-auto max-[860px]:ml-0 max-[860px]:w-full max-[860px]:[&>button]:flex-1"
+                />
+            </div>
 
-                        <div className="p-6 rounded-card bg-hover/40 border border-line mt-8">
-                            <h4 className="font-bold text-ink mb-2">Workflow Health</h4>
-                            <p className="text-sm text-muted">Your organization has {stats.pending} pending requests requiring attention.</p>
-                            <div className="w-full bg-card h-2 rounded-full mt-4 overflow-hidden border border-line">
-                                <div
-                                    className="bg-brand h-full rounded-full"
-                                    style={{ width: `${workflows?.length ? (stats.approved / workflows.length) * 100 : 0}%` }}
-                                ></div>
-                            </div>
-                            <p className="text-[10px] text-muted mt-2 uppercase font-bold tracking-widest text-right">Success Rate</p>
+            {/* Blue Hero Summary Block */}
+            <section
+                aria-label="Summary"
+                className="vf-rise relative overflow-hidden bg-brand text-white rounded-card p-[28px] max-[860px]:p-[20px] flex flex-col gap-[30px]"
+                style={{ '--i': 1 }}
+            >
+                <HeroVerifyScene />
+
+                <div className="relative flex items-end gap-[24px] flex-wrap">
+                    {hasPending ? (
+                        <div className="text-[112px] font-bold tracking-[-0.06em] leading-[0.78] max-[860px]:text-[84px]" aria-hidden="true">
+                            {needsYou.length}
                         </div>
+                    ) : (
+                        <div className="w-[76px] h-[76px] rounded-[20px] bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                            <CheckCircle2 className="w-10 h-10 text-white" strokeWidth={2} aria-hidden="true" />
+                        </div>
+                    )}
+
+                    <div>
+                        <h2 className="m-0 text-[26px] font-bold tracking-[-0.02em] leading-[1.15]">
+                            {hasPending
+                                ? `${needsYou.length} ${needsYou.length === 1 ? 'item needs' : 'items need'} you`
+                                : 'All clear'}
+                        </h2>
+                        <p className="mt-[6px] mb-0 text-[15px] max-w-[300px] text-white/95">
+                            {hasPending
+                                ? `${pendingApprovals.length} pending approval${pendingApprovals.length === 1 ? '' : 's'} for your role · ${assignedIncidents.length} assigned open incident${assignedIncidents.length === 1 ? '' : 's'}.`
+                                : 'No approvals wait on your sign-off and no open incidents are assigned to you.'}
+                        </p>
+
+                        <Link
+                            to={hasPending ? `/workflows/${firstItem.workflow._id}` : '/workflows/create'}
+                            className="inline-block mt-[18px] no-underline max-[860px]:w-full"
+                        >
+                            <Button
+                                variant="hero-inverse"
+                                size="lg"
+                                className="max-[860px]:w-full"
+                                rightIcon={<ArrowRight className="w-[15px] h-[15px]" strokeWidth={1.75} aria-hidden="true" />}
+                            >
+                                {hasPending
+                                    ? firstItem.workflow.type === 'APPROVAL'
+                                        ? 'Review approval'
+                                        : 'Inspect incident'
+                                    : 'New workflow'}
+                            </Button>
+                        </Link>
                     </div>
                 </div>
+
+                {/* Real Counts Ledger */}
+                <div className="relative grid grid-cols-3 border-t border-white/40 pt-[18px]">
+                    <div className="pr-[16px]">
+                        <small className="block text-[13px] font-medium text-white/90">Open workflows</small>
+                        <b className="text-[30px] max-[860px]:text-[24px] font-bold tracking-[-0.03em]">
+                            {stats.openCount}
+                        </b>
+                    </div>
+                    <div className="pr-[16px] pl-[20px] max-[860px]:pl-[12px] border-l border-white/40">
+                        <small className="block text-[13px] font-medium text-white/90">Attention / Rejected</small>
+                        <b className="text-[30px] max-[860px]:text-[24px] font-bold tracking-[-0.03em]">
+                            {stats.rejectedOrIncidentOpen}
+                        </b>
+                    </div>
+                    <div className="pr-[16px] pl-[20px] max-[860px]:pl-[12px] border-l border-white/40">
+                        <small className="block text-[13px] font-medium text-white/90">Completed</small>
+                        <b className="text-[30px] max-[860px]:text-[24px] font-bold tracking-[-0.03em]">
+                            {stats.completedCount}
+                        </b>
+                    </div>
+                </div>
+            </section>
+
+            {/* Needs You Section (Real Data Only) */}
+            <Card className="vf-rise" style={{ '--i': 2 }} aria-label="Needs you">
+                <PanelHeader
+                    title="Needs you"
+                    meta={hasPending ? `${needsYou.length} actionable` : 'All clear'}
+                />
+
+                {!hasPending ? (
+                    <EmptyState
+                        variant="approvals"
+                        title="All clear"
+                        description="You have no pending approvals for your role or open incidents assigned to you."
+                        actionLabel="View Workflows"
+                        onAction={() => navigate('/workflows')}
+                    />
+                ) : (
+                    <div>
+                        {needsYou.map(({ workflow, nextStep }, idx) => {
+                            const creatorName = workflow.createdBy?.name || 'Team member';
+                            const creatorId = workflow.createdBy?._id || creatorName;
+                            const isApproval = workflow.type === 'APPROVAL';
+                            return (
+                                <div
+                                    key={workflow._id}
+                                    className={`grid grid-cols-[92px_minmax(0,1fr)_auto] gap-[16px] items-center py-[16px] px-[12px] -mx-[12px] rounded-control transition-colors duration-hover ease-veriflow hover:bg-hover max-[860px]:grid-cols-[minmax(0,1fr)] max-[860px]:gap-[8px] ${
+                                        idx === 0 ? '' : 'border-t border-line'
+                                    }`}
+                                >
+                                    <Pill variant={isApproval ? 'approval' : 'blocked'} className="justify-self-start">
+                                        {isApproval ? 'Approval' : 'Incident'}
+                                    </Pill>
+
+                                    <div className="flex gap-[12px] items-start min-w-0">
+                                        <Avatar
+                                            src={workflow.createdBy?.avatar}
+                                            userId={creatorId}
+                                            name={creatorName}
+                                            size="md"
+                                        />
+                                        <div className="min-w-0">
+                                            <b className="block text-[15px] leading-[1.3] font-bold text-ink truncate">
+                                                {workflow.title}
+                                                {nextStep && (
+                                                    <span className="text-[11px] font-bold text-gate-text border border-gate-border rounded-chip px-[6px] ml-[8px] align-[2px] whitespace-nowrap">
+                                                        Level {nextStep.level}
+                                                    </span>
+                                                )}
+                                            </b>
+                                            <span className="text-muted text-[13px] block truncate">
+                                                {isApproval
+                                                    ? `Requested by ${creatorName} · Role: ${nextStep?.role}`
+                                                    : `Assigned incident · ${workflow.status} · Created by ${creatorName}`}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <Link to={`/workflows/${workflow._id}`} className="no-underline max-[860px]:w-full">
+                                        <Button
+                                            variant={idx === 0 ? 'primary' : 'secondary'}
+                                            size="sm"
+                                            className="max-[860px]:w-full max-[860px]:h-[44px]"
+                                        >
+                                            {isApproval ? 'Review' : 'Inspect'}
+                                        </Button>
+                                    </Link>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+            </Card>
+
+            {/* Organization Recent Activity & Workspace Actions */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-[24px] vf-rise" style={{ '--i': 3 }}>
+                <Card className="lg:col-span-2" aria-label="Recent organization workflows">
+                    <PanelHeader
+                        title="Recent workflows"
+                        meta={
+                            <Link to="/workflows" className="text-brand font-bold hover:underline no-underline">
+                                View all ({stats.totalCount})
+                            </Link>
+                        }
+                    />
+
+                    {recentWorkflows.length === 0 ? (
+                        <EmptyState
+                            variant="results"
+                            title="No workflows yet"
+                            description="Start by creating an approval request or logging an operational incident."
+                            actionLabel="Create Workflow"
+                            onAction={() => navigate('/workflows/create')}
+                        />
+                    ) : (
+                        <div>
+                            {recentWorkflows.map((wf, idx) => {
+                                const creatorName = wf.createdBy?.name || 'Team member';
+                                const creatorId = wf.createdBy?._id || creatorName;
+                                const pillVariant =
+                                    wf.status === 'APPROVED' || wf.status === 'RESOLVED'
+                                        ? 'approval'
+                                        : wf.status === 'REJECTED'
+                                        ? 'blocked'
+                                        : 'neutral';
+
+                                return (
+                                    <Link
+                                        key={wf._id}
+                                        to={`/workflows/${wf._id}`}
+                                        className={`flex items-center gap-[12px] py-[14px] px-[12px] -mx-[12px] rounded-control hover:bg-hover transition-colors no-underline group ${
+                                            idx === 0 ? '' : 'border-t border-line'
+                                        }`}
+                                    >
+                                        <Avatar
+                                            src={wf.createdBy?.avatar}
+                                            userId={creatorId}
+                                            name={creatorName}
+                                            size="md"
+                                        />
+                                        <div className="flex-1 min-w-0">
+                                            <b className="block text-[15px] leading-[1.3] font-bold text-ink group-hover:text-brand transition-colors truncate">
+                                                {wf.title}
+                                            </b>
+                                            <span className="text-[13px] text-muted flex items-center gap-1.5 mt-0.5 truncate">
+                                                {wf.type === 'APPROVAL' ? (
+                                                    <FileCheck className="w-3.5 h-3.5 text-brand shrink-0" />
+                                                ) : (
+                                                    <AlertCircle className="w-3.5 h-3.5 text-coral shrink-0" />
+                                                )}
+                                                <span>
+                                                    {creatorName} · {new Date(wf.createdAt).toLocaleDateString()}
+                                                </span>
+                                            </span>
+                                        </div>
+                                        <Pill variant={pillVariant}>{wf.status}</Pill>
+                                    </Link>
+                                );
+                            })}
+                        </div>
+                    )}
+                </Card>
+
+                <Card aria-label="Workspace actions" className="flex flex-col gap-4">
+                    <PanelHeader title="Quick actions" />
+
+                    <Link to="/workflows/create" className="no-underline">
+                        <Button variant="primary" size="lg" className="w-full" leftIcon={<Plus className="w-4 h-4" />}>
+                            New workflow
+                        </Button>
+                    </Link>
+
+                    {canInvite && (
+                        <Button
+                            variant="secondary"
+                            size="lg"
+                            className="w-full"
+                            leftIcon={<Users className="w-4 h-4" />}
+                            onClick={() => {
+                                setInviteError('');
+                                setIsInviteOpen(true);
+                            }}
+                        >
+                            Invite team member
+                        </Button>
+                    )}
+
+                    <div className="mt-auto p-4 rounded-row bg-hover/50 border border-line">
+                        <div className="text-[12px] font-bold uppercase tracking-[0.12em] text-muted mb-1">
+                            Keyboard Shortcuts
+                        </div>
+                        <p className="text-[13px] text-muted m-0">
+                            Press <strong className="text-ink">Ctrl/Cmd + K</strong> to open the command palette or{' '}
+                            <strong className="text-ink">G</strong> then <strong className="text-ink">A / C / K</strong> to jump.
+                        </p>
+                    </div>
+                </Card>
             </div>
 
-            {/* Invite Modal */}
-            {isInviteOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-frame/80 backdrop-blur-sm p-4 animate-fade-in">
-                    <div className="bg-card border border-white/10 rounded-3xl w-full max-w-md p-6 relative shadow-2xl">
-                        <button 
-                            onClick={() => setIsInviteOpen(false)}
-                            className="absolute top-4 right-4 text-muted hover:text-white transition-colors"
+            {/* Invite Member Modal */}
+            <Modal
+                isOpen={isInviteOpen}
+                onClose={() => setIsInviteOpen(false)}
+                title="Invite team member"
+                description="Send an organization invitation link via email."
+                footer={
+                    <>
+                        <Button variant="ghost" onClick={() => setIsInviteOpen(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="overview-invite-form"
+                            variant="primary"
+                            loading={inviteLoading}
                         >
-                            <X className="w-6 h-6" />
-                        </button>
-                        
-                        <h2 className="text-2xl font-bold text-white mb-1">Invite Member</h2>
-                        <p className="text-sm text-muted mb-6">Add someone new to your organization.</p>
-                        
-                        <form onSubmit={handleInviteSubmit} className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-medium text-muted mb-1">Email</label>
-                                <div className="relative">
-                                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted" />
-                                    <input
-                                        type="email" required
-                                        value={inviteForm.email} onChange={(e) => setInviteForm({...inviteForm, email: e.target.value})}
-                                        className="w-full bg-frame border border-white/10 rounded-xl py-2.5 pl-11 pr-4 text-white outline-none focus:border-primary-500/50"
-                                        placeholder="jane@company.com"
-                                    />
-                                </div>
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-medium text-muted mb-1">Role</label>
-                                <div className="relative">
-                                    <Users className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted" />
-                                    <select
-                                        value={inviteForm.role} onChange={(e) => setInviteForm({...inviteForm, role: e.target.value})}
-                                        className="w-full bg-frame border border-white/10 rounded-xl py-2.5 pl-11 pr-4 text-white outline-none focus:border-primary-500/50 appearance-none"
-                                    >
-                                        <option value="EMPLOYEE">EMPLOYEE</option>
-                                        <option value="MANAGER">MANAGER</option>
-                                        <option value="ADMIN">ADMIN</option>
-                                        <option value="HR">HR</option>
-                                        <option value="FINANCE">FINANCE</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <button
-                                type="submit"
-                                disabled={inviteLoading}
-                                className="w-full mt-4 bg-primary-500 hover:bg-primary-600 text-white font-semibold py-3 rounded-xl transition-all disabled:opacity-50"
-                            >
-                                {inviteLoading ? 'Inviting...' : 'Send Invitation'}
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            )}
+                            Send invitation
+                        </Button>
+                    </>
+                }
+            >
+                <form id="overview-invite-form" onSubmit={handleInviteSubmit} className="space-y-4">
+                    {inviteError && (
+                        <div
+                            role="alert"
+                            aria-live="polite"
+                            className="p-3 rounded-control bg-pill-coral-bg text-pill-coral-text text-sm font-medium"
+                        >
+                            {inviteError}
+                        </div>
+                    )}
+                    <Input
+                        label="Work Email"
+                        type="email"
+                        required
+                        leftIcon={<Mail className="w-4 h-4" />}
+                        placeholder="colleague@company.com"
+                        value={inviteForm.email}
+                        onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
+                    />
+                    <Select
+                        label="Role"
+                        options={INVITE_ROLE_OPTIONS}
+                        value={inviteForm.role}
+                        onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}
+                    />
+                </form>
+            </Modal>
         </div>
     );
 };

@@ -1,5 +1,5 @@
 import React, { useState, useId } from 'react';
-import { getInitials } from './avatarUtils';
+import { getInitials, getDeterministicAvatarVariant } from './avatarUtils';
 
 /**
  * 4 Illustrated Default Avatars ported directly from docs/design/veriflow-overview-reference.html.
@@ -132,14 +132,15 @@ const ILLUSTRATED_COMPONENTS = [
 ];
 
 /**
- * Accessible Avatar component supporting image, initials fallback,
- * and the 4 illustrated default avatars from the Veriflow reference.
+ * Accessible Avatar component supporting image, deterministic illustrated fallback
+ * from userId, explicit illustratedVariant (1..4), or crisp initials fallback.
  *
  * @param {object} props
  * @param {string} [props.src]
  * @param {string} [props.alt]
  * @param {string} [props.name]
- * @param {number} [props.illustratedVariant] - 1, 2, 3, or 4
+ * @param {string} [props.userId] - Used to deterministically pick 1 of 4 illustrated defaults if no photo
+ * @param {number} [props.illustratedVariant] - Explicit 1, 2, 3, or 4
  * @param {'xs' | 'sm' | 'md' | 'lg' | 'xl'} [props.size='md']
  * @param {string} [props.className]
  */
@@ -147,6 +148,7 @@ export function Avatar({
     src,
     alt = '',
     name = '',
+    userId,
     illustratedVariant,
     size = 'md',
     className = '',
@@ -172,12 +174,20 @@ export function Avatar({
         );
     }
 
-    if (illustratedVariant && illustratedVariant >= 1 && illustratedVariant <= 4) {
-        const Comp = ILLUSTRATED_COMPONENTS[illustratedVariant - 1];
+    const resolvedVariant =
+        illustratedVariant && illustratedVariant >= 1 && illustratedVariant <= 4
+            ? illustratedVariant
+            : userId
+            ? getDeterministicAvatarVariant(userId)
+            : null;
+
+    if (resolvedVariant) {
+        const Comp = ILLUSTRATED_COMPONENTS[resolvedVariant - 1];
         return (
             <Comp
                 role="img"
-                aria-label={alt || name || `Avatar ${illustratedVariant}`}
+                aria-label={alt || name || `Avatar ${resolvedVariant}`}
+                data-initials={getInitials(name)}
                 className={`rounded-full shrink-0 block ${sizeClasses} ${className}`}
             />
         );
