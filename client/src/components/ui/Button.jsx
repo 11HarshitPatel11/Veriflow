@@ -65,8 +65,8 @@ export const Button = React.forwardRef(function Button(
             hover:bg-hero-btn-hover-bg hover:border-hero-btn-hover-bg hover:text-hero-btn-text
         `,
         danger: `
-            bg-coral text-white border border-coral
-            hover:opacity-90
+            bg-pill-coral-bg text-pill-coral-text border border-coral/35
+            hover:bg-coral/20
         `,
     }[variant] || '';
 
