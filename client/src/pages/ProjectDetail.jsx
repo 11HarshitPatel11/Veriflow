@@ -25,6 +25,7 @@ import {
     Select,
     Skeleton,
 } from '../components/ui';
+import { KanbanBoard } from '../components/taskflow/KanbanBoard';
 
 const TAB_OPTIONS = [
     { value: 'board', label: 'Board' },
@@ -199,10 +200,15 @@ export function ProjectDetail() {
             </div>
 
             {activeTab === 'board' && (
-                <EmptyState
-                    variant="results"
-                    title="Kanban Board"
-                    description="Kanban columns and drag-and-drop cards are loading in the next step."
+                <KanbanBoard
+                    projectId={project._id}
+                    projectKey={project.key}
+                    orgUsers={orgUsers}
+                    onOpenTask={(task) => {
+                        const next = new URLSearchParams(searchParams);
+                        next.set('task', `${project.key}-${task.number}`);
+                        setSearchParams(next);
+                    }}
                 />
             )}
 
