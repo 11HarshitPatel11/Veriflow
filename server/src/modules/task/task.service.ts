@@ -1,3 +1,4 @@
+import path from 'path';
 import { Request } from 'express';
 import { Types } from 'mongoose';
 import { Task, ITask, TaskStatus, TaskPriority } from './task.model';
@@ -20,6 +21,23 @@ const User = require('../auth/user.model');
 const { createAuditLog } = require('../audit/audit.service');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { notifyUser } = require('../notification/notification.service');
+
+function emitProjectEventSafe(
+    projectId: string,
+    event: 'task_created' | 'task_updated' | 'task_moved' | 'task_deleted',
+    payload: Record<string, unknown>
+): void {
+    try {
+        // Resolve src/socket.js directly so compiled dist/ shares the same io singleton
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { emitProjectEvent } = require(path.resolve(__dirname, '../../../src/socket'));
+        if (typeof emitProjectEvent === 'function') {
+            emitProjectEvent(projectId, event, payload);
+        }
+    } catch {
+        // Socket.io may not be initialized in unit tests
+    }
+}
 
 export const ALLOWED_TASK_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
     backlog: ['todo', 'canceled'],
@@ -177,6 +195,14 @@ export async function moveTask(input: MoveTaskInput): Promise<ITask> {
             orgId
         );
     }
+
+    emitProjectEventSafe(updated.projectId.toString(), 'task_moved', {
+        taskId: updated._id.toString(),
+        projectId: updated.projectId.toString(),
+        version: updated.version,
+        status: updated.status,
+        order: updated.order,
+    });
 
     return updated;
 }
@@ -365,6 +391,13 @@ export async function addBlocker(input: BlockerInput): Promise<ITask> {
         req,
     });
 
+    emitProjectEventSafe(updated.projectId.toString(), 'task_updated', {
+        taskId: updated._id.toString(),
+        projectId: updated.projectId.toString(),
+        version: updated.version,
+        changedFields: ['blockedBy'],
+    });
+
     return updated;
 }
 
@@ -395,6 +428,13 @@ export async function removeBlocker(input: BlockerInput): Promise<ITask> {
             version: updated.version,
         },
         req,
+    });
+
+    emitProjectEventSafe(updated.projectId.toString(), 'task_updated', {
+        taskId: updated._id.toString(),
+        projectId: updated.projectId.toString(),
+        version: updated.version,
+        changedFields: ['blockedBy'],
     });
 
     return updated;
@@ -540,6 +580,18 @@ export async function createTask(input: CreateTaskInput) {
     }
 
     const [enriched] = await enrichTasksWithBlockState([created.toObject()], orgId);
+
+    emitProjectEventSafe(projectId, 'task_created', {
+        taskId: created._id.toString(),
+        projectId,
+        version: created.version,
+        number: created.number,
+        title: created.title,
+        status: created.status,
+        priority: created.priority,
+        order: created.order,
+    });
+
     return enriched;
 }
 
@@ -703,6 +755,14 @@ export async function updateTask(input: UpdateTaskInput) {
     }
 
     const [enriched] = await enrichTasksWithBlockState([updated.toObject()], orgId);
+
+    emitProjectEventSafe(updated.projectId.toString(), 'task_updated', {
+        taskId: updated._id.toString(),
+        projectId: updated.projectId.toString(),
+        version: updated.version,
+        changedFields: Object.keys(setFields),
+    });
+
     return enriched;
 }
 
@@ -758,6 +818,12 @@ export async function archiveTask(input: ArchiveTaskInput): Promise<ITask> {
             version: updated.version,
         },
         req,
+    });
+
+    emitProjectEventSafe(updated.projectId.toString(), 'task_deleted', {
+        taskId: updated._id.toString(),
+        projectId: updated.projectId.toString(),
+        version: updated.version,
     });
 
     return updated;
