@@ -34,6 +34,17 @@ export function getContrastRatio(fgHex, bgHex) {
     return (brightest + 0.05) / (darkest + 0.05);
 }
 
+export function blendOverHex(fgHex, bgHex, alpha) {
+    const f = fgHex.replace('#', '').match(/.{2}/g).map((x) => parseInt(x, 16));
+    const b = bgHex.replace('#', '').match(/.{2}/g).map((x) => parseInt(x, 16));
+    return (
+        '#' +
+        f
+            .map((v, i) => Math.round(v * alpha + b[i] * (1 - alpha)).toString(16).padStart(2, '0'))
+            .join('')
+    );
+}
+
 describe('Design Tokens Contrast Verification (WCAG AA >= 4.5:1)', () => {
     describe('Dark Theme Token Pairs', () => {
         const darkSurfaces = {
@@ -154,6 +165,38 @@ describe('Design Tokens Contrast Verification (WCAG AA >= 4.5:1)', () => {
             expect(getContrastRatio('#FFFFFF', lightSurfaces.radar)).toBeGreaterThanOrEqual(4.5);
             expect(getContrastRatio('#AEB8CF', lightSurfaces.radar)).toBeGreaterThanOrEqual(4.5);
             expect(getContrastRatio('#121826', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
+        });
+    });
+
+    describe('Calendar Event Colors & Filled Badges (Both Themes)', () => {
+        it('ensures all Calendar event fills and filled badges pass >= 4.5:1 in Dark Theme', () => {
+            const darkPairs = [
+                ['Calendar Meeting (#FFFFFF on #2A66FF)', '#FFFFFF', '#2A66FF'],
+                ['Calendar Deadline / Solid Coral (#121826 on #FF7A6B)', '#121826', '#FF7A6B'],
+                ['Calendar Holiday/Training / Pill Approval (#A9C2FF on dark pill blue over #1C2640)', '#A9C2FF', blendOverHex('#2F6BFF', '#1C2640', 0.22)],
+                ['Calendar Leave/Interview (#F2F5FB on #263352)', '#F2F5FB', '#263352'],
+                ['Pill Blocked (#FF9F93 on dark pill coral over #1C2640)', '#FF9F93', blendOverHex('#FF7A6B', '#1C2640', 0.18)],
+                ['Pill Neutral (#C7D0E4 on #263352)', '#C7D0E4', '#263352'],
+            ];
+            for (const [label, fg, bg] of darkPairs) {
+                const ratio = getContrastRatio(fg, bg);
+                expect(ratio, `${label} measured ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
+            }
+        });
+
+        it('ensures all Calendar event fills and filled badges pass >= 4.5:1 in Light Theme', () => {
+            const lightPairs = [
+                ['Calendar Meeting (#FFFFFF on #2A66FF)', '#FFFFFF', '#2A66FF'],
+                ['Calendar Deadline / Solid Coral (#121826 on #FF7A6B)', '#121826', '#FF7A6B'],
+                ['Calendar Holiday/Training / Pill Approval (#1F4FD6 on #E6EEFF)', '#1F4FD6', '#E6EEFF'],
+                ['Calendar Leave/Interview (#121826 on #EEF1F7)', '#121826', '#EEF1F7'],
+                ['Pill Blocked (#B3321F on #FFE8E4)', '#B3321F', '#FFE8E4'],
+                ['Pill Neutral (#39445C on #EEF1F7)', '#39445C', '#EEF1F7'],
+            ];
+            for (const [label, fg, bg] of lightPairs) {
+                const ratio = getContrastRatio(fg, bg);
+                expect(ratio, `${label} measured ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
+            }
         });
     });
 });
