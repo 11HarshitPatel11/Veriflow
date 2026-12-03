@@ -34,6 +34,7 @@ export interface ITask extends Document {
     startedAt: Date | null;
     completedAt: Date | null;
     archivedAt: Date | null;
+    isDecision: boolean;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -134,6 +135,10 @@ const taskSchema = new Schema<ITask>(
         archivedAt: {
             type: Date,
             default: null,
+        },
+        isDecision: {
+            type: Boolean,
+            default: false,
         },
     },
     {

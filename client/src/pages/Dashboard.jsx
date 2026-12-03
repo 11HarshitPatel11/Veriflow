@@ -30,6 +30,12 @@ import {
     Skeleton,
 } from '../components/ui';
 import { HeroVerifyScene } from '../components/illustrations/HeroVerifyScene';
+import { BlockerRadarPanel } from '../components/taskflow/BlockerRadarPanel';
+import {
+    useProjectsQuery,
+    useTasksQuery,
+    useWorkloadQuery,
+} from '../services/tasks.api';
 
 const RANGE_OPTIONS = [
     { value: 'today', label: 'Today' },
@@ -60,6 +66,26 @@ export const Dashboard = () => {
         queryFn: async () => {
             const { data } = await api.get('/workflows');
             return data;
+        },
+    });
+
+    const { data: projects = [] } = useProjectsQuery('active');
+    const mostActiveProject = useMemo(() => {
+        if (!projects.length) return null;
+        return [...projects].sort((a, b) => (b.taskCounter || 0) - (a.taskCounter || 0))[0];
+    }, [projects]);
+
+    const { data: activeProjectTasks } = useTasksQuery(mostActiveProject?._id, {});
+    const { data: decisionTasksData } = useTasksQuery(mostActiveProject?._id, {
+        isDecision: 'true',
+        limit: 3,
+    });
+    const { data: workloadData, isLoading: workloadLoading } = useWorkloadQuery();
+    const { data: orgUsers = [] } = useQuery({
+        queryKey: ['org-users'],
+        queryFn: async () => {
+            const { data } = await api.get('/auth/users');
+            return data.users || data.data?.users || [];
         },
     });
 
@@ -422,6 +448,137 @@ export const Dashboard = () => {
                         </p>
                     </div>
                 </Card>
+            </div>
+
+            {/* TaskFlow Overview Panels: Blocker Radar, Workload & Decision Log */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                {mostActiveProject ? (
+                    <BlockerRadarPanel
+                        projectId={mostActiveProject._id}
+                        projectKey={mostActiveProject.key}
+                        projectName={mostActiveProject.name}
+                        tasks={activeProjectTasks?.tasks || []}
+                        orgUsers={orgUsers}
+                        compact
+                        onSelectTask={(node) =>
+                            navigate(
+                                `/projects/${mostActiveProject._id}?task=${mostActiveProject.key}-${node.number}`
+                            )
+                        }
+                    />
+                ) : (
+                    <section
+                        aria-label="Blocker Radar"
+                        className="bg-radar-bg border border-line text-white rounded-card p-[24px]"
+                    >
+                        <PanelHeader
+                            title="Blocker Radar"
+                            titleClassName="!text-frame-muted"
+                            metaClassName="!text-frame-muted"
+                            meta="TaskFlow"
+                        />
+                        <EmptyState
+                            variant="results"
+                            title="No projects yet"
+                            description="Create a project to monitor blocked dependency chains."
+                            action={
+                                <Link to="/projects/new" className="no-underline">
+                                    <Button variant="primary" size="sm">
+                                        New project
+                                    </Button>
+                                </Link>
+                            }
+                        />
+                    </section>
+                )}
+
+                <div className="space-y-6">
+                    <Card aria-label="Workload">
+                        <PanelHeader title="Workload" meta="Share of weekly capacity" />
+                        {workloadLoading ? (
+                            <Skeleton className="h-28 w-full" />
+                        ) : !(workloadData?.members?.length > 0) ? (
+                            <EmptyState
+                                variant="results"
+                                title="No workload data"
+                                description="Assign estimated tasks to team members to track capacity."
+                            />
+                        ) : (
+                            <div className="space-y-1">
+                                {workloadData.members.slice(0, 5).map((row) => (
+                                    <div
+                                        key={row.userId}
+                                        className="grid grid-cols-[110px_minmax(0,1fr)_52px] gap-[12px] items-center h-[40px]"
+                                    >
+                                        <span className="flex items-center gap-[8px] min-w-0">
+                                            <Avatar
+                                                userId={row.userId}
+                                                alt={row.name}
+                                                size="xs"
+                                            />
+                                            <span className="truncate text-body text-ink">
+                                                {row.name}
+                                            </span>
+                                        </span>
+                                        <div className="h-[8px] rounded-chip bg-track overflow-hidden">
+                                            <div
+                                                className={`h-[8px] rounded-chip vf-grow ${
+                                                    row.overCapacity ? 'bg-coral' : 'bg-brand'
+                                                }`}
+                                                style={{
+                                                    width: `${Math.min(100, row.loadPercent)}%`,
+                                                }}
+                                            />
+                                        </div>
+                                        <span
+                                            className={`font-bold text-right text-body ${
+                                                row.overCapacity
+                                                    ? 'text-over-capacity'
+                                                    : 'text-ink'
+                                            }`}
+                                        >
+                                            {row.loadPercent}%
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </Card>
+
+                    <Card aria-label="Decision log">
+                        <PanelHeader
+                            title="Decision log"
+                            meta={mostActiveProject ? mostActiveProject.key : 'Pinned tasks'}
+                        />
+                        {!(decisionTasksData?.tasks?.length > 0) ? (
+                            <EmptyState
+                                variant="results"
+                                title="No pinned decisions"
+                                description="Pin key tasks as decisions inside any task detail drawer."
+                            />
+                        ) : (
+                            <div>
+                                {decisionTasksData.tasks.slice(0, 3).map((dec, idx) => (
+                                    <Link
+                                        key={dec._id}
+                                        to={`/projects/${dec.projectId}?task=${mostActiveProject?.key || 'TF'}-${dec.number}`}
+                                        className={`block py-[12px] no-underline group ${
+                                            idx === 0 ? 'pt-[4px]' : 'border-t border-line'
+                                        }`}
+                                    >
+                                        <b className="block text-[15px] mb-[2px] font-bold text-ink group-hover:text-brand transition-colors">
+                                            {dec.title}
+                                        </b>
+                                        <span className="text-muted text-[13px]">
+                                            {mostActiveProject?.key || 'TF'}-{dec.number} ·{' '}
+                                            {new Date(dec.updatedAt).toLocaleDateString()}
+                                        </span>
+                                    </Link>
+                                ))}
+                            </div>
+                        )}
+                    </Card>
+                </div>
             </div>
 
             {/* Invite Member Modal */}

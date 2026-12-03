@@ -95,6 +95,8 @@ describe('Overview Page Real Data Metrics & Deterministic Avatars', () => {
             defaultOptions: { queries: { retry: false } },
         });
         qc.setQueryData(['workflows', 'org-1'], []);
+        qc.setQueryData(['projects'], []);
+        qc.setQueryData(['workload'], { members: [] });
 
         const html = ReactDOMServer.renderToString(
             <QueryClientProvider client={qc}>
@@ -107,8 +109,11 @@ describe('Overview Page Real Data Metrics & Deterministic Avatars', () => {
         );
 
         expect(html).toContain('All clear');
+        expect(html).toContain('No projects yet');
+        expect(html).toContain('No workload data');
+        expect(html).toContain('No pinned decisions');
         expect(html).not.toContain('0 items need you');
-        expect(html).not.toContain('Blocker Radar');
-        expect(html).not.toContain('Decision log');
+        expect(html).not.toContain('PixelCraft');
+        expect(html).not.toContain('Razorpay or Stripe');
     });
 });
