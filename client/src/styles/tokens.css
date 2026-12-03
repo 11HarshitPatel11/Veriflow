@@ -1,0 +1,275 @@
+/* ==========================================================================
+   Veriflow Design Tokens
+   Source of truth: docs/design/veriflow-overview-reference.html
+   Strict 8px grid, WCAG AA (>= 4.5:1) contrast, pure CSS custom properties
+   ========================================================================== */
+
+:root,
+:root[data-theme="dark"],
+[data-theme="dark"] {
+  /* Color Tokens - Surfaces (--fr, --sh, --cd, --ln, --rd, --hov) */
+  --color-frame: #121826;
+  --color-sheet: #161E31;
+  --color-card: #1C2640;
+  --color-line: #2B3858;
+  --color-hover: #223052;
+  --color-radar-bg: #0E1320;
+
+  /* Color Tokens - Typography (--ink, --mu) */
+  --color-ink: #F2F5FB;
+  --color-muted: #9AA7C0;
+
+  /* Navy Frame Tokens (--nv2, --nl, plus .side/.chrome text colors) */
+  --color-navy-2: #1C2640;
+  --color-navy-line: #2B3858;
+  --color-frame-text: #FFFFFF;
+  --color-frame-muted: #AEB8CF;
+  --color-frame-label: #8793AD;
+  --color-frame-hover: #1C2640;
+
+  /* Brand Tokens (--bl, --bd, --bt) */
+  --color-brand: #2A66FF;
+  --color-brand-dark: #1F4FD6;
+  --color-brand-tint: #8FB0FF;
+  --color-brand-text-dark: #A9C2FF;
+
+  /* Status / Alert Tokens (--co, --over) */
+  --color-coral: #FF7A6B;
+  --color-coral-text-dark: #FF9F93;
+  --color-coral-text-light: #B3321F;
+  --color-over-capacity: #FF9F93;
+
+  /* Pill Tints - Dark (--pbb, --pbt, --pcb, --pct, --pnb, --pnt) */
+  --pill-blue-bg: rgba(47, 107, 255, 0.22);
+  --pill-blue-text: #A9C2FF;
+  --pill-coral-bg: rgba(255, 122, 107, 0.18);
+  --pill-coral-text: #FF9F93;
+  --pill-neutral-bg: #263352;
+  --pill-neutral-text: #C7D0E4;
+
+  /* Button Tokens (--bdr, --bhb, --bht) */
+  --btn-border: #3A4B78;
+  --btn-hover-bg: rgba(47, 107, 255, 0.16);
+  --btn-hover-text: #FFFFFF;
+
+  /* Hero CTA Button Tokens (--wb, --wt, --wh) */
+  --hero-btn-bg: #121826;
+  --hero-btn-text: #FFFFFF;
+  --hero-btn-hover-bg: #0B101C;
+
+  /* Workload Track & Gate Chip Tokens (--trk, --gb, --gt) */
+  --color-track: #121826;
+  --gate-border: #3C5CB0;
+  --gate-text: #A9C2FF;
+
+  /* Segmented Control Tokens (--segb, --segon) */
+  --seg-bg: #121826;
+  --seg-active-bg: #2A66FF;
+
+  /* Active Navigation Indicator (--abg, --atx) */
+  --nav-active-pill: #2A66FF;
+  --nav-active-text: #FFFFFF;
+
+  /* Focus Ring */
+  --focus-ring-color: #2A66FF;
+
+  /* Radii Scale */
+  --radius-chip: 4px;
+  --radius-pill: 6px;
+  --radius-sm: 8px;
+  --radius-seg: 9px;
+  --radius-control: 10px;
+  --radius-row: 12px;
+  --radius-card: 16px;
+  --radius-sheet: 20px;
+
+  /* Control Heights */
+  --height-control-sm: 36px;
+  --height-control-md: 40px;
+  --height-control-lg: 44px;
+
+  /* Motion Curves & Durations */
+  --ease-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --duration-hover: 160ms;
+  --duration-toggle: 250ms;
+  --duration-entrance: 600ms;
+  --stagger-step: 80ms;
+}
+
+:root[data-theme="light"],
+[data-theme="light"] {
+  /* Color Tokens - Surfaces (--sh, --cd, --ln, --rd, --hov) */
+  /* Sidebar and topbar stay navy frame #121826 */
+  --color-frame: #121826;
+  --color-sheet: #FFFFFF;
+  --color-card: #FFFFFF;
+  --color-line: #E3E9F4;
+  --color-hover: #F5F8FF;
+  --color-radar-bg: #121826;
+
+  /* Color Tokens - Typography (--ink, --mu) */
+  --color-ink: #121826;
+  --color-muted: #5B667D;
+
+  /* Navy Frame Tokens stay navy across light theme */
+  --color-navy-2: #1C2640;
+  --color-navy-line: #2B3858;
+  --color-frame-text: #FFFFFF;
+  --color-frame-muted: #AEB8CF;
+  --color-frame-label: #8793AD;
+  --color-frame-hover: #1C2640;
+
+  /* Brand Tokens */
+  --color-brand: #2A66FF;
+  --color-brand-dark: #1F4FD6;
+  --color-brand-tint: #8FB0FF;
+  --color-brand-text-dark: #1F4FD6;
+
+  /* Status / Alert Tokens (--co, --over) */
+  --color-coral: #FF7A6B;
+  --color-coral-text-dark: #B3321F;
+  --color-coral-text-light: #B3321F;
+  --color-over-capacity: #B3321F;
+
+  /* Pill Tints - Light (--pbb, --pbt, --pcb, --pct, --pnb, --pnt) */
+  --pill-blue-bg: #E6EEFF;
+  --pill-blue-text: #1F4FD6;
+  --pill-coral-bg: #FFE8E4;
+  --pill-coral-text: #B3321F;
+  --pill-neutral-bg: #EEF1F7;
+  --pill-neutral-text: #39445C;
+
+  /* Button Tokens (--bdr, --bhb, --bht) */
+  --btn-border: #CBD5E8;
+  --btn-hover-bg: #F5F8FF;
+  --btn-hover-text: #1F4FD6;
+
+  /* Hero CTA Button Tokens (--wb, --wt, --wh) */
+  --hero-btn-bg: #FFFFFF;
+  --hero-btn-text: #121826;
+  --hero-btn-hover-bg: #EAF0FF;
+
+  /* Workload Track & Gate Chip Tokens (--trk, --gb, --gt) */
+  --color-track: #EDF1F8;
+  --gate-border: #B7CBFF;
+  --gate-text: #1F4FD6;
+
+  /* Segmented Control Tokens (--segb, --segon) */
+  --seg-bg: #EEF2FA;
+  --seg-active-bg: #121826;
+
+  /* Active Navigation Indicator (--abg, --atx) */
+  --nav-active-pill: #FFFFFF;
+  --nav-active-text: #121826;
+
+  /* Focus Ring */
+  --focus-ring-color: #2A66FF;
+}
+
+/* ==========================================================================
+   Typography Base & Tabular Numbers
+   ========================================================================== */
+html {
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-feature-settings: "tnum" 1;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ==========================================================================
+   Reference Motion Keyframes & Reduced Motion Support
+   ========================================================================== */
+@keyframes vf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes vf-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes vf-march {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+@keyframes vf-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes vf-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vf-rise {
+  animation: vf-rise 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 80ms);
+}
+
+.vf-grow {
+  transform-origin: left;
+  animation: vf-grow 1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: 500ms;
+}
+
+.vf-chain {
+  animation: vf-march 1.2s linear infinite;
+}
+
+.vf-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vf-ping 2s ease-out infinite;
+}
+
+.vf-live-ping {
+  animation: vf-ping 2s ease-out infinite;
+}
+
+.vf-sweep {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: vf-sweep 9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .vf-rise,
+  .vf-grow,
+  .vf-chain,
+  .vf-pulse,
+  .vf-live-ping,
+  .vf-sweep {
+    animation: none !important;
+    transition: none !important;
+  }
+}

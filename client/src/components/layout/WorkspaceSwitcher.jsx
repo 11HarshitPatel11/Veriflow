@@ -6,8 +6,6 @@ import {
     Check,
     PlusCircle,
     Key,
-    Building2,
-    Shield,
 } from 'lucide-react';
 import useAuthStore from '../../store/authStore';
 import useActiveOrg from '../../hooks/useActiveOrg';
@@ -21,7 +19,6 @@ export const WorkspaceSwitcher = () => {
     const { user, setOrg } = useAuthStore();
     const { orgId: activeOrgId, orgName, role: activeRole } = useActiveOrg();
 
-    // Close on outside click
     useEffect(() => {
         const handleClickOutside = (event) => {
             if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
@@ -29,11 +26,19 @@ export const WorkspaceSwitcher = () => {
             }
         };
 
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                setIsOpen(false);
+            }
+        };
+
         if (isOpen) {
             document.addEventListener('mousedown', handleClickOutside);
+            document.addEventListener('keydown', handleKeyDown);
         }
         return () => {
             document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('keydown', handleKeyDown);
         };
     }, [isOpen]);
 
@@ -48,49 +53,42 @@ export const WorkspaceSwitcher = () => {
         setIsOpen(false);
     };
 
-    const getInitials = (name = 'W') => {
-        return name
-            .split(' ')
-            .map((n) => n[0])
-            .join('')
-            .toUpperCase()
-            .slice(0, 2);
+    const formatRole = (role = 'MEMBER') => {
+        const r = String(role).toLowerCase();
+        return r.charAt(0).toUpperCase() + r.slice(1);
     };
 
     return (
-        <div className="relative px-4 pb-2" ref={dropdownRef}>
-            {/* Linear-style workspace trigger button */}
+        <div className="relative select-none" ref={dropdownRef}>
             <button
                 type="button"
                 onClick={() => setIsOpen((prev) => !prev)}
                 aria-haspopup="true"
                 aria-expanded={isOpen}
-                className="w-full flex items-center justify-between p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all duration-200 group text-left"
+                aria-label="Switch workspace"
+                className="w-full flex items-center gap-[10px] p-[10px] border border-navy-line rounded-control bg-navy-2 text-white font-sans text-left cursor-pointer transition-colors duration-hover ease-veriflow hover:border-brand-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-frame"
             >
-                <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-500 to-indigo-600 flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-sm">
-                        {getInitials(orgName)}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                        <div className="text-sm font-semibold text-white truncate">
-                            {orgName || 'Workspace'}
-                        </div>
-                        <div className="text-[10px] text-slate-400 font-medium tracking-wide uppercase truncate">
-                            {activeRole || 'MEMBER'}
-                        </div>
-                    </div>
+                <div className="w-[28px] h-[28px] rounded-[7px] bg-brand grid place-items-center font-bold text-white shrink-0">
+                    {(orgName || 'W').charAt(0).toUpperCase()}
                 </div>
-                <ChevronsUpDown className="w-4 h-4 text-slate-400 group-hover:text-white shrink-0 ml-1" />
+                <div className="min-w-0">
+                    <b className="block text-[14px] leading-[1.2] font-bold text-white truncate">
+                        {orgName || 'Workspace'}
+                    </b>
+                    <small className="text-frame-muted text-[12px] block truncate">
+                        {formatRole(activeRole)} · {organizations.length} {organizations.length === 1 ? 'org' : 'orgs'}
+                    </small>
+                </div>
+                <ChevronsUpDown className="w-[18px] h-[18px] ml-auto text-frame-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
             </button>
 
-            {/* Dropdown Menu */}
             {isOpen && (
                 <div
                     role="menu"
                     aria-label="Workspace switcher"
-                    className="absolute left-4 right-4 top-full mt-1.5 z-50 bg-slate-900 border border-white/10 rounded-xl shadow-2xl p-1.5 backdrop-blur-2xl animate-slide-up space-y-1"
+                    className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-navy-2 border border-navy-line rounded-row shadow-2xl p-1.5 space-y-1 text-white"
                 >
-                    <div className="px-2.5 py-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                    <div className="px-2.5 py-1 text-[11px] font-bold text-frame-label uppercase tracking-[0.12em]">
                         Workspaces
                     </div>
 
@@ -107,30 +105,30 @@ export const WorkspaceSwitcher = () => {
                                     type="button"
                                     role="menuitem"
                                     onClick={() => handleSwitchOrg(oId)}
-                                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-all ${
+                                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-control text-xs font-medium transition-colors ${
                                         isActive
-                                            ? 'bg-primary-500/15 text-primary-300 font-semibold border border-primary-500/25'
-                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                                            ? 'bg-brand text-white font-bold'
+                                            : 'text-frame-muted hover:bg-frame hover:text-white'
                                     }`}
                                 >
                                     <div className="flex items-center gap-2 min-w-0">
-                                        <div className="w-6 h-6 rounded-md bg-white/10 flex items-center justify-center text-[10px] font-bold text-white shrink-0">
-                                            {getInitials(oName)}
-                                        </div>
+                                        <span className="w-6 h-6 rounded-[6px] bg-brand/30 flex items-center justify-center text-[11px] font-bold text-white shrink-0">
+                                            {oName.charAt(0).toUpperCase()}
+                                        </span>
                                         <span className="truncate">{oName}</span>
                                     </div>
                                     <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-slate-400 border border-white/5">
+                                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-frame/70 text-frame-muted">
                                             {oRole}
                                         </span>
-                                        {isActive && <Check className="w-3.5 h-3.5 text-primary-400" />}
+                                        {isActive && <Check className="w-3.5 h-3.5 text-white" />}
                                     </div>
                                 </button>
                             );
                         })}
                     </div>
 
-                    <div className="border-t border-white/10 pt-1 space-y-0.5">
+                    <div className="border-t border-navy-line pt-1 space-y-0.5">
                         <button
                             type="button"
                             role="menuitem"
@@ -138,9 +136,9 @@ export const WorkspaceSwitcher = () => {
                                 setIsOpen(false);
                                 navigate('/onboarding');
                             }}
-                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-slate-300 hover:bg-white/5 hover:text-white transition-all"
+                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-control text-xs text-frame-muted hover:text-white hover:bg-frame transition-colors"
                         >
-                            <PlusCircle className="w-4 h-4 text-primary-400" />
+                            <PlusCircle className="w-4 h-4 text-brand-tint" />
                             <span>Create workspace</span>
                         </button>
 
@@ -151,9 +149,9 @@ export const WorkspaceSwitcher = () => {
                                 setIsOpen(false);
                                 navigate('/join');
                             }}
-                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-slate-300 hover:bg-white/5 hover:text-white transition-all"
+                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-control text-xs text-frame-muted hover:text-white hover:bg-frame transition-colors"
                         >
-                            <Key className="w-4 h-4 text-indigo-400" />
+                            <Key className="w-4 h-4 text-brand-tint" />
                             <span>Join with invite</span>
                         </button>
                     </div>

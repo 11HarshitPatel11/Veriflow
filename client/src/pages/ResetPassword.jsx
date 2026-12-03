@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'react-hot-toast';
-import { KeyRound, CheckCircle2, GitBranch, AlertCircle, ArrowLeft } from 'lucide-react';
+import { KeyRound, CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react';
 
 import api from '../services/api';
+import AuthSplitLayout from '../components/auth/AuthSplitLayout';
 import FormField from '../components/common/FormField';
 import PasswordInput from '../components/common/PasswordInput';
 import LoadingButton from '../components/common/LoadingButton';
@@ -31,18 +32,25 @@ export const ResetPassword = () => {
 
     const [serverError, setServerError] = useState('');
     const [isSuccess, setIsSuccess] = useState(false);
+    const errorBannerRef = useRef(null);
     const navigate = useNavigate();
 
     useEffect(() => {
-        // Strip the token from URL bar to prevent history & referrer leakage
         if (window.location.search || params.token) {
             window.history.replaceState({}, document.title, '/reset-password');
         }
     }, [params.token]);
 
+    useEffect(() => {
+        if (serverError && errorBannerRef.current) {
+            errorBannerRef.current.focus();
+        }
+    }, [serverError]);
+
     const {
         register,
         handleSubmit,
+        setFocus,
         control,
         formState: { errors, isSubmitting },
     } = useForm({
@@ -54,6 +62,11 @@ export const ResetPassword = () => {
     });
 
     const passwordValue = useWatch({ control, name: 'password' });
+
+    const onInvalid = (fieldErrors) => {
+        const firstKey = Object.keys(fieldErrors)[0];
+        if (firstKey) setFocus(firstKey);
+    };
 
     const onSubmit = async (values) => {
         setServerError('');
@@ -78,118 +91,106 @@ export const ResetPassword = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center p-6 relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-full h-full pointer-events-none">
-                <div className="absolute top-[-10%] right-[-10%] w-[40%] h-[40%] bg-primary-600/20 rounded-full blur-[120px]" />
-                <div className="absolute bottom-[-10%] left-[-10%] w-[40%] h-[40%] bg-indigo-600/20 rounded-full blur-[120px]" />
-            </div>
+        <AuthSplitLayout>
+            <div className="bg-card border border-line rounded-card p-6 sm:p-8 shadow-sm">
+                {isSuccess ? (
+                    <div className="text-center space-y-5 animate-slide-up" role="status" aria-live="polite">
+                        <div className="w-14 h-14 bg-pill-blue-bg border border-brand/25 rounded-card flex items-center justify-center mx-auto">
+                            <CheckCircle2 className="w-7 h-7 text-pill-blue-text" aria-hidden="true" />
+                        </div>
 
-            <div className="w-full max-w-md z-10 space-y-8">
-                <div className="text-center">
-                    <div className="inline-flex items-center justify-center p-3 rounded-2xl bg-gradient-to-br from-primary-400 to-primary-600 mb-4 group transition-transform hover:scale-105 duration-300 shadow-lg shadow-primary-500/20">
-                        <GitBranch className="text-white w-10 h-10" />
+                        <div>
+                            <h1 className="text-2xl font-bold text-ink mb-2">Password reset complete</h1>
+                            <p className="text-muted text-sm">
+                                All your active sessions have been safely logged out. You can now sign in with your new password.
+                            </p>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => navigate('/login')}
+                            className="w-full h-control-md px-5 rounded-btn bg-brand hover:bg-brand-dark text-white font-semibold transition-colors"
+                        >
+                            Sign in now
+                        </button>
                     </div>
-                    <h1 className="text-4xl font-bold text-white tracking-tight">Veriflow</h1>
-                </div>
+                ) : (
+                    <div className="space-y-5">
+                        <div>
+                            <h1 className="text-2xl font-bold text-ink">Set new password</h1>
+                            <p className="text-sm text-muted mt-1">
+                                Choose a strong password with at least 10 characters.
+                            </p>
+                        </div>
 
-                <div className="glass-card">
-                    {isSuccess ? (
-                        <div className="text-center space-y-6 animate-slide-up">
-                            <div className="w-16 h-16 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/10">
-                                <CheckCircle2 className="w-8 h-8 text-emerald-400" />
-                            </div>
-
-                            <div>
-                                <h2 className="text-2xl font-semibold text-white mb-2">Password Reset Complete</h2>
-                                <p className="text-slate-400 text-sm">
-                                    All your active sessions have been safely logged out. You can now log in with your new password.
-                                </p>
-                            </div>
-
-                            <button
-                                type="button"
-                                onClick={() => navigate('/login')}
-                                className="w-full py-3 px-6 rounded-xl bg-gradient-to-r from-primary-500 to-indigo-600 hover:from-primary-600 hover:to-indigo-700 text-white font-semibold transition-all shadow-lg shadow-primary-500/20"
+                        {serverError && (
+                            <div
+                                ref={errorBannerRef}
+                                tabIndex={-1}
+                                role="alert"
+                                aria-live="polite"
+                                className="p-3.5 rounded-row bg-pill-coral-bg border border-coral/30 text-pill-coral-text flex items-start gap-2.5 text-sm outline-none"
                             >
-                                Sign In Now
-                            </button>
-                        </div>
-                    ) : (
-                        <div className="space-y-6">
-                            <div>
-                                <h2 className="text-2xl font-semibold text-white mb-2">Set New Password</h2>
-                                <p className="text-sm text-slate-400">
-                                    Choose a strong password with at least 10 characters.
-                                </p>
+                                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-coral" aria-hidden="true" />
+                                <div>{serverError}</div>
                             </div>
+                        )}
 
-                            {serverError && (
-                                <div
-                                    role="alert"
-                                    aria-live="polite"
-                                    className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-start gap-3 text-sm animate-slide-up"
-                                >
-                                    <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-                                    <div>{serverError}</div>
-                                </div>
-                            )}
-
-                            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-                                <FormField
-                                    label="New Password"
+                        <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4" noValidate>
+                            <FormField
+                                label="New Password"
+                                id="reset-password"
+                                error={errors.password}
+                                required
+                            >
+                                <PasswordInput
+                                    {...register('password')}
                                     id="reset-password"
-                                    error={errors.password}
-                                    required
-                                >
-                                    <PasswordInput
-                                        {...register('password')}
-                                        id="reset-password"
-                                        value={passwordValue}
-                                        showStrength={true}
-                                        autoComplete="new-password"
-                                        placeholder="Min 10 characters"
-                                    />
-                                </FormField>
+                                    value={passwordValue}
+                                    showStrength={true}
+                                    autoComplete="new-password"
+                                    placeholder="Min 10 characters"
+                                />
+                            </FormField>
 
-                                <FormField
-                                    label="Confirm New Password"
+                            <FormField
+                                label="Confirm New Password"
+                                id="reset-confirm-password"
+                                error={errors.confirmPassword}
+                                required
+                            >
+                                <PasswordInput
+                                    {...register('confirmPassword')}
                                     id="reset-confirm-password"
-                                    error={errors.confirmPassword}
-                                    required
-                                >
-                                    <PasswordInput
-                                        {...register('confirmPassword')}
-                                        id="reset-confirm-password"
-                                        autoComplete="new-password"
-                                        placeholder="Re-enter password"
-                                    />
-                                </FormField>
+                                    autoComplete="new-password"
+                                    placeholder="Re-enter password"
+                                />
+                            </FormField>
 
-                                <LoadingButton
-                                    type="submit"
-                                    loading={isSubmitting}
-                                    loadingText="Updating password..."
-                                    icon={KeyRound}
-                                    className="w-full mt-2"
-                                >
-                                    Update Password
-                                </LoadingButton>
-                            </form>
+                            <LoadingButton
+                                type="submit"
+                                loading={isSubmitting}
+                                loadingText="Updating password..."
+                                icon={KeyRound}
+                                className="w-full mt-2"
+                            >
+                                Update password
+                            </LoadingButton>
+                        </form>
 
-                            <div className="text-center pt-2">
-                                <Link
-                                    to="/login"
-                                    className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white transition-colors"
-                                >
-                                    <ArrowLeft className="w-4 h-4" />
-                                    Return to Sign In
-                                </Link>
-                            </div>
+                        <div className="text-center pt-2 border-t border-line">
+                            <Link
+                                to="/login"
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-ink transition-colors pt-2"
+                            >
+                                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                                Return to Sign in
+                            </Link>
                         </div>
-                    )}
-                </div>
+                    </div>
+                )}
             </div>
-        </div>
+        </AuthSplitLayout>
     );
 };
 

@@ -4,56 +4,47 @@ import api from '../services/api';
 const useCalendarStore = create((set) => ({
     events: [],
     loading: false,
+    error: null,
 
     fetchEvents: async (startTime, endTime) => {
-        set({ loading: true });
+        set({ loading: true, error: null });
         try {
             const params = {};
             if (startTime) params.startTime = startTime;
             if (endTime) params.endTime = endTime;
             const res = await api.get('/calendar', { params });
-            set({ events: res.data, loading: false });
-        } catch (error) {
-            console.error('Error fetching events:', error);
-            set({ loading: false });
+            set({ events: res.data || [], loading: false });
+        } catch (err) {
+            set({
+                error: err.response?.data?.message || 'Unable to load calendar events.',
+                loading: false,
+            });
         }
     },
 
     createEvent: async (eventData) => {
-        try {
-            const res = await api.post('/calendar', eventData);
-            set((state) => ({ events: [...state.events, res.data.event] }));
-            return res.data;
-        } catch (error) {
-            console.error('Error creating event:', error);
-            throw error;
+        const res = await api.post('/calendar', eventData);
+        const created = res.data?.event || res.data;
+        if (created) {
+            set((state) => ({ events: [...state.events, created] }));
         }
+        return res.data;
     },
 
     updateEventStatus: async (id, status) => {
-        try {
-            const res = await api.put(`/calendar/${id}/status`, { status });
-            set((state) => ({
-                events: state.events.map(ev => ev._id === id ? res.data : ev)
-            }));
-            return res.data;
-        } catch (error) {
-            console.error('Error updating event status:', error);
-            throw error;
-        }
+        const res = await api.put(`/calendar/${id}/status`, { status });
+        set((state) => ({
+            events: state.events.map((ev) => (ev._id === id ? res.data : ev)),
+        }));
+        return res.data;
     },
 
     deleteEvent: async (id) => {
-        try {
-            await api.delete(`/calendar/${id}`);
-            set((state) => ({
-                events: state.events.filter(ev => ev._id !== id)
-            }));
-        } catch (error) {
-            console.error('Error deleting event:', error);
-            throw error;
-        }
-    }
+        await api.delete(`/calendar/${id}`);
+        set((state) => ({
+            events: state.events.filter((ev) => ev._id !== id),
+        }));
+    },
 }));
 
 export default useCalendarStore;

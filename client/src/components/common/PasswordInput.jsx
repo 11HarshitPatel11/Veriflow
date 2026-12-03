@@ -9,7 +9,7 @@ function cn(...inputs) {
 
 function calculatePasswordStrength(password = '') {
     if (!password) {
-        return { score: 0, label: '', color: 'bg-slate-700' };
+        return { score: 0, label: '', color: 'bg-hover', text: 'text-muted' };
     }
 
     let score = 0;
@@ -19,18 +19,17 @@ function calculatePasswordStrength(password = '') {
     if (/\d/.test(password)) score += 1;
     if (/[^a-zA-Z0-9]/.test(password)) score += 1;
 
-    // Normalize to 1-4
     if (password.length < 10) {
-        return { score: 1, label: 'Weak (min 10 chars)', color: 'bg-red-500' };
+        return { score: 1, label: 'Weak (min 10 chars)', color: 'bg-coral', text: 'text-coral' };
     }
 
     if (score <= 2) {
-        return { score: 2, label: 'Fair', color: 'bg-amber-500' };
+        return { score: 2, label: 'Fair', color: 'bg-muted', text: 'text-muted' };
     }
     if (score === 3 || score === 4) {
-        return { score: 3, label: 'Good', color: 'bg-blue-500' };
+        return { score: 3, label: 'Good', color: 'bg-brand-tint', text: 'text-pill-blue-text' };
     }
-    return { score: 4, label: 'Strong', color: 'bg-emerald-500' };
+    return { score: 4, label: 'Strong', color: 'bg-brand', text: 'text-pill-blue-text' };
 }
 
 export const PasswordInput = forwardRef(function PasswordInput(
@@ -50,7 +49,7 @@ export const PasswordInput = forwardRef(function PasswordInput(
     return (
         <div className="w-full space-y-2">
             <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none" />
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" />
                 <input
                     ref={ref}
                     id={id}
@@ -58,7 +57,7 @@ export const PasswordInput = forwardRef(function PasswordInput(
                     value={value}
                     placeholder={placeholder}
                     className={cn(
-                        'w-full bg-slate-900 border border-white/10 rounded-xl py-3 pl-11 pr-11 text-white outline-none focus:border-primary-500/50 transition-colors',
+                        'w-full h-control-md bg-card border border-line rounded-row pl-10 pr-10 text-body text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 transition-all',
                         className
                     )}
                     {...props}
@@ -69,7 +68,7 @@ export const PasswordInput = forwardRef(function PasswordInput(
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     aria-pressed={showPassword}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 focus:outline-none p-1 rounded-lg"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand p-1.5 rounded-lg transition-colors"
                 >
                     {showPassword ? (
                         <EyeOff className="w-4 h-4" />
@@ -87,24 +86,14 @@ export const PasswordInput = forwardRef(function PasswordInput(
                                 key={step}
                                 className={cn(
                                     'h-full flex-1 rounded-full transition-colors duration-300',
-                                    strength.score >= step
-                                        ? strength.color
-                                        : 'bg-slate-800'
+                                    strength.score >= step ? strength.color : 'bg-hover'
                                 )}
                             />
                         ))}
                     </div>
-                    <div className="flex justify-between items-center text-xs text-slate-400">
-                        <span>Password strength:</span>
-                        <span
-                            className={cn(
-                                'font-medium',
-                                strength.score === 1 && 'text-red-400',
-                                strength.score === 2 && 'text-amber-400',
-                                strength.score === 3 && 'text-blue-400',
-                                strength.score === 4 && 'text-emerald-400'
-                            )}
-                        >
+                    <div className="flex justify-between items-center text-xs text-muted">
+                        <span>Password strength</span>
+                        <span className={cn('font-semibold', strength.text)}>
                             {strength.label}
                         </span>
                     </div>

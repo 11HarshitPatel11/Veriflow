@@ -1,57 +1,100 @@
-import React, { useState, useEffect } from 'react';
-import { 
-    Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Users,
-    Video, MapPin, Clock, AlignLeft, Settings, Bell, Search, Filter, Hash, MoreVertical, Check, X
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+    ChevronLeft,
+    ChevronRight,
+    Plus,
+    Users,
+    Video,
+    Clock,
+    Check,
+    X,
+    Trash2,
 } from 'lucide-react';
-import { 
-    format, addMonths, subMonths, startOfWeek, endOfWeek, eachDayOfInterval, 
-    startOfMonth, endOfMonth, isSameMonth, isSameDay, isToday
+import {
+    format,
+    addMonths,
+    subMonths,
+    addWeeks,
+    subWeeks,
+    addDays,
+    subDays,
+    startOfWeek,
+    endOfWeek,
+    eachDayOfInterval,
+    startOfMonth,
+    endOfMonth,
+    isSameMonth,
+    isSameDay,
+    isToday,
 } from 'date-fns';
+import { toast } from 'react-hot-toast';
 import useCalendarStore from '../store/calendarStore';
 import useAuthStore from '../store/authStore';
+import useActiveOrg from '../hooks/useActiveOrg';
+import {
+    Avatar,
+    Button,
+    EmptyState,
+    ErrorState,
+    Input,
+    Modal,
+    Pill,
+    SegmentedControl,
+    Select,
+    Skeleton,
+} from '../components/ui';
+
+const VIEW_OPTIONS = [
+    { value: 'month', label: 'Month' },
+    { value: 'week', label: 'Week' },
+    { value: 'day', label: 'Day' },
+    { value: 'agenda', label: 'Agenda' },
+];
+
+const EVENT_TYPE_OPTIONS = [
+    { value: 'Meeting', label: 'Meeting' },
+    { value: 'Deadline', label: 'Deadline' },
+    { value: 'Interview', label: 'Interview' },
+    { value: 'Training Session', label: 'Training Session' },
+    { value: 'Leave', label: 'Leave' },
+    { value: 'Company Holiday', label: 'Company Holiday' },
+];
+
+const VISIBILITY_OPTIONS = [
+    { value: 'org', label: 'Organization' },
+    { value: 'team', label: 'Team only' },
+    { value: 'private', label: 'Private' },
+];
+
+function getEventBadgeStyle(type) {
+    switch (type) {
+        case 'Meeting':
+            return 'bg-brand text-white border-brand';
+        case 'Deadline':
+            return 'bg-coral text-[#121826] border-coral';
+        case 'Company Holiday':
+        case 'Training Session':
+            return 'bg-pill-blue-bg text-pill-blue-text border-brand/30';
+        default:
+            return 'bg-pill-neutral-bg text-ink border-line';
+    }
+}
 
 export default function CalendarModule() {
     const { user } = useAuthStore();
-    const { events, fetchEvents, createEvent, loading } = useCalendarStore();
-    
+    const { isAdmin } = useActiveOrg();
+    const { events, fetchEvents, createEvent, deleteEvent, loading, error } = useCalendarStore();
+
     const [currentDate, setCurrentDate] = useState(new Date());
-    const [view, setView] = useState('month'); // month, week, day, agenda
+    const [view, setView] = useState('month');
     const [showNewEventModal, setShowNewEventModal] = useState(false);
     const [selectedEvent, setSelectedEvent] = useState(null);
-    const [filterType, setFilterType] = useState('all'); // all, my, team
+    const [eventToDelete, setEventToDelete] = useState(null);
+    const [filterType, setFilterType] = useState('all');
+    const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [formError, setFormError] = useState('');
 
-    // Fetch initial events
-    useEffect(() => {
-        const start = startOfMonth(subMonths(currentDate, 1));
-        const end = endOfMonth(addMonths(currentDate, 1));
-        fetchEvents(start.toISOString(), end.toISOString());
-    }, [fetchEvents, currentDate]);
-
-    // View calculations
-    const prevMonth = () => setCurrentDate(subMonths(currentDate, 1));
-    const nextMonth = () => setCurrentDate(addMonths(currentDate, 1));
-    const goToday = () => setCurrentDate(new Date());
-
-    // Generate accurate month grid days
-    const monthStart = startOfMonth(currentDate);
-    const monthEnd = endOfMonth(monthStart);
-    const startDate = startOfWeek(monthStart);
-    const endDate = endOfWeek(monthEnd);
-
-    const monthDays = eachDayOfInterval({ start: startDate, end: endDate });
-
-    // Helper: color code by event type
-    const getEventColor = (type) => {
-        switch(type) {
-            case 'Meeting': return 'bg-primary-500 text-white border-primary-600';
-            case 'Deadline': return 'bg-red-500 text-white border-red-600';
-            case 'Company Holiday': return 'bg-yellow-500 text-slate-900 border-yellow-600';
-            case 'Leave': return 'bg-orange-500 text-white border-orange-600';
-            default: return 'bg-slate-700 text-slate-200 border-slate-600';
-        }
-    };
-
-    // Form State
     const [formData, setFormData] = useState({
         title: '',
         type: 'Meeting',
@@ -60,311 +103,693 @@ export default function CalendarModule() {
         endTime: '',
         meetingLink: '',
         location: '',
-        visibility: 'org'
+        visibility: 'org',
     });
 
-    const handleCreateSubmit = async (e) => {
-        e.preventDefault();
-        try {
-            await createEvent(formData);
-            setShowNewEventModal(false);
-            setFormData({ title: '', type: 'Meeting', description: '', startTime: '', endTime: '', meetingLink: '', location: '', visibility: 'org' });
-        } catch {
-            alert('Failed to create event');
-        }
+    const loadWindow = useCallback(() => {
+        const start = startOfMonth(subMonths(currentDate, 1));
+        const end = endOfMonth(addMonths(currentDate, 1));
+        fetchEvents(start.toISOString(), end.toISOString());
+    }, [fetchEvents, currentDate]);
+
+    useEffect(() => {
+        loadWindow();
+    }, [loadWindow]);
+
+    const handlePrev = () => {
+        if (view === 'month' || view === 'agenda') setCurrentDate(subMonths(currentDate, 1));
+        else if (view === 'week') setCurrentDate(subWeeks(currentDate, 1));
+        else setCurrentDate(subDays(currentDate, 1));
     };
 
-    // Filter events
-    const filteredEvents = events.filter(ev => {
-        if (filterType === 'my') return ev.createdBy._id === user._id || ev.attendees.some(a => a.user._id === user._id);
+    const handleNext = () => {
+        if (view === 'month' || view === 'agenda') setCurrentDate(addMonths(currentDate, 1));
+        else if (view === 'week') setCurrentDate(addWeeks(currentDate, 1));
+        else setCurrentDate(addDays(currentDate, 1));
+    };
+
+    const goToday = () => setCurrentDate(new Date());
+
+    const monthStart = startOfMonth(currentDate);
+    const monthEnd = endOfMonth(monthStart);
+    const monthDays = eachDayOfInterval({
+        start: startOfWeek(monthStart),
+        end: endOfWeek(monthEnd),
+    });
+
+    const weekDays = eachDayOfInterval({
+        start: startOfWeek(currentDate),
+        end: endOfWeek(currentDate),
+    });
+
+    const filteredEvents = events.filter((ev) => {
+        if (filterType === 'my') {
+            const uid = user?._id;
+            return (
+                ev.createdBy?._id === uid ||
+                ev.attendees?.some((a) => a.user?._id === uid)
+            );
+        }
         return true;
     });
 
+    const dayEventsList = filteredEvents
+        .filter((e) => isSameDay(new Date(e.startTime), currentDate))
+        .sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+
     const upcomingEvents = [...filteredEvents]
-        .filter(e => new Date(e.startTime) >= new Date())
-        .sort((a,b) => new Date(a.startTime) - new Date(b.startTime))
-        .slice(0, 5);
+        .filter((e) => new Date(e.startTime) >= new Date())
+        .sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+
+    const handleCreateSubmit = async (e) => {
+        e.preventDefault();
+        setFormError('');
+        if (!formData.title.trim() || !formData.startTime || !formData.endTime) {
+            setFormError('Title, start time, and end time are required.');
+            return;
+        }
+        setSaving(true);
+        try {
+            await createEvent(formData);
+            toast.success('Event scheduled');
+            setShowNewEventModal(false);
+            setFormData({
+                title: '',
+                type: 'Meeting',
+                description: '',
+                startTime: '',
+                endTime: '',
+                meetingLink: '',
+                location: '',
+                visibility: 'org',
+            });
+        } catch (err) {
+            const msg = err.response?.data?.message || 'Failed to schedule event';
+            setFormError(msg);
+            toast.error(msg);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const confirmDeleteEvent = async () => {
+        if (!eventToDelete) return;
+        setDeleting(true);
+        try {
+            await deleteEvent(eventToDelete._id);
+            toast.success('Event deleted');
+            if (selectedEvent?._id === eventToDelete._id) setSelectedEvent(null);
+            setEventToDelete(null);
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to delete event');
+        } finally {
+            setDeleting(false);
+        }
+    };
+
+    const canDeleteSelected =
+        selectedEvent && (isAdmin || selectedEvent.createdBy?._id === user?._id);
 
     return (
-        <div className="flex h-[calc(100vh-4rem)] bg-slate-900 overflow-hidden font-outfit text-slate-200">
-            
-            {/* Left Panel - Filters & Mini Calendar */}
-            <div className="hidden lg:flex w-72 flex-col bg-slate-950 border-r border-slate-800 shrink-0">
-                <div className="p-4 border-b border-slate-800">
-                    <button 
-                        onClick={() => setShowNewEventModal(true)}
-                        className="w-full bg-primary-600 hover:bg-primary-500 text-white rounded-lg p-3 font-semibold shadow-lg shadow-primary-500/20 flex items-center justify-center gap-2 transition-all"
-                    >
-                        <Plus className="w-5 h-5" /> New Event
-                    </button>
+        <div className="space-y-4 animate-fade-in">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <h1 className="text-[28px] sm:text-[34px] font-bold tracking-[-0.025em] text-ink leading-tight">
+                        Calendar
+                    </h1>
+                    <p className="text-body text-muted mt-0.5">
+                        Coordinate meetings, deadlines, and workspace schedules.
+                    </p>
                 </div>
-                
-                <div className="p-4 flex-1 overflow-y-auto custom-scrollbar space-y-6">
-                    {/* Filters */}
+
+                <Button
+                    variant="primary"
+                    leftIcon={<Plus className="w-4 h-4" strokeWidth={2} />}
+                    onClick={() => {
+                        setFormError('');
+                        setShowNewEventModal(true);
+                    }}
+                >
+                    New event
+                </Button>
+            </div>
+
+            <div className="flex h-[calc(100vh-220px)] min-h-[540px] rounded-card border border-line bg-card overflow-hidden">
+                {/* Left Sidebar: Filters & Legend */}
+                <aside className="hidden lg:flex w-60 flex-col bg-sheet border-r border-line p-4 space-y-6 shrink-0">
                     <div>
-                        <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">View Filters</h3>
+                        <h3 className="text-[11px] font-bold text-muted uppercase tracking-wider mb-2.5">
+                            View filters
+                        </h3>
                         <div className="space-y-1">
-                            <label className="flex items-center gap-3 p-2 hover:bg-slate-900 rounded-lg cursor-pointer transition-colors">
-                                <input type="radio" name="filter" checked={filterType === 'all'} onChange={() => setFilterType('all')} className="accent-primary-500 w-4 h-4 bg-slate-800 border-slate-700" />
-                                <span className="text-sm font-medium">All Org Events</span>
+                            <label className="flex items-center gap-2.5 p-2 hover:bg-hover rounded-row cursor-pointer transition-colors">
+                                <input
+                                    type="radio"
+                                    name="cal-filter"
+                                    checked={filterType === 'all'}
+                                    onChange={() => setFilterType('all')}
+                                    className="accent-brand w-4 h-4"
+                                />
+                                <span className="text-sm font-medium text-ink">All org events</span>
                             </label>
-                            <label className="flex items-center gap-3 p-2 hover:bg-slate-900 rounded-lg cursor-pointer transition-colors">
-                                <input type="radio" name="filter" checked={filterType === 'my'} onChange={() => setFilterType('my')} className="accent-primary-500 w-4 h-4 bg-slate-800 border-slate-700" />
-                                <span className="text-sm font-medium">My Schedule</span>
+                            <label className="flex items-center gap-2.5 p-2 hover:bg-hover rounded-row cursor-pointer transition-colors">
+                                <input
+                                    type="radio"
+                                    name="cal-filter"
+                                    checked={filterType === 'my'}
+                                    onChange={() => setFilterType('my')}
+                                    className="accent-brand w-4 h-4"
+                                />
+                                <span className="text-sm font-medium text-ink">My schedule</span>
                             </label>
                         </div>
                     </div>
 
-                    {/* Calendars */}
                     <div>
-                        <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Calendars</h3>
-                        <div className="space-y-2">
-                            <div className="flex items-center gap-3 px-2 py-1">
-                                <div className="w-3 h-3 rounded-full bg-primary-500"></div>
-                                <span className="text-sm">Meetings</span>
+                        <h3 className="text-[11px] font-bold text-muted uppercase tracking-wider mb-2.5">
+                            Event types
+                        </h3>
+                        <div className="space-y-2 text-sm text-ink">
+                            <div className="flex items-center gap-2.5 px-2">
+                                <span className="w-2.5 h-2.5 rounded-full bg-brand shrink-0" />
+                                <span>Meetings</span>
                             </div>
-                            <div className="flex items-center gap-3 px-2 py-1">
-                                <div className="w-3 h-3 rounded-full bg-red-500"></div>
-                                <span className="text-sm">Deadlines</span>
+                            <div className="flex items-center gap-2.5 px-2">
+                                <span className="w-2.5 h-2.5 rounded-full bg-coral shrink-0" />
+                                <span>Deadlines</span>
                             </div>
-                            <div className="flex items-center gap-3 px-2 py-1">
-                                <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
-                                <span className="text-sm">Holidays</span>
+                            <div className="flex items-center gap-2.5 px-2">
+                                <span className="w-2.5 h-2.5 rounded-full bg-brand-tint shrink-0" />
+                                <span>Holidays &amp; training</span>
+                            </div>
+                            <div className="flex items-center gap-2.5 px-2">
+                                <span className="w-2.5 h-2.5 rounded-full bg-muted shrink-0" />
+                                <span>Leave &amp; interviews</span>
                             </div>
                         </div>
                     </div>
-                </div>
-            </div>
+                </aside>
 
-            {/* Main Center Grid */}
-            <div className="flex-1 flex flex-col min-w-0 bg-slate-900">
-                {/* Header */}
-                <header className="h-16 px-6 flex items-center justify-between border-b border-slate-800 bg-slate-900/80 backdrop-blur-sm z-10 shrink-0">
-                    <div className="flex items-center gap-4">
-                        <button onClick={goToday} className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-md transition-colors border border-slate-700">
-                            Today
-                        </button>
-                        <div className="flex items-center gap-1">
-                            <button onClick={prevMonth} className="p-1.5 hover:bg-slate-800 rounded-md text-slate-400 transition-colors"><ChevronLeft className="w-5 h-5"/></button>
-                            <button onClick={nextMonth} className="p-1.5 hover:bg-slate-800 rounded-md text-slate-400 transition-colors"><ChevronRight className="w-5 h-5"/></button>
-                        </div>
-                        <h2 className="text-xl font-bold text-white min-w-[150px]">
-                            {format(currentDate, 'MMMM yyyy')}
-                        </h2>
-                    </div>
-
-                    <div className="flex items-center gap-2 bg-slate-950 p-1 rounded-lg border border-slate-800">
-                        {['Day', 'Week', 'Month'].map(v => (
-                            <button 
-                                key={v}
-                                onClick={() => setView(v.toLowerCase())}
-                                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-all ${view === v.toLowerCase() ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
-                            >
-                                {v}
-                            </button>
-                        ))}
-                    </div>
-                </header>
-
-                {/* Calendar Grid Area */}
-                <div className="flex-1 flex flex-col overflow-hidden bg-slate-950">
-                    {/* Days Header */}
-                    <div className="grid grid-cols-7 border-b border-slate-800 bg-slate-900 shrink-0">
-                        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
-                            <div key={day} className="py-3 text-center text-xs font-bold text-slate-500 uppercase tracking-wide">
-                                {day}
-                            </div>
-                        ))}
-                    </div>
-
-                    {/* Month Cell Grid */}
-                    <div className="flex-1 grid grid-cols-7 grid-rows-5 overflow-y-auto">
-                        {monthDays.map((day) => {
-                            const dayEvents = filteredEvents.filter(e => isSameDay(new Date(e.startTime), day));
-                            
-                            return (
-                                <div 
-                                    key={day.toISOString()}
-                                    onClick={() => { setCurrentDate(day); setShowNewEventModal(true); }}
-                                    className={`
-                                        min-h-[100px] border-b border-r border-slate-800/50 p-2 transition-colors hover:bg-slate-900/50 cursor-pointer
-                                        ${!isSameMonth(day, monthStart) ? 'bg-slate-950/40 opacity-50' : ''}
-                                        ${isToday(day) ? 'bg-primary-950/20' : ''}
-                                    `}
+                {/* Center Grid */}
+                <div className="flex-1 flex flex-col min-w-0 bg-card">
+                    <header className="px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 border-b border-line shrink-0">
+                        <div className="flex items-center gap-3">
+                            <Button variant="secondary" size="sm" onClick={goToday}>
+                                Today
+                            </Button>
+                            <div className="flex items-center gap-1">
+                                <button
+                                    type="button"
+                                    aria-label="Previous period"
+                                    onClick={handlePrev}
+                                    className="p-1.5 hover:bg-hover rounded-row text-muted hover:text-ink transition-colors"
                                 >
-                                    <div className={`
-                                        w-7 h-7 flex items-center justify-center rounded-full text-sm font-semibold mb-1
-                                        ${isToday(day) ? 'bg-primary-500 text-white shadow-lg shadow-primary-500/20' : 'text-slate-400'}
-                                    `}>
-                                        {format(day, 'd')}
-                                    </div>
+                                    <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                                </button>
+                                <button
+                                    type="button"
+                                    aria-label="Next period"
+                                    onClick={handleNext}
+                                    className="p-1.5 hover:bg-hover rounded-row text-muted hover:text-ink transition-colors"
+                                >
+                                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                                </button>
+                            </div>
+                            <h2 className="text-base sm:text-lg font-bold text-ink">
+                                {view === 'day'
+                                    ? format(currentDate, 'EEEE, MMM d, yyyy')
+                                    : format(currentDate, 'MMMM yyyy')}
+                            </h2>
+                        </div>
 
-                                    <div className="space-y-1 overflow-y-auto max-h-[80px] scrollbar-hide">
-                                        {dayEvents.slice(0, 3).map(ev => (
-                                            <div 
-                                                key={ev._id} 
-                                                onClick={(e) => { e.stopPropagation(); setSelectedEvent(ev); }}
-                                                className={`text-[11px] truncate px-2 py-1 rounded border ${getEventColor(ev.type)} cursor-pointer transition-transform hover:scale-[1.02]`}
-                                                title={ev.title}
-                                            >
-                                                {format(new Date(ev.startTime), 'HH:mm')} - {ev.title}
-                                            </div>
-                                        ))}
-                                        {dayEvents.length > 3 && (
-                                            <div className="text-[10px] text-slate-500 pl-1 font-medium">
-                                                +{dayEvents.length - 3} more
-                                            </div>
-                                        )}
-                                    </div>
+                        <SegmentedControl options={VIEW_OPTIONS} value={view} onChange={setView} />
+                    </header>
+
+                    <div className="flex-1 flex flex-col overflow-hidden bg-sheet">
+                        {loading ? (
+                            <div className="p-6 space-y-3">
+                                <Skeleton variant="card" height="120px" />
+                                <Skeleton variant="card" height="120px" />
+                            </div>
+                        ) : error ? (
+                            <div className="p-6">
+                                <ErrorState
+                                    title="Could not load events"
+                                    message={error}
+                                    onRetry={loadWindow}
+                                />
+                            </div>
+                        ) : view === 'month' ? (
+                            <>
+                                <div className="grid grid-cols-7 border-b border-line bg-card shrink-0">
+                                    {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                                        <div
+                                            key={d}
+                                            className="py-2.5 text-center text-[11px] font-bold text-muted uppercase tracking-wider"
+                                        >
+                                            {d}
+                                        </div>
+                                    ))}
                                 </div>
-                            );
-                        })}
+                                <div className="flex-1 grid grid-cols-7 auto-rows-fr overflow-y-auto">
+                                    {monthDays.map((day) => {
+                                        const dayEvents = filteredEvents.filter((e) =>
+                                            isSameDay(new Date(e.startTime), day)
+                                        );
+                                        return (
+                                            <div
+                                                key={day.toISOString()}
+                                                onClick={() => {
+                                                    setCurrentDate(day);
+                                                    setShowNewEventModal(true);
+                                                }}
+                                                className={`min-h-[92px] border-b border-r border-line p-2 transition-colors hover:bg-hover/60 cursor-pointer ${
+                                                    !isSameMonth(day, monthStart) ? 'opacity-45' : ''
+                                                } ${isToday(day) ? 'bg-pill-blue-bg/30' : ''}`}
+                                            >
+                                                <div
+                                                    className={`w-7 h-7 flex items-center justify-center rounded-full text-xs font-bold mb-1 ${
+                                                        isToday(day)
+                                                            ? 'bg-brand text-white'
+                                                            : 'text-muted'
+                                                    }`}
+                                                >
+                                                    {format(day, 'd')}
+                                                </div>
+                                                <div className="space-y-1">
+                                                    {dayEvents.slice(0, 3).map((ev) => (
+                                                        <button
+                                                            type="button"
+                                                            key={ev._id}
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setSelectedEvent(ev);
+                                                            }}
+                                                            className={`w-full text-left text-[11px] font-medium truncate px-1.5 py-0.5 rounded border ${getEventBadgeStyle(
+                                                                ev.type
+                                                            )}`}
+                                                            title={ev.title}
+                                                        >
+                                                            {format(new Date(ev.startTime), 'HH:mm')} · {ev.title}
+                                                        </button>
+                                                    ))}
+                                                    {dayEvents.length > 3 && (
+                                                        <div className="text-[10px] text-muted pl-1 font-semibold">
+                                                            +{dayEvents.length - 3} more
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </>
+                        ) : view === 'week' ? (
+                            <div className="flex-1 grid grid-cols-1 sm:grid-cols-7 divide-y sm:divide-y-0 sm:divide-x divide-line overflow-y-auto">
+                                {weekDays.map((day) => {
+                                    const dayEvs = filteredEvents.filter((e) =>
+                                        isSameDay(new Date(e.startTime), day)
+                                    );
+                                    return (
+                                        <div key={day.toISOString()} className="p-3 space-y-2">
+                                            <div className="flex items-center justify-between border-b border-line pb-2">
+                                                <span className="text-xs font-bold uppercase text-muted">
+                                                    {format(day, 'EEE')}
+                                                </span>
+                                                <span
+                                                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
+                                                        isToday(day)
+                                                            ? 'bg-brand text-white'
+                                                            : 'text-ink'
+                                                    }`}
+                                                >
+                                                    {format(day, 'd')}
+                                                </span>
+                                            </div>
+                                            {dayEvs.length === 0 ? (
+                                                <p className="text-xs text-muted py-2">No events</p>
+                                            ) : (
+                                                <div className="space-y-1.5">
+                                                    {dayEvs.map((ev) => (
+                                                        <button
+                                                            type="button"
+                                                            key={ev._id}
+                                                            onClick={() => setSelectedEvent(ev)}
+                                                            className={`w-full text-left p-2 rounded-row border text-xs font-medium ${getEventBadgeStyle(
+                                                                ev.type
+                                                            )}`}
+                                                        >
+                                                            <div className="font-bold truncate">
+                                                                {ev.title}
+                                                            </div>
+                                                            <div className="opacity-85">
+                                                                {format(new Date(ev.startTime), 'h:mm a')}
+                                                            </div>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ) : view === 'day' ? (
+                            <div className="flex-1 overflow-y-auto p-5">
+                                {dayEventsList.length === 0 ? (
+                                    <EmptyState
+                                        variant="events"
+                                        title="No events scheduled"
+                                        description={`Your schedule for ${format(
+                                            currentDate,
+                                            'MMMM d'
+                                        )} is completely clear.`}
+                                        actionLabel="Schedule event"
+                                        onAction={() => setShowNewEventModal(true)}
+                                    />
+                                ) : (
+                                    <div className="space-y-3 max-w-2xl mx-auto">
+                                        {dayEventsList.map((ev) => (
+                                            <button
+                                                type="button"
+                                                key={ev._id}
+                                                onClick={() => setSelectedEvent(ev)}
+                                                className="w-full text-left p-4 rounded-card bg-card border border-line hover:bg-hover transition-colors flex items-center justify-between gap-4"
+                                            >
+                                                <div>
+                                                    <div className="text-xs font-semibold text-pill-blue-text">
+                                                        {format(new Date(ev.startTime), 'h:mm a')} –{' '}
+                                                        {format(new Date(ev.endTime), 'h:mm a')}
+                                                    </div>
+                                                    <div className="text-base font-bold text-ink mt-0.5">
+                                                        {ev.title}
+                                                    </div>
+                                                </div>
+                                                <Pill
+                                                    variant={
+                                                        ev.type === 'Deadline' ? 'blocked' : 'approval'
+                                                    }
+                                                >
+                                                    {ev.type}
+                                                </Pill>
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="flex-1 overflow-y-auto p-5">
+                                {upcomingEvents.length === 0 ? (
+                                    <EmptyState
+                                        variant="events"
+                                        title="No upcoming events"
+                                        description="Create a meeting, deadline, or review session to get started."
+                                        actionLabel="New event"
+                                        onAction={() => setShowNewEventModal(true)}
+                                    />
+                                ) : (
+                                    <div className="space-y-2.5 max-w-3xl mx-auto">
+                                        {upcomingEvents.map((ev) => (
+                                            <button
+                                                type="button"
+                                                key={ev._id}
+                                                onClick={() => setSelectedEvent(ev)}
+                                                className="w-full text-left p-4 rounded-card bg-card border border-line hover:bg-hover transition-colors flex items-center justify-between gap-4"
+                                            >
+                                                <div className="min-w-0">
+                                                    <div className="text-xs font-semibold text-pill-blue-text">
+                                                        {format(new Date(ev.startTime), 'EEE, MMM d · h:mm a')}
+                                                    </div>
+                                                    <div className="text-sm font-bold text-ink truncate mt-0.5">
+                                                        {ev.title}
+                                                    </div>
+                                                </div>
+                                                <Pill
+                                                    variant={
+                                                        ev.type === 'Deadline' ? 'blocked' : 'neutral'
+                                                    }
+                                                >
+                                                    {ev.type}
+                                                </Pill>
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </div>
-            </div>
 
-            {/* Right Panel - Upcoming & Details */}
-            <div className="hidden xl:flex w-80 flex-col bg-slate-950 border-l border-slate-800 shrink-0">
-                {selectedEvent ? (
-                    <div className="flex-1 flex flex-col p-6 overflow-y-auto custom-scrollbar">
-                        <div className="flex items-start justify-between mb-6">
-                            <div className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-slate-800 border border-slate-700 text-slate-300">
-                                {selectedEvent.type}
+                {/* Right Detail / Upcoming Rail */}
+                <aside className="hidden xl:flex w-72 flex-col bg-sheet border-l border-line p-4 overflow-y-auto shrink-0">
+                    {selectedEvent ? (
+                        <div className="space-y-5">
+                            <div className="flex items-start justify-between gap-2">
+                                <Pill variant={selectedEvent.type === 'Deadline' ? 'blocked' : 'approval'}>
+                                    {selectedEvent.type}
+                                </Pill>
+                                <button
+                                    type="button"
+                                    aria-label="Close event details"
+                                    onClick={() => setSelectedEvent(null)}
+                                    className="p-1 text-muted hover:text-ink rounded"
+                                >
+                                    <X className="w-4 h-4" aria-hidden="true" />
+                                </button>
                             </div>
-                            <button onClick={() => setSelectedEvent(null)} className="p-1 hover:bg-slate-800 rounded-md transition-colors text-slate-400"><X className="w-5 h-5"/></button>
-                        </div>
-                        
-                        <h2 className="text-2xl font-bold text-white mb-2 leading-tight">{selectedEvent.title}</h2>
-                        <div className="flex items-center gap-2 text-slate-400 text-sm mb-6">
-                            <Clock className="w-4 h-4 text-primary-500"/>
-                            <span>{format(new Date(selectedEvent.startTime), 'MMM d, yyyy • h:mm a')}</span>
-                        </div>
 
-                        {selectedEvent.meetingLink && (
-                            <a href={selectedEvent.meetingLink} target="_blank" rel="noreferrer" className="flex items-center gap-3 w-full p-3 bg-primary-500/10 border border-primary-500/20 text-primary-400 hover:bg-primary-500/20 rounded-xl transition-colors mb-6 font-medium">
-                                <Video className="w-5 h-5"/> Join Meeting
-                            </a>
-                        )}
-
-                        {selectedEvent.description && (
-                            <div className="mb-6">
-                                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-2"><AlignLeft className="w-3 h-3"/> Description</h3>
-                                <p className="text-sm text-slate-300 leading-relaxed bg-slate-900 border border-slate-800 p-4 rounded-xl">{selectedEvent.description}</p>
+                            <div>
+                                <h3 className="text-lg font-bold text-ink leading-snug">
+                                    {selectedEvent.title}
+                                </h3>
+                                <div className="flex items-center gap-2 text-xs text-muted mt-2">
+                                    <Clock className="w-3.5 h-3.5 text-pill-blue-text" aria-hidden="true" />
+                                    <span>
+                                        {format(new Date(selectedEvent.startTime), 'MMM d, yyyy · h:mm a')}
+                                    </span>
+                                </div>
                             </div>
-                        )}
 
-                        <div className="mb-6">
-                            <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-2"><Users className="w-3 h-3"/> Attendees</h3>
-                            <div className="space-y-3">
-                                {selectedEvent.attendees.map(a => (
-                                    <div key={a.user._id} className="flex items-center gap-3">
-                                        {a.user.avatar ? <img src={a.user.avatar} className="w-8 h-8 rounded-full border border-slate-700"/> : <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center border border-slate-700"><User className="w-4 h-4 text-slate-400"/></div>}
-                                        <div className="flex-1 min-w-0">
-                                            <div className="text-sm font-medium text-slate-200 truncate">{a.user.name}</div>
-                                            <div className="text-[10px] text-slate-500 uppercase">{a.status}</div>
+                            {selectedEvent.meetingLink && (
+                                <a
+                                    href={selectedEvent.meetingLink}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="flex items-center justify-center gap-2 w-full h-control-sm px-3 bg-brand hover:bg-brand-dark text-white rounded-btn text-xs font-semibold transition-colors"
+                                >
+                                    <Video className="w-3.5 h-3.5" aria-hidden="true" />
+                                    Join meeting
+                                </a>
+                            )}
+
+                            {selectedEvent.description && (
+                                <div className="p-3 rounded-row bg-card border border-line text-xs text-ink leading-relaxed">
+                                    {selectedEvent.description}
+                                </div>
+                            )}
+
+                            {selectedEvent.attendees?.length > 0 && (
+                                <div className="space-y-2.5">
+                                    <h4 className="text-[11px] font-bold text-muted uppercase tracking-wider flex items-center gap-1.5">
+                                        <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                                        Attendees ({selectedEvent.attendees.length})
+                                    </h4>
+                                    {selectedEvent.attendees.map((a) => (
+                                        <div key={a.user?._id} className="flex items-center gap-2.5">
+                                            <Avatar
+                                                userId={a.user?._id}
+                                                src={a.user?.avatar}
+                                                name={a.user?.name || 'User'}
+                                                size="xs"
+                                            />
+                                            <div className="flex-1 min-w-0">
+                                                <div className="text-xs font-semibold text-ink truncate">
+                                                    {a.user?.name}
+                                                </div>
+                                                <div className="text-[10px] text-muted uppercase">
+                                                    {a.status}
+                                                </div>
+                                            </div>
+                                            {a.status === 'accepted' ? (
+                                                <Check className="w-3.5 h-3.5 text-pill-blue-text" aria-hidden="true" />
+                                            ) : (
+                                                <Clock className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
+                                            )}
                                         </div>
-                                        {a.status === 'accepted' ? <Check className="w-4 h-4 text-green-500"/> : <Clock className="w-4 h-4 text-yellow-500"/>}
-                                    </div>
-                                ))}
-                            </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            {canDeleteSelected && (
+                                <div className="pt-3 border-t border-line">
+                                    <Button
+                                        variant="danger"
+                                        size="sm"
+                                        className="w-full"
+                                        leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                                        onClick={() => setEventToDelete(selectedEvent)}
+                                    >
+                                        Delete event
+                                    </Button>
+                                </div>
+                            )}
                         </div>
-                    </div>
-                ) : (
-                    <div className="flex-1 flex flex-col p-6 overflow-y-auto custom-scrollbar">
-                        <h2 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
-                            <Bell className="w-5 h-5 text-primary-500" /> Upcoming Schedule
-                        </h2>
-                        
+                    ) : (
                         <div className="space-y-4">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-muted border-b border-line pb-3">
+                                Upcoming schedule
+                            </h3>
                             {upcomingEvents.length === 0 ? (
-                                <div className="text-center py-10 opacity-50">
-                                    <CalendarIcon className="w-10 h-10 mx-auto text-slate-500 mb-2"/>
-                                    <p className="text-sm">No upcoming events!</p>
+                                <EmptyState
+                                    variant="events"
+                                    title="All clear"
+                                    description="No upcoming calendar events."
+                                    className="p-4"
+                                />
+                            ) : (
+                                <div className="space-y-2.5">
+                                    {upcomingEvents.slice(0, 5).map((ev) => (
+                                        <button
+                                            type="button"
+                                            key={ev._id}
+                                            onClick={() => setSelectedEvent(ev)}
+                                            className="w-full text-left bg-card border border-line p-3 rounded-row hover:bg-hover transition-colors"
+                                        >
+                                            <div className="text-[11px] font-bold text-pill-blue-text">
+                                                {format(new Date(ev.startTime), 'MMM d · h:mm a')}
+                                            </div>
+                                            <div className="text-sm font-semibold text-ink truncate mt-0.5">
+                                                {ev.title}
+                                            </div>
+                                        </button>
+                                    ))}
                                 </div>
-                            ) : upcomingEvents.map(ev => (
-                                <div key={ev._id} onClick={() => setSelectedEvent(ev)} className="bg-slate-900 border border-slate-800 p-4 rounded-xl hover:border-primary-500/50 transition-colors cursor-pointer group">
-                                    <div className="text-xs font-bold text-primary-500 mb-1">{format(new Date(ev.startTime), 'MMM d, h:mm a')}</div>
-                                    <div className="font-semibold text-slate-200 group-hover:text-primary-400 transition-colors truncate">{ev.title}</div>
-                                    <div className="text-xs text-slate-500 mt-2 flex items-center gap-2">
-                                        <Users className="w-3 h-3"/> {ev.attendees?.length || 1} Participant(s) 
-                                        {ev.meetingLink && <Video className="w-3 h-3 ml-2 text-primary-500"/>}
-                                    </div>
-                                </div>
-                            ))}
+                            )}
                         </div>
-                    </div>
-                )}
+                    )}
+                </aside>
             </div>
 
             {/* New Event Modal */}
-            {showNewEventModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-                    <form onSubmit={handleCreateSubmit} className="bg-slate-950 border border-slate-800 w-full max-w-lg rounded-2xl shadow-2xl p-6 relative overflow-y-auto max-h-[90vh]">
-                        <button type="button" onClick={() => setShowNewEventModal(false)} className="absolute top-4 right-4 text-slate-400 hover:text-white"><X className="w-5 h-5"/></button>
-                        <h2 className="text-2xl font-bold text-white mb-6">Schedule Event</h2>
-                        
-                        <div className="space-y-4">
-                            <div>
-                                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Event Title</label>
-                                <input type="text" required value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-3 text-white focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all font-medium" placeholder="E.g. Weekly Sync" />
-                            </div>
+            <Modal
+                isOpen={showNewEventModal}
+                onClose={() => setShowNewEventModal(false)}
+                title="Schedule event"
+                maxWidth="max-w-lg"
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setShowNewEventModal(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="new-event-form"
+                            variant="primary"
+                            loading={saving}
+                        >
+                            Schedule event
+                        </Button>
+                    </>
+                }
+            >
+                <form id="new-event-form" onSubmit={handleCreateSubmit} className="space-y-4" noValidate>
+                    {formError && (
+                        <p role="alert" aria-live="polite" className="text-xs text-coral">
+                            {formError}
+                        </p>
+                    )}
 
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Type</label>
-                                    <select value={formData.type} onChange={e => setFormData({...formData, type: e.target.value})} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-3 text-white outline-none">
-                                        <option>Meeting</option>
-                                        <option>Deadline</option>
-                                        <option>Interview</option>
-                                        <option>Training Session</option>
-                                        <option>Leave</option>
-                                        <option>Company Holiday</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Visibility</label>
-                                    <select value={formData.visibility} onChange={e => setFormData({...formData, visibility: e.target.value})} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-3 text-white outline-none">
-                                        <option value="org">Organization (Public)</option>
-                                        <option value="team">Team Only</option>
-                                        <option value="private">Private</option>
-                                    </select>
-                                </div>
-                            </div>
+                    <Input
+                        id="event-title"
+                        label="Event title"
+                        required
+                        placeholder="e.g., Weekly review sync"
+                        value={formData.title}
+                        onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                    />
 
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Start Time</label>
-                                    <input type="datetime-local" required value={formData.startTime} onChange={e => setFormData({...formData, startTime: e.target.value})} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-3 text-white outline-none [color-scheme:dark]" />
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">End Time</label>
-                                    <input type="datetime-local" required value={formData.endTime} onChange={e => setFormData({...formData, endTime: e.target.value})} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-3 text-white outline-none [color-scheme:dark]" />
-                                </div>
-                            </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Select
+                            id="event-type"
+                            label="Type"
+                            value={formData.type}
+                            options={EVENT_TYPE_OPTIONS}
+                            onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+                        />
+                        <Select
+                            id="event-visibility"
+                            label="Visibility"
+                            value={formData.visibility}
+                            options={VISIBILITY_OPTIONS}
+                            onChange={(e) => setFormData({ ...formData, visibility: e.target.value })}
+                        />
+                    </div>
 
-                            <div>
-                                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Meeting Link (Optional)</label>
-                                <div className="relative">
-                                    <Video className="w-5 h-5 absolute left-3 top-3.5 text-slate-500"/>
-                                    <input type="url" value={formData.meetingLink} onChange={e => setFormData({...formData, meetingLink: e.target.value})} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-3 pl-10 text-white outline-none" placeholder="https://zoom.us/j/123..." />
-                                </div>
-                            </div>
-                            
-                            <div>
-                                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Description</label>
-                                <textarea value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-3 text-white outline-none min-h-[100px] resize-none" placeholder="Agenda or notes..."></textarea>
-                            </div>
-                        </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Input
+                            id="event-start"
+                            type="datetime-local"
+                            label="Start time"
+                            required
+                            value={formData.startTime}
+                            onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
+                        />
+                        <Input
+                            id="event-end"
+                            type="datetime-local"
+                            label="End time"
+                            required
+                            value={formData.endTime}
+                            onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
+                        />
+                    </div>
 
-                        <div className="mt-8 flex justify-end gap-3 border-t border-slate-800 pt-6">
-                            <button type="button" onClick={() => setShowNewEventModal(false)} className="px-5 py-2.5 font-semibold text-slate-400 hover:text-white transition-colors">Cancel</button>
-                            <button type="submit" disabled={loading} className="px-5 py-2.5 bg-primary-600 hover:bg-primary-500 text-white font-bold rounded-lg shadow-lg shadow-primary-500/20 transition-all disabled:opacity-50 flex items-center gap-2">
-                                {loading ? 'Saving...' : 'Schedule Event'}
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            )}
+                    <Input
+                        id="event-link"
+                        type="url"
+                        label="Meeting link (optional)"
+                        leftIcon={<Video className="w-4 h-4" aria-hidden="true" />}
+                        placeholder="https://meet.example.com/room"
+                        value={formData.meetingLink}
+                        onChange={(e) => setFormData({ ...formData, meetingLink: e.target.value })}
+                    />
+
+                    <div className="flex flex-col gap-1.5">
+                        <label htmlFor="event-description" className="text-meta font-medium text-ink">
+                            Description
+                        </label>
+                        <textarea
+                            id="event-description"
+                            rows={3}
+                            value={formData.description}
+                            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                            placeholder="Agenda or notes..."
+                            className="w-full px-3.5 py-2.5 text-body rounded-row bg-card text-ink placeholder:text-muted border border-line focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+                        />
+                    </div>
+                </form>
+            </Modal>
+
+            {/* Confirm Delete Event Modal */}
+            <Modal
+                isOpen={Boolean(eventToDelete)}
+                onClose={() => setEventToDelete(null)}
+                title="Delete calendar event?"
+                description={`Remove "${eventToDelete?.title}" from the workspace calendar?`}
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setEventToDelete(null)}>
+                            Cancel
+                        </Button>
+                        <Button variant="danger" loading={deleting} onClick={confirmDeleteEvent}>
+                            Delete event
+                        </Button>
+                    </>
+                }
+            >
+                <p className="text-sm text-muted">
+                    This removes the event for all invited attendees.
+                </p>
+            </Modal>
         </div>
     );
 }

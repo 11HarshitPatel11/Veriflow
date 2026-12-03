@@ -1,15 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'react-hot-toast';
-import { Building2, Key, Sparkles, ArrowRight, GitBranch, AlertCircle } from 'lucide-react';
+import { Building2, Key, ArrowRight, AlertCircle } from 'lucide-react';
 
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
+import AuthSplitLayout from '../components/auth/AuthSplitLayout';
 import FormField from '../components/common/FormField';
 import LoadingButton from '../components/common/LoadingButton';
+import { SegmentedControl } from '../components/ui';
 
 const createOrgSchema = z.object({
     name: z.string().trim().min(2, 'Name must be at least 2 characters').max(64, 'Name cannot exceed 64 characters'),
@@ -37,42 +39,59 @@ function slugify(text) {
         .replace(/-+$/, '');
 }
 
+const ONBOARDING_MODES = [
+    { value: 'create', label: 'Create workspace' },
+    { value: 'join', label: 'I have an invite' },
+];
+
 export const Onboarding = () => {
-    const [mode, setMode] = useState('create'); // 'create' | 'join'
+    const [mode, setMode] = useState('create');
     const [serverError, setServerError] = useState('');
+    const errorBannerRef = useRef(null);
     const { setOrg, checkAuth } = useAuthStore();
     const navigate = useNavigate();
 
-    // Create Workspace Form
     const {
         register: registerCreate,
         handleSubmit: handleSubmitCreate,
         setValue: setCreateValue,
+        setFocus: setCreateFocus,
         formState: { errors: createErrors, isSubmitting: isSubmittingCreate },
     } = useForm({
         resolver: zodResolver(createOrgSchema),
-        defaultValues: {
-            name: '',
-            slug: '',
-        },
+        defaultValues: { name: '', slug: '' },
     });
 
-    // Join Workspace Form
     const {
         register: registerJoin,
         handleSubmit: handleSubmitJoin,
+        setFocus: setJoinFocus,
         formState: { errors: joinErrors, isSubmitting: isSubmittingJoin },
     } = useForm({
         resolver: zodResolver(joinOrgSchema),
-        defaultValues: {
-            token: '',
-        },
+        defaultValues: { token: '' },
     });
+
+    useEffect(() => {
+        if (serverError && errorBannerRef.current) {
+            errorBannerRef.current.focus();
+        }
+    }, [serverError]);
 
     const handleNameChange = (e) => {
         const val = e.target.value;
         setCreateValue('name', val, { shouldValidate: true });
         setCreateValue('slug', slugify(val), { shouldValidate: true });
+    };
+
+    const onInvalidCreate = (fieldErrors) => {
+        const firstKey = Object.keys(fieldErrors)[0];
+        if (firstKey) setCreateFocus(firstKey);
+    };
+
+    const onInvalidJoin = (fieldErrors) => {
+        const firstKey = Object.keys(fieldErrors)[0];
+        if (firstKey) setJoinFocus(firstKey);
     };
 
     const onCreateSubmit = async (values) => {
@@ -127,78 +146,49 @@ export const Onboarding = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center p-6 relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-full h-full pointer-events-none">
-                <div className="absolute top-[-10%] left-[-10%] w-[45%] h-[45%] bg-primary-600/20 rounded-full blur-[130px]" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[45%] h-[45%] bg-indigo-600/20 rounded-full blur-[130px]" />
-            </div>
-
-            <div className="w-full max-w-lg z-10 space-y-8">
-                <div className="text-center">
-                    <div className="inline-flex items-center justify-center p-3 rounded-2xl bg-gradient-to-br from-primary-400 to-primary-600 mb-4 group transition-transform hover:scale-105 duration-300 shadow-lg shadow-primary-500/20">
-                        <GitBranch className="text-white w-10 h-10" />
+        <AuthSplitLayout
+            tagline="Set up your team space."
+            subtitle="Create an isolated tenant workspace or join your organization with a verified invitation token."
+            maxWidth="max-w-lg"
+        >
+            <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h1 className="text-2xl font-bold text-ink tracking-tight">Setup your workspace</h1>
+                        <p className="text-sm text-muted mt-0.5">
+                            Create a new workspace or join your existing team.
+                        </p>
                     </div>
-                    <h1 className="text-3xl font-bold text-white tracking-tight">Setup your Workspace</h1>
-                    <p className="text-slate-400 text-sm mt-1">
-                        Get started with Veriflow by creating a new workspace or joining your team.
-                    </p>
-                </div>
-
-                {/* Option selector pills */}
-                <div className="grid grid-cols-2 p-1.5 bg-slate-900/80 backdrop-blur-md border border-white/10 rounded-2xl">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setMode('create');
+                    <SegmentedControl
+                        options={ONBOARDING_MODES}
+                        value={mode}
+                        onChange={(val) => {
+                            setMode(val);
                             setServerError('');
                         }}
-                        className={`py-3 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
-                            mode === 'create'
-                                ? 'bg-primary-500 text-white shadow-lg shadow-primary-500/25'
-                                : 'text-slate-400 hover:text-white'
-                        }`}
-                    >
-                        <Building2 className="w-4 h-4" />
-                        Create Workspace
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setMode('join');
-                            setServerError('');
-                        }}
-                        className={`py-3 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
-                            mode === 'join'
-                                ? 'bg-primary-500 text-white shadow-lg shadow-primary-500/25'
-                                : 'text-slate-400 hover:text-white'
-                        }`}
-                    >
-                        <Key className="w-4 h-4" />
-                        I have an invite
-                    </button>
+                    />
                 </div>
 
-                <div className="glass-card">
+                <div className="bg-card border border-line rounded-card p-6 sm:p-8 shadow-sm">
                     {serverError && (
                         <div
+                            ref={errorBannerRef}
+                            tabIndex={-1}
                             role="alert"
                             aria-live="polite"
-                            className="p-4 mb-6 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-start gap-3 text-sm animate-slide-up"
+                            className="p-3.5 mb-5 rounded-row bg-pill-coral-bg border border-coral/30 text-pill-coral-text flex items-start gap-2.5 text-sm outline-none"
                         >
-                            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-coral" aria-hidden="true" />
                             <div>{serverError}</div>
                         </div>
                     )}
 
                     {mode === 'create' ? (
-                        <form onSubmit={handleSubmitCreate(onCreateSubmit)} className="space-y-5" noValidate>
+                        <form onSubmit={handleSubmitCreate(onCreateSubmit, onInvalidCreate)} className="space-y-4" noValidate>
                             <div>
-                                <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                                    <Sparkles className="w-5 h-5 text-primary-400" />
-                                    New Organization
-                                </h2>
-                                <p className="text-xs text-slate-400 mt-1">
-                                    You will be the administrator of this workspace.
+                                <h2 className="text-lg font-bold text-ink">New organization</h2>
+                                <p className="text-xs text-muted mt-0.5">
+                                    You will be configured as the administrator of this workspace.
                                 </p>
                             </div>
 
@@ -208,17 +198,21 @@ export const Onboarding = () => {
                                 error={createErrors.name}
                                 required
                             >
-                                <div className="relative">
-                                    <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none" />
-                                    <input
-                                        {...registerCreate('name')}
-                                        id="create-org-name"
-                                        type="text"
-                                        onChange={handleNameChange}
-                                        placeholder="Acme Corporation"
-                                        className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 pl-11 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors"
-                                    />
-                                </div>
+                                {({ id: fieldId, 'aria-invalid': ariaInvalid, 'aria-describedby': ariaDescribedBy }) => (
+                                    <div className="relative">
+                                        <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" aria-hidden="true" />
+                                        <input
+                                            {...registerCreate('name')}
+                                            id={fieldId}
+                                            type="text"
+                                            aria-invalid={ariaInvalid}
+                                            aria-describedby={ariaDescribedBy}
+                                            onChange={handleNameChange}
+                                            placeholder="Acme Corporation"
+                                            className="w-full h-control-md bg-card border border-line rounded-row pl-10 pr-4 text-body text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 transition-all"
+                                        />
+                                    </div>
+                                )}
                             </FormField>
 
                             <FormField
@@ -228,18 +222,22 @@ export const Onboarding = () => {
                                 description="Unique URL identifier for your team"
                                 required
                             >
-                                <div className="flex rounded-xl bg-slate-900 border border-white/10 focus-within:border-primary-500/50 overflow-hidden">
-                                    <span className="inline-flex items-center px-3.5 text-xs text-slate-500 bg-white/5 border-r border-white/10 select-none">
-                                        veriflow.app/
-                                    </span>
-                                    <input
-                                        {...registerCreate('slug')}
-                                        id="create-org-slug"
-                                        type="text"
-                                        placeholder="acme-corp"
-                                        className="w-full bg-transparent py-3 px-3 text-white outline-none text-sm"
-                                    />
-                                </div>
+                                {({ id: fieldId, 'aria-invalid': ariaInvalid, 'aria-describedby': ariaDescribedBy }) => (
+                                    <div className="flex h-control-md rounded-row bg-card border border-line focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/25 overflow-hidden transition-all">
+                                        <span className="inline-flex items-center px-3 text-xs text-muted bg-hover border-r border-line select-none">
+                                            veriflow.app/
+                                        </span>
+                                        <input
+                                            {...registerCreate('slug')}
+                                            id={fieldId}
+                                            type="text"
+                                            aria-invalid={ariaInvalid}
+                                            aria-describedby={ariaDescribedBy}
+                                            placeholder="acme-corp"
+                                            className="w-full bg-transparent px-3 text-ink placeholder:text-muted outline-none text-body"
+                                        />
+                                    </div>
+                                )}
                             </FormField>
 
                             <LoadingButton
@@ -249,18 +247,15 @@ export const Onboarding = () => {
                                 icon={ArrowRight}
                                 className="w-full mt-2"
                             >
-                                Create & Launch
+                                Create & launch
                             </LoadingButton>
                         </form>
                     ) : (
-                        <form onSubmit={handleSubmitJoin(onJoinSubmit)} className="space-y-5" noValidate>
+                        <form onSubmit={handleSubmitJoin(onJoinSubmit, onInvalidJoin)} className="space-y-4" noValidate>
                             <div>
-                                <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                                    <Key className="w-5 h-5 text-primary-400" />
-                                    Join Organization
-                                </h2>
-                                <p className="text-xs text-slate-400 mt-1">
-                                    Paste the invite code or token you received from your administrator.
+                                <h2 className="text-lg font-bold text-ink">Join organization</h2>
+                                <p className="text-xs text-muted mt-0.5">
+                                    Paste the invitation code or token sent by your administrator.
                                 </p>
                             </div>
 
@@ -270,16 +265,20 @@ export const Onboarding = () => {
                                 error={joinErrors.token}
                                 required
                             >
-                                <div className="relative">
-                                    <Key className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none" />
-                                    <input
-                                        {...registerJoin('token')}
-                                        id="join-org-token"
-                                        type="text"
-                                        placeholder="e.g. 8f4a2c9b..."
-                                        className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 pl-11 pr-4 text-white outline-none focus:border-primary-500/50 transition-colors font-mono text-sm"
-                                    />
-                                </div>
+                                {({ id: fieldId, 'aria-invalid': ariaInvalid, 'aria-describedby': ariaDescribedBy }) => (
+                                    <div className="relative">
+                                        <Key className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" aria-hidden="true" />
+                                        <input
+                                            {...registerJoin('token')}
+                                            id={fieldId}
+                                            type="text"
+                                            aria-invalid={ariaInvalid}
+                                            aria-describedby={ariaDescribedBy}
+                                            placeholder="e.g. 8f4a2c9b..."
+                                            className="w-full h-control-md bg-card border border-line rounded-row pl-10 pr-4 text-body text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 transition-all font-mono"
+                                        />
+                                    </div>
+                                )}
                             </FormField>
 
                             <LoadingButton
@@ -289,13 +288,13 @@ export const Onboarding = () => {
                                 icon={ArrowRight}
                                 className="w-full mt-2"
                             >
-                                Join Workspace
+                                Join workspace
                             </LoadingButton>
                         </form>
                     )}
                 </div>
             </div>
-        </div>
+        </AuthSplitLayout>
     );
 };
 

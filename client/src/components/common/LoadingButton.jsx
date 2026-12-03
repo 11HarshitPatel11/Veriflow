@@ -17,13 +17,14 @@ export const LoadingButton = ({
     className = '',
     ...props
 }) => {
-    const baseStyles = 'inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-all duration-300 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed select-none';
+    const baseStyles =
+        'inline-flex items-center justify-center gap-2 font-semibold text-body rounded-btn transition-all duration-hover ease-veriflow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-sheet disabled:opacity-50 disabled:cursor-not-allowed select-none h-control-md px-5';
 
     const variants = {
-        primary: 'bg-gradient-to-r from-primary-500 to-indigo-600 hover:from-primary-600 hover:to-indigo-700 text-white shadow-lg shadow-primary-500/20 py-3 px-6',
-        secondary: 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 py-3 px-6',
-        danger: 'bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-600/20 py-3 px-6',
-        ghost: 'text-slate-400 hover:text-white hover:bg-white/5 py-2 px-4',
+        primary: 'bg-brand hover:bg-brand-dark text-white',
+        secondary: 'bg-card hover:bg-hover text-ink border border-line',
+        danger: 'bg-coral hover:bg-coral/90 text-[#121826]',
+        ghost: 'text-muted hover:text-ink hover:bg-hover',
     };
 
     return (
@@ -31,20 +32,20 @@ export const LoadingButton = ({
             type={type}
             disabled={disabled || loading}
             aria-busy={loading}
-            className={cn(baseStyles, variants[variant], className)}
+            className={cn(baseStyles, variants[variant] || variants.primary, className)}
             {...props}
         >
             {loading ? (
                 <>
                     <div
-                        className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"
+                        className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin"
                         aria-hidden="true"
                     />
                     <span>{loadingText || children}</span>
                 </>
             ) : (
                 <>
-                    {Icon && <Icon className="w-5 h-5" aria-hidden="true" />}
+                    {Icon && <Icon className="w-4 h-4" aria-hidden="true" />}
                     <span>{children}</span>
                 </>
             )}

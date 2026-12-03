@@ -3,39 +3,113 @@ export default {
     content: [
         "./index.html",
         "./src/**/*.{js,ts,jsx,tsx}",
+        "./client/index.html",
+        "./client/src/**/*.{js,ts,jsx,tsx}",
     ],
     theme: {
         extend: {
             colors: {
-                primary: {
-                    50: '#f0f9ff',
-                    100: '#e0f2fe',
-                    200: '#bae6fd',
-                    300: '#7dd3fc',
-                    400: '#38bdf8',
-                    500: '#0ea5e9',
-                    600: '#0284c7',
-                    700: '#0369a1',
-                    800: '#075985',
-                    900: '#0c4a6e',
-                    950: '#082f49',
+                frame: 'var(--color-frame)',
+                sheet: 'var(--color-sheet)',
+                card: 'var(--color-card)',
+                line: 'var(--color-line)',
+                ink: 'var(--color-ink)',
+                muted: 'var(--color-muted)',
+                hover: 'var(--color-hover)',
+                'navy-2': 'var(--color-navy-2)',
+                'navy-line': 'var(--color-navy-line)',
+                'frame-text': 'var(--color-frame-text)',
+                'frame-muted': 'var(--color-frame-muted)',
+                'frame-label': 'var(--color-frame-label)',
+                'frame-hover': 'var(--color-frame-hover)',
+                'radar-bg': 'var(--color-radar-bg)',
+                track: 'var(--color-track)',
+                'over-capacity': 'var(--color-over-capacity)',
+                brand: {
+                    DEFAULT: 'var(--color-brand)',
+                    dark: 'var(--color-brand-dark)',
+                    tint: 'var(--color-brand-tint)',
+                    'text-dark': 'var(--color-brand-text-dark)',
+                },
+                coral: {
+                    DEFAULT: 'var(--color-coral)',
+                    'text-dark': 'var(--color-coral-text-dark)',
+                    'text-light': 'var(--color-coral-text-light)',
+                },
+                pill: {
+                    'blue-bg': 'var(--pill-blue-bg)',
+                    'blue-text': 'var(--pill-blue-text)',
+                    'coral-bg': 'var(--pill-coral-bg)',
+                    'coral-text': 'var(--pill-coral-text)',
+                    'neutral-bg': 'var(--pill-neutral-bg)',
+                    'neutral-text': 'var(--pill-neutral-text)',
+                },
+                btn: {
+                    border: 'var(--btn-border)',
+                    'hover-bg': 'var(--btn-hover-bg)',
+                    'hover-text': 'var(--btn-hover-text)',
+                },
+                'hero-btn': {
+                    bg: 'var(--hero-btn-bg)',
+                    text: 'var(--hero-btn-text)',
+                    'hover-bg': 'var(--hero-btn-hover-bg)',
+                },
+                gate: {
+                    border: 'var(--gate-border)',
+                    text: 'var(--gate-text)',
+                },
+                seg: {
+                    bg: 'var(--seg-bg)',
+                    'active-bg': 'var(--seg-active-bg)',
+                },
+                'nav-active': {
+                    pill: 'var(--nav-active-pill)',
+                    text: 'var(--nav-active-text)',
                 },
             },
-            animation: {
-                'fade-in': 'fadeIn 0.5s ease-out',
-                'slide-up': 'slideUp 0.5s ease-out',
+            fontFamily: {
+                sans: ['"Helvetica Neue"', 'Helvetica', 'Arial', 'sans-serif'],
             },
-            keyframes: {
-                fadeIn: {
-                    '0%': { opacity: '0' },
-                    '100%': { opacity: '1' },
-                },
-                slideUp: {
-                    '0%': { transform: 'translateY(10px)', opacity: '0' },
-                    '100%': { transform: 'translateY(0)', opacity: '1' },
-                },
+            fontSize: {
+                'display': ['112px', { lineHeight: '0.78', letterSpacing: '-0.06em', fontWeight: '700' }],
+                'display-mobile': ['84px', { lineHeight: '0.78', letterSpacing: '-0.06em', fontWeight: '700' }],
+                'title': ['44px', { lineHeight: '1', letterSpacing: '-0.035em', fontWeight: '700' }],
+                'title-mobile': ['34px', { lineHeight: '1', letterSpacing: '-0.035em', fontWeight: '700' }],
+                'hero': ['26px', { lineHeight: '1.15', letterSpacing: '-0.02em', fontWeight: '700' }],
+                'item': ['15px', { lineHeight: '1.3', fontWeight: '700' }],
+                'body': ['14px', { lineHeight: '1.45', fontWeight: '400' }],
+                'meta': ['13px', { lineHeight: '1.45', fontWeight: '400' }],
+                'eyebrow': ['12px', { lineHeight: '1.45', letterSpacing: '0.12em', fontWeight: '700' }],
+            },
+            borderRadius: {
+                'chip': 'var(--radius-chip, 4px)',
+                'pill': 'var(--radius-pill, 6px)',
+                'sm': 'var(--radius-sm, 8px)',
+                'seg': 'var(--radius-seg, 9px)',
+                'control': 'var(--radius-control, 10px)',
+                'row': 'var(--radius-row, 12px)',
+                'card': 'var(--radius-card, 16px)',
+                'sheet': 'var(--radius-sheet, 20px)',
+            },
+            height: {
+                'control-sm': 'var(--height-control-sm, 36px)',
+                'control-md': 'var(--height-control-md, 40px)',
+                'control-lg': 'var(--height-control-lg, 44px)',
+            },
+            minHeight: {
+                'control-sm': 'var(--height-control-sm, 36px)',
+                'control-md': 'var(--height-control-md, 40px)',
+                'control-lg': 'var(--height-control-lg, 44px)',
+            },
+            transitionTimingFunction: {
+                'veriflow': 'cubic-bezier(0.2, 0.7, 0.2, 1)',
+            },
+            transitionDuration: {
+                'hover': '160ms',
+                'toggle': '250ms',
+                'entrance': '600ms',
             },
         },
     },
     plugins: [],
-}
+};

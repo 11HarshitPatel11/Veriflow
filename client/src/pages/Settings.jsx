@@ -1,22 +1,16 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'react-hot-toast';
 import {
-    User,
-    Settings as SettingsIcon,
     Save,
-    Users,
-    Bell,
-    Shield,
-    KeyRound,
     Laptop,
     Smartphone,
-    Globe,
     LogOut,
     Trash2,
     Check,
+    AlertCircle,
 } from 'lucide-react';
 
 import api from '../services/api';
@@ -24,6 +18,20 @@ import useAuthStore from '../store/authStore';
 import FormField from '../components/common/FormField';
 import PasswordInput from '../components/common/PasswordInput';
 import LoadingButton from '../components/common/LoadingButton';
+import {
+    Button,
+    Card,
+    EmptyState,
+    ErrorState,
+    Input,
+    Modal,
+    PanelHeader,
+    Pill,
+    SegmentedControl,
+    Select,
+    Skeleton,
+    ThemeToggle,
+} from '../components/ui';
 
 const changePasswordSchema = z
     .object({
@@ -59,34 +67,49 @@ function parseUserAgent(ua = '') {
     else if (uaLower.includes('android')) os = 'Android';
     else if (uaLower.includes('iphone') || uaLower.includes('ipad')) os = 'iOS';
 
-    const isMobile = uaLower.includes('mobile') || uaLower.includes('android') || uaLower.includes('iphone');
+    const isMobile =
+        uaLower.includes('mobile') || uaLower.includes('android') || uaLower.includes('iphone');
     return { browser, os, isMobile, text: `${browser} on ${os}` };
 }
 
+const SETTINGS_TABS = [
+    { value: 'profile', label: 'Profile & theme' },
+    { value: 'security', label: 'Security & sessions' },
+];
+
 export const Settings = () => {
     const { user, checkAuth } = useAuthStore();
-    const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'security'
+    const [activeTab, setActiveTab] = useState('profile');
     const [savingProfile, setSavingProfile] = useState(false);
+    const [profileError, setProfileError] = useState('');
 
     // Profile & Delegation State
     const [name, setName] = useState(user?.name || '');
     const [delegationActive, setDelegationActive] = useState(user?.delegationActive || false);
-    const [delegatedTo, setDelegatedTo] = useState(user?.delegatedTo?._id || user?.delegatedTo || '');
+    const [delegatedTo, setDelegatedTo] = useState(
+        user?.delegatedTo?._id || user?.delegatedTo || ''
+    );
     const [orgUsers, setOrgUsers] = useState([]);
 
     // Sessions state
     const [sessions, setSessions] = useState([]);
     const [loadingSessions, setLoadingSessions] = useState(false);
+    const [sessionsError, setSessionsError] = useState('');
+    const [sessionToRevoke, setSessionToRevoke] = useState(null);
     const [revokingId, setRevokingId] = useState(null);
+    const [confirmLogoutAllOpen, setConfirmLogoutAllOpen] = useState(false);
     const [loggingOutAll, setLoggingOutAll] = useState(false);
+
+    const [passwordServerError, setPasswordServerError] = useState('');
+    const passwordErrorRef = useRef(null);
 
     useEffect(() => {
         const fetchUsers = async () => {
             try {
                 const { data } = await api.get('/auth/users');
-                setOrgUsers(data.filter((u) => u._id !== user?._id));
+                setOrgUsers((data || []).filter((u) => u._id !== user?._id));
             } catch {
-                // Ignore if not in an org or endpoint not available
+                // Ignore if user has no active org list access
             }
         };
         if (user?._id) {
@@ -96,11 +119,12 @@ export const Settings = () => {
 
     const fetchSessions = useCallback(async () => {
         setLoadingSessions(true);
+        setSessionsError('');
         try {
             const { data } = await api.get('/auth/sessions');
-            setSessions(data);
-        } catch {
-            // Ignore if error
+            setSessions(data || []);
+        } catch (err) {
+            setSessionsError(err.response?.data?.message || 'Unable to load active sessions');
         } finally {
             setLoadingSessions(false);
         }
@@ -112,11 +136,17 @@ export const Settings = () => {
         }
     }, [activeTab, fetchSessions]);
 
-    // React Hook Form for Change Password
+    useEffect(() => {
+        if (passwordServerError && passwordErrorRef.current) {
+            passwordErrorRef.current.focus();
+        }
+    }, [passwordServerError]);
+
     const {
         register: registerPassword,
         handleSubmit: handleSubmitPassword,
         reset: resetPasswordForm,
+        setFocus: setPasswordFocus,
         control: passwordControl,
         formState: { errors: passwordErrors, isSubmitting: changingPassword },
     } = useForm({
@@ -130,25 +160,41 @@ export const Settings = () => {
 
     const newPasswordVal = useWatch({ control: passwordControl, name: 'newPassword' });
 
+    const onInvalidPassword = (fieldErrors) => {
+        const firstKey = Object.keys(fieldErrors)[0];
+        if (firstKey) setPasswordFocus(firstKey);
+    };
+
     const handleSaveProfile = async (e) => {
         e.preventDefault();
+        setProfileError('');
+        if (!name.trim()) {
+            setProfileError('Full name is required');
+            return;
+        }
         setSavingProfile(true);
         try {
             await api.patch('/auth/me', {
-                name,
+                name: name.trim(),
                 delegationActive,
                 delegatedTo: delegatedTo || null,
             });
             await checkAuth();
             toast.success('Profile settings updated successfully');
         } catch (error) {
-            toast.error(error.response?.data?.error?.message || error.response?.data?.message || 'Failed to update settings');
+            const msg =
+                error.response?.data?.error?.message ||
+                error.response?.data?.message ||
+                'Failed to update settings';
+            setProfileError(msg);
+            toast.error(msg);
         } finally {
             setSavingProfile(false);
         }
     };
 
     const onChangePasswordSubmit = async (values) => {
+        setPasswordServerError('');
         try {
             await api.post('/auth/change-password', {
                 currentPassword: values.currentPassword,
@@ -158,186 +204,209 @@ export const Settings = () => {
             resetPasswordForm();
             fetchSessions();
         } catch (error) {
-            toast.error(
+            const msg =
                 error.response?.data?.error?.message ||
                 error.response?.data?.message ||
-                'Failed to update password'
-            );
+                'Failed to update password';
+            setPasswordServerError(msg);
+            toast.error(msg);
         }
     };
 
-    const handleRevokeSession = async (sessionId) => {
-        setRevokingId(sessionId);
+    const confirmRevokeSession = async () => {
+        if (!sessionToRevoke) return;
+        setRevokingId(sessionToRevoke.id);
         try {
-            await api.delete(`/auth/sessions/${sessionId}`);
+            await api.delete(`/auth/sessions/${sessionToRevoke.id}`);
             toast.success('Session revoked');
-            setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+            setSessions((prev) => prev.filter((s) => s.id !== sessionToRevoke.id));
+            setSessionToRevoke(null);
         } catch (error) {
-            toast.error(error.response?.data?.error?.message || error.response?.data?.message || 'Failed to revoke session');
+            toast.error(
+                error.response?.data?.error?.message ||
+                error.response?.data?.message ||
+                'Failed to revoke session'
+            );
         } finally {
             setRevokingId(null);
         }
     };
 
-    const handleLogoutAllOther = async () => {
+    const confirmLogoutAllOther = async () => {
         setLoggingOutAll(true);
         try {
             await api.post('/auth/logout-all?keepCurrent=true');
             toast.success('Logged out of all other sessions');
+            setConfirmLogoutAllOpen(false);
             fetchSessions();
         } catch (error) {
-            toast.error(error.response?.data?.error?.message || error.response?.data?.message || 'Failed to log out of other sessions');
+            toast.error(
+                error.response?.data?.error?.message ||
+                error.response?.data?.message ||
+                'Failed to log out of other sessions'
+            );
         } finally {
             setLoggingOutAll(false);
         }
     };
 
-    return (
-        <div className="max-w-4xl mx-auto space-y-8 animate-slide-up">
-            <div>
-                <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-                    <SettingsIcon className="w-8 h-8 text-primary-400" /> Settings
-                </h1>
-                <p className="text-slate-400 mt-2">Manage your profile, team delegation, and security preferences.</p>
-            </div>
+    const delegateOptions = [
+        { value: '', label: 'Select a teammate' },
+        ...orgUsers.map((u) => ({ value: u._id, label: `${u.name} (${u.email})` })),
+    ];
 
-            {/* Navigation tabs */}
-            <div className="flex border-b border-white/10 space-x-6 text-sm font-medium">
-                <button
-                    type="button"
-                    onClick={() => setActiveTab('profile')}
-                    className={`pb-4 px-1 flex items-center gap-2 border-b-2 transition-colors ${
-                        activeTab === 'profile'
-                            ? 'border-primary-500 text-primary-400'
-                            : 'border-transparent text-slate-400 hover:text-white'
-                    }`}
-                >
-                    <User className="w-4 h-4" />
-                    Profile & Delegation
-                </button>
-                <button
-                    type="button"
-                    onClick={() => setActiveTab('security')}
-                    className={`pb-4 px-1 flex items-center gap-2 border-b-2 transition-colors ${
-                        activeTab === 'security'
-                            ? 'border-primary-500 text-primary-400'
-                            : 'border-transparent text-slate-400 hover:text-white'
-                    }`}
-                >
-                    <Shield className="w-4 h-4" />
-                    Security & Sessions
-                </button>
+    return (
+        <div className="max-w-4xl mx-auto space-y-6 animate-fade-in pb-12">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <h1 className="text-[28px] sm:text-[34px] font-bold tracking-[-0.025em] text-ink leading-tight">
+                        Settings
+                    </h1>
+                    <p className="text-body text-muted mt-1">
+                        Manage your profile, theme preference, delegation, and active sessions.
+                    </p>
+                </div>
+
+                <SegmentedControl
+                    options={SETTINGS_TABS}
+                    value={activeTab}
+                    onChange={setActiveTab}
+                />
             </div>
 
             {activeTab === 'profile' && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-8 animate-slide-up">
-                    <div className="md:col-span-2 glass-card space-y-6">
-                        <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                            <User className="w-5 h-5 text-primary-400" /> User Profile
-                        </h3>
-                        <form onSubmit={handleSaveProfile} className="space-y-6">
-                            <div>
-                                <label className="block text-sm font-medium text-slate-400 mb-2">Full Name</label>
-                                <input
-                                    type="text"
-                                    value={name}
-                                    onChange={(e) => setName(e.target.value)}
-                                    className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors"
-                                />
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <Card className="md:col-span-2 space-y-5">
+                        <PanelHeader title="User profile & delegation" />
+
+                        {profileError && (
+                            <div
+                                role="alert"
+                                aria-live="polite"
+                                className="p-3 rounded-row bg-pill-coral-bg border border-coral/30 text-pill-coral-text flex items-start gap-2 text-xs"
+                            >
+                                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-coral" aria-hidden="true" />
+                                <span>{profileError}</span>
                             </div>
+                        )}
 
-                            <div>
-                                <label className="block text-sm font-medium text-slate-400 mb-2">Email Address</label>
-                                <input
-                                    type="email"
-                                    value={user?.email}
-                                    disabled
-                                    className="w-full bg-slate-900/50 border border-white/5 rounded-xl py-3 px-4 text-slate-500 cursor-not-allowed"
-                                />
-                            </div>
+                        <form onSubmit={handleSaveProfile} className="space-y-4">
+                            <Input
+                                id="settings-name"
+                                label="Full name"
+                                value={name}
+                                onChange={(e) => {
+                                    setName(e.target.value);
+                                    if (profileError) setProfileError('');
+                                }}
+                            />
 
-                            <div className="pt-6 border-t border-white/10">
-                                <h3 className="text-xl font-bold text-white flex items-center gap-2 mb-4">
-                                    <Users className="w-5 h-5 text-primary-400" /> Leave Delegation
-                                </h3>
-                                <p className="text-sm text-slate-400 mb-4">
-                                    If you are going on leave, you can temporarily delegate your approval powers to another team member to prevent workflow bottlenecks.
-                                </p>
+                            <Input
+                                id="settings-email"
+                                label="Email address"
+                                type="email"
+                                value={user?.email || ''}
+                                disabled
+                                helperText="Account email cannot be modified directly."
+                            />
 
-                                <div className="flex items-center gap-4 mb-6">
-                                    <label className="relative inline-flex items-center cursor-pointer">
-                                        <input
-                                            type="checkbox"
-                                            className="sr-only peer"
-                                            checked={delegationActive}
-                                            onChange={(e) => setDelegationActive(e.target.checked)}
-                                        />
-                                        <div className="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-500" />
-                                        <span className="ml-3 text-sm font-medium text-slate-300">Enable Delegation</span>
-                                    </label>
+                            <div className="pt-4 border-t border-line space-y-4">
+                                <div>
+                                    <h3 className="text-sm font-bold text-ink">Leave delegation</h3>
+                                    <p className="text-xs text-muted mt-0.5">
+                                        Delegate approval steps to a teammate while away to prevent bottlenecks.
+                                    </p>
                                 </div>
 
+                                <label className="inline-flex items-center gap-3 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={delegationActive}
+                                        onChange={(e) => setDelegationActive(e.target.checked)}
+                                        className="w-4 h-4 rounded border-line accent-brand"
+                                    />
+                                    <span className="text-sm font-medium text-ink">
+                                        Enable approval delegation
+                                    </span>
+                                </label>
+
                                 {delegationActive && (
-                                    <div className="space-y-2 animate-slide-up">
-                                        <label className="block text-sm font-medium text-slate-400">Delegate To</label>
-                                        <select
-                                            value={delegatedTo}
-                                            onChange={(e) => setDelegatedTo(e.target.value)}
-                                            required={delegationActive}
-                                            className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 px-4 text-white outline-none focus:border-primary-500/50 transition-colors"
-                                        >
-                                            <option value="">Select a user</option>
-                                            {orgUsers.map((u) => (
-                                                <option key={u._id} value={u._id}>
-                                                    {u.name} ({u.email})
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
+                                    <Select
+                                        id="settings-delegate-to"
+                                        label="Delegate to"
+                                        value={delegatedTo}
+                                        options={delegateOptions}
+                                        required={delegationActive}
+                                        onChange={(e) => setDelegatedTo(e.target.value)}
+                                    />
                                 )}
                             </div>
 
-                            <div className="flex justify-end pt-4">
-                                <LoadingButton
+                            <div className="flex justify-end pt-2">
+                                <Button
                                     type="submit"
+                                    variant="primary"
                                     loading={savingProfile}
-                                    loadingText="Saving..."
-                                    icon={Save}
+                                    leftIcon={<Save className="w-4 h-4" strokeWidth={1.75} />}
                                 >
-                                    Save Changes
-                                </LoadingButton>
+                                    Save changes
+                                </Button>
                             </div>
                         </form>
-                    </div>
+                    </Card>
 
-                    <div className="glass-card h-fit space-y-6">
-                        <h3 className="text-lg font-bold text-white flex items-center gap-2 border-b border-white/10 pb-4">
-                            <Bell className="w-5 h-5 text-rose-400" /> Notifications
-                        </h3>
-                        <div className="p-4 rounded-xl bg-white/5 border border-white/10">
-                            <h4 className="font-semibold text-white mb-2">Email Approvals</h4>
-                            <p className="text-sm text-slate-400">
-                                You will receive actionable emails with Approve/Reject buttons when your input is required.
+                    <div className="space-y-6">
+                        <Card className="space-y-4">
+                            <PanelHeader title="Appearance" meta="Theme" />
+                            <p className="text-xs text-muted">
+                                Switch between the default Navy Dark canvas and Light content sheet.
                             </p>
-                        </div>
+                            <div className="flex items-center justify-between pt-1">
+                                <span className="text-sm font-medium text-ink">Interface theme</span>
+                                <ThemeToggle />
+                            </div>
+                        </Card>
+
+                        <Card className="space-y-3">
+                            <PanelHeader title="Notifications" />
+                            <div className="p-3.5 rounded-row bg-hover/60 border border-line">
+                                <h4 className="text-sm font-semibold text-ink mb-1">Email approvals</h4>
+                                <p className="text-xs text-muted leading-relaxed">
+                                    Receive verification alerts and actionable approval notifications when a gate reaches your role.
+                                </p>
+                            </div>
+                        </Card>
                     </div>
                 </div>
             )}
 
             {activeTab === 'security' && (
-                <div className="space-y-8 animate-slide-up">
-                    {/* Password Section */}
-                    <div className="glass-card max-w-xl space-y-6">
-                        <div>
-                            <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                                <KeyRound className="w-5 h-5 text-primary-400" /> Change Password
-                            </h3>
-                            <p className="text-xs text-slate-400 mt-1">
-                                Updating your password will automatically log out all your other active sessions.
-                            </p>
-                        </div>
+                <div className="space-y-6">
+                    {/* Change Password */}
+                    <Card className="max-w-xl space-y-4">
+                        <PanelHeader
+                            title="Change password"
+                            meta="Revokes other devices"
+                        />
 
-                        <form onSubmit={handleSubmitPassword(onChangePasswordSubmit)} className="space-y-4" noValidate>
+                        {passwordServerError && (
+                            <div
+                                ref={passwordErrorRef}
+                                tabIndex={-1}
+                                role="alert"
+                                aria-live="polite"
+                                className="p-3 rounded-row bg-pill-coral-bg border border-coral/30 text-pill-coral-text flex items-start gap-2 text-xs outline-none"
+                            >
+                                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-coral" aria-hidden="true" />
+                                <span>{passwordServerError}</span>
+                            </div>
+                        )}
+
+                        <form
+                            onSubmit={handleSubmitPassword(onChangePasswordSubmit, onInvalidPassword)}
+                            className="space-y-4"
+                            noValidate
+                        >
                             <FormField
                                 label="Current Password"
                                 id="settings-current-password"
@@ -383,54 +452,61 @@ export const Settings = () => {
                                 />
                             </FormField>
 
-                            <div className="pt-2">
+                            <div className="pt-1">
                                 <LoadingButton
                                     type="submit"
                                     loading={changingPassword}
-                                    loadingText="Changing password..."
+                                    loadingText="Updating password..."
                                     icon={Save}
                                 >
-                                    Update Password
+                                    Update password
                                 </LoadingButton>
                             </div>
                         </form>
-                    </div>
+                    </Card>
 
-                    {/* Active Sessions Section */}
-                    <div className="glass-card space-y-6">
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-white/10 pb-4">
+                    {/* Active Sessions */}
+                    <Card className="space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-line pb-3">
                             <div>
-                                <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                                    <Laptop className="w-5 h-5 text-primary-400" /> Active Sessions
-                                </h3>
-                                <p className="text-xs text-slate-400 mt-1">
-                                    Devices currently logged into your account. Revoke any unrecognized devices.
+                                <h2 className="text-[17px] font-bold text-ink">Active sessions</h2>
+                                <p className="text-xs text-muted mt-0.5">
+                                    Devices currently signed into your Veriflow account.
                                 </p>
                             </div>
 
                             {sessions.length > 1 && (
-                                <LoadingButton
+                                <Button
                                     type="button"
-                                    variant="secondary"
-                                    icon={LogOut}
-                                    loading={loggingOutAll}
-                                    loadingText="Logging out..."
-                                    onClick={handleLogoutAllOther}
-                                    className="text-xs py-2 px-3 text-red-400 hover:text-red-300"
+                                    variant="danger"
+                                    size="sm"
+                                    leftIcon={<LogOut className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                                    onClick={() => setConfirmLogoutAllOpen(true)}
                                 >
                                     Log out all other devices
-                                </LoadingButton>
+                                </Button>
                             )}
                         </div>
 
                         {loadingSessions ? (
-                            <div className="py-8 flex justify-center">
-                                <div className="w-8 h-8 border-2 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
+                            <div className="space-y-3">
+                                <Skeleton variant="row" />
+                                <Skeleton variant="row" />
                             </div>
+                        ) : sessionsError ? (
+                            <ErrorState
+                                title="Could not load sessions"
+                                message={sessionsError}
+                                onRetry={fetchSessions}
+                            />
                         ) : sessions.length === 0 ? (
-                            <p className="text-sm text-slate-400 py-4">No active sessions found.</p>
+                            <EmptyState
+                                variant="results"
+                                title="No active sessions"
+                                description="No active device sessions were reported for this account."
+                            />
                         ) : (
-                            <div className="divide-y divide-white/5 space-y-3">
+                            <div className="divide-y divide-line">
                                 {sessions.map((sess) => {
                                     const parsed = parseUserAgent(sess.userAgent);
                                     const IconComponent = parsed.isMobile ? Smartphone : Laptop;
@@ -438,28 +514,32 @@ export const Settings = () => {
                                     return (
                                         <div
                                             key={sess.id}
-                                            className="pt-3 flex items-center justify-between gap-4"
+                                            className="py-3.5 flex items-center justify-between gap-4"
                                         >
-                                            <div className="flex items-center gap-3">
-                                                <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-slate-400 shrink-0">
-                                                    <IconComponent className="w-5 h-5" />
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <div className="w-10 h-10 rounded-row bg-hover border border-line flex items-center justify-center text-muted shrink-0">
+                                                    <IconComponent className="w-4 h-4" aria-hidden="true" />
                                                 </div>
-                                                <div>
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="text-sm font-semibold text-white">
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-2 flex-wrap">
+                                                        <span className="text-sm font-semibold text-ink">
                                                             {parsed.text}
                                                         </span>
                                                         {sess.isCurrent && (
-                                                            <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
-                                                                <Check className="w-3 h-3" /> This device
-                                                            </span>
+                                                            <Pill
+                                                                variant="approval"
+                                                                icon={<Check className="w-3 h-3" />}
+                                                            >
+                                                                This device
+                                                            </Pill>
                                                         )}
                                                     </div>
-                                                    <div className="text-xs text-slate-400 mt-0.5 flex flex-wrap gap-x-3">
+                                                    <div className="text-xs text-muted mt-0.5 flex flex-wrap gap-x-3">
                                                         <span>IP: {sess.ip}</span>
                                                         {sess.lastUsedAt && (
                                                             <span>
-                                                                Last active: {new Date(sess.lastUsedAt).toLocaleString()}
+                                                                Last active:{' '}
+                                                                {new Date(sess.lastUsedAt).toLocaleString()}
                                                             </span>
                                                         )}
                                                     </div>
@@ -467,24 +547,77 @@ export const Settings = () => {
                                             </div>
 
                                             {!sess.isCurrent && (
-                                                <button
+                                                <Button
                                                     type="button"
-                                                    disabled={revokingId === sess.id}
-                                                    onClick={() => handleRevokeSession(sess.id)}
-                                                    className="text-xs text-red-400 hover:text-red-300 hover:bg-red-500/10 py-1.5 px-3 rounded-lg border border-red-500/20 transition-all shrink-0 flex items-center gap-1.5 disabled:opacity-50"
+                                                    variant="danger"
+                                                    size="sm"
+                                                    loading={revokingId === sess.id}
+                                                    leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                                                    onClick={() => setSessionToRevoke({ ...sess, parsedText: parsed.text })}
                                                 >
-                                                    <Trash2 className="w-3.5 h-3.5" />
-                                                    <span>{revokingId === sess.id ? 'Revoking...' : 'Revoke'}</span>
-                                                </button>
+                                                    Revoke
+                                                </Button>
                                             )}
                                         </div>
                                     );
                                 })}
                             </div>
                         )}
-                    </div>
+                    </Card>
                 </div>
             )}
+
+            {/* Confirm Single Session Revoke Modal */}
+            <Modal
+                isOpen={Boolean(sessionToRevoke)}
+                onClose={() => setSessionToRevoke(null)}
+                title="Revoke device session?"
+                description={`Sign out ${sessionToRevoke?.parsedText || 'this device'} immediately.`}
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setSessionToRevoke(null)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="danger"
+                            loading={Boolean(revokingId)}
+                            onClick={confirmRevokeSession}
+                        >
+                            Revoke session
+                        </Button>
+                    </>
+                }
+            >
+                <p className="text-sm text-muted">
+                    Any user on this session will need to authenticate again before accessing Veriflow.
+                </p>
+            </Modal>
+
+            {/* Confirm Log Out All Other Sessions Modal */}
+            <Modal
+                isOpen={confirmLogoutAllOpen}
+                onClose={() => setConfirmLogoutAllOpen(false)}
+                title="Log out all other devices?"
+                description="Every device except your current browser session will be signed out immediately."
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setConfirmLogoutAllOpen(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="danger"
+                            loading={loggingOutAll}
+                            onClick={confirmLogoutAllOther}
+                        >
+                            Log out all others
+                        </Button>
+                    </>
+                }
+            >
+                <p className="text-sm text-muted">
+                    This action invalidates all other refresh tokens associated with your account.
+                </p>
+            </Modal>
         </div>
     );
 };
