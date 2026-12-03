@@ -29,6 +29,12 @@ const userSchema = new mongoose.Schema({
         role: {
             type: String,
             required: true
+        },
+        capacityHours: {
+            type: Number,
+            default: 40,
+            min: 0,
+            max: 168
         }
     }],
     delegatedTo: {
