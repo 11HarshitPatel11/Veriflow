@@ -105,31 +105,39 @@ export const Register = () => {
 
                 <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4" noValidate>
                     <FormField label="Full Name" id="register-name" error={errors.name} required>
-                        <div className="relative">
-                            <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" aria-hidden="true" />
-                            <input
-                                {...register('name')}
-                                id="register-name"
-                                type="text"
-                                autoComplete="name"
-                                placeholder="Sarah Connor"
-                                className="w-full h-control-md bg-card border border-line rounded-row pl-10 pr-4 text-body text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 transition-all"
-                            />
-                        </div>
+                        {({ id: fieldId, 'aria-invalid': ariaInvalid, 'aria-describedby': ariaDescribedBy }) => (
+                            <div className="relative">
+                                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" aria-hidden="true" />
+                                <input
+                                    {...register('name')}
+                                    id={fieldId}
+                                    type="text"
+                                    autoComplete="name"
+                                    aria-invalid={ariaInvalid}
+                                    aria-describedby={ariaDescribedBy}
+                                    placeholder="Sarah Connor"
+                                    className="w-full h-control-md bg-card border border-line rounded-row pl-10 pr-4 text-body text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 transition-all"
+                                />
+                            </div>
+                        )}
                     </FormField>
 
                     <FormField label="Work Email" id="register-email" error={errors.email} required>
-                        <div className="relative">
-                            <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" aria-hidden="true" />
-                            <input
-                                {...register('email')}
-                                id="register-email"
-                                type="email"
-                                autoComplete="email"
-                                placeholder="sarah@company.com"
-                                className="w-full h-control-md bg-card border border-line rounded-row pl-10 pr-4 text-body text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 transition-all"
-                            />
-                        </div>
+                        {({ id: fieldId, 'aria-invalid': ariaInvalid, 'aria-describedby': ariaDescribedBy }) => (
+                            <div className="relative">
+                                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" aria-hidden="true" />
+                                <input
+                                    {...register('email')}
+                                    id={fieldId}
+                                    type="email"
+                                    autoComplete="email"
+                                    aria-invalid={ariaInvalid}
+                                    aria-describedby={ariaDescribedBy}
+                                    placeholder="sarah@company.com"
+                                    className="w-full h-control-md bg-card border border-line rounded-row pl-10 pr-4 text-body text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 transition-all"
+                                />
+                            </div>
+                        )}
                     </FormField>
 
                     <FormField

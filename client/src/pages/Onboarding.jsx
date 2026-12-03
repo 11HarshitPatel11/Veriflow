@@ -198,17 +198,21 @@ export const Onboarding = () => {
                                 error={createErrors.name}
                                 required
                             >
-                                <div className="relative">
-                                    <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" aria-hidden="true" />
-                                    <input
-                                        {...registerCreate('name')}
-                                        id="create-org-name"
-                                        type="text"
-                                        onChange={handleNameChange}
-                                        placeholder="Acme Corporation"
-                                        className="w-full h-control-md bg-card border border-line rounded-row pl-10 pr-4 text-body text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 transition-all"
-                                    />
-                                </div>
+                                {({ id: fieldId, 'aria-invalid': ariaInvalid, 'aria-describedby': ariaDescribedBy }) => (
+                                    <div className="relative">
+                                        <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" aria-hidden="true" />
+                                        <input
+                                            {...registerCreate('name')}
+                                            id={fieldId}
+                                            type="text"
+                                            aria-invalid={ariaInvalid}
+                                            aria-describedby={ariaDescribedBy}
+                                            onChange={handleNameChange}
+                                            placeholder="Acme Corporation"
+                                            className="w-full h-control-md bg-card border border-line rounded-row pl-10 pr-4 text-body text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 transition-all"
+                                        />
+                                    </div>
+                                )}
                             </FormField>
 
                             <FormField
@@ -218,18 +222,22 @@ export const Onboarding = () => {
                                 description="Unique URL identifier for your team"
                                 required
                             >
-                                <div className="flex h-control-md rounded-row bg-card border border-line focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/25 overflow-hidden transition-all">
-                                    <span className="inline-flex items-center px-3 text-xs text-muted bg-hover border-r border-line select-none">
-                                        veriflow.app/
-                                    </span>
-                                    <input
-                                        {...registerCreate('slug')}
-                                        id="create-org-slug"
-                                        type="text"
-                                        placeholder="acme-corp"
-                                        className="w-full bg-transparent px-3 text-ink placeholder:text-muted outline-none text-body"
-                                    />
-                                </div>
+                                {({ id: fieldId, 'aria-invalid': ariaInvalid, 'aria-describedby': ariaDescribedBy }) => (
+                                    <div className="flex h-control-md rounded-row bg-card border border-line focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/25 overflow-hidden transition-all">
+                                        <span className="inline-flex items-center px-3 text-xs text-muted bg-hover border-r border-line select-none">
+                                            veriflow.app/
+                                        </span>
+                                        <input
+                                            {...registerCreate('slug')}
+                                            id={fieldId}
+                                            type="text"
+                                            aria-invalid={ariaInvalid}
+                                            aria-describedby={ariaDescribedBy}
+                                            placeholder="acme-corp"
+                                            className="w-full bg-transparent px-3 text-ink placeholder:text-muted outline-none text-body"
+                                        />
+                                    </div>
+                                )}
                             </FormField>
 
                             <LoadingButton
@@ -257,16 +265,20 @@ export const Onboarding = () => {
                                 error={joinErrors.token}
                                 required
                             >
-                                <div className="relative">
-                                    <Key className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" aria-hidden="true" />
-                                    <input
-                                        {...registerJoin('token')}
-                                        id="join-org-token"
-                                        type="text"
-                                        placeholder="e.g. 8f4a2c9b..."
-                                        className="w-full h-control-md bg-card border border-line rounded-row pl-10 pr-4 text-body text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 transition-all font-mono"
-                                    />
-                                </div>
+                                {({ id: fieldId, 'aria-invalid': ariaInvalid, 'aria-describedby': ariaDescribedBy }) => (
+                                    <div className="relative">
+                                        <Key className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" aria-hidden="true" />
+                                        <input
+                                            {...registerJoin('token')}
+                                            id={fieldId}
+                                            type="text"
+                                            aria-invalid={ariaInvalid}
+                                            aria-describedby={ariaDescribedBy}
+                                            placeholder="e.g. 8f4a2c9b..."
+                                            className="w-full h-control-md bg-card border border-line rounded-row pl-10 pr-4 text-body text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 transition-all font-mono"
+                                        />
+                                    </div>
+                                )}
                             </FormField>
 
                             <LoadingButton

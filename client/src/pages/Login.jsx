@@ -107,17 +107,21 @@ export const Login = () => {
 
                 <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4" noValidate>
                     <FormField label="Email address" id="login-email" error={errors.email} required>
-                        <div className="relative">
-                            <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" aria-hidden="true" />
-                            <input
-                                {...register('email')}
-                                id="login-email"
-                                type="email"
-                                autoComplete="email"
-                                placeholder="name@company.com"
-                                className="w-full h-control-md bg-card border border-line rounded-row pl-10 pr-4 text-body text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 transition-all"
-                            />
-                        </div>
+                        {({ id: fieldId, 'aria-invalid': ariaInvalid, 'aria-describedby': ariaDescribedBy }) => (
+                            <div className="relative">
+                                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" aria-hidden="true" />
+                                <input
+                                    {...register('email')}
+                                    id={fieldId}
+                                    type="email"
+                                    autoComplete="email"
+                                    aria-invalid={ariaInvalid}
+                                    aria-describedby={ariaDescribedBy}
+                                    placeholder="name@company.com"
+                                    className="w-full h-control-md bg-card border border-line rounded-row pl-10 pr-4 text-body text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 transition-all"
+                                />
+                            </div>
+                        )}
                     </FormField>
 
                     <FormField label="Password" id="login-password" error={errors.password} required>
