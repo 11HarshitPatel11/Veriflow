@@ -7,6 +7,7 @@ import api from '../services/api';
 import {
     useArchiveProjectMutation,
     useProjectQuery,
+    useTasksQuery,
     useUpdateProjectMutation,
     useWorkloadQuery,
 } from '../services/tasks.api';
@@ -27,6 +28,8 @@ import {
 } from '../components/ui';
 import { KanbanBoard } from '../components/taskflow/KanbanBoard';
 import { TaskListView } from '../components/taskflow/TaskListView';
+import { TaskDetailDrawer } from '../components/taskflow/TaskDetailDrawer';
+import { BlockerRadarPanel } from '../components/taskflow/BlockerRadarPanel';
 
 const TAB_OPTIONS = [
     { value: 'board', label: 'Board' },
@@ -122,10 +125,17 @@ export function ProjectDetail() {
     const canManage = hasRole('ADMIN', 'MANAGER');
 
     const activeTab = searchParams.get('tab') || 'board';
+    const taskParam = searchParams.get('task') || '';
 
     const { data: project, isLoading, isError, refetch } = useProjectQuery(id);
+    const { data: projectTasksData } = useTasksQuery(id, {});
     const archiveProject = useArchiveProjectMutation(id || '');
     const { data: workload } = useWorkloadQuery();
+
+    const selectedTask = (projectTasksData?.tasks || []).find((t) => {
+        if (!taskParam || !project) return false;
+        return `${project.key}-${t.number}` === taskParam || t._id === taskParam;
+    });
 
     const { data: orgUsers = [] } = useQuery({
         queryKey: ['org-users'],
@@ -227,10 +237,17 @@ export function ProjectDetail() {
             )}
 
             {activeTab === 'blockers' && (
-                <EmptyState
-                    variant="results"
-                    title="Blocker Radar"
-                    description="Blocker dependency radar is loading in the next step."
+                <BlockerRadarPanel
+                    projectId={project._id}
+                    projectKey={project.key}
+                    projectName={project.name}
+                    tasks={projectTasksData?.tasks || []}
+                    orgUsers={orgUsers}
+                    onSelectTask={(node) => {
+                        const next = new URLSearchParams(searchParams);
+                        next.set('task', `${project.key}-${node.number}`);
+                        setSearchParams(next);
+                    }}
                 />
             )}
 
@@ -293,6 +310,23 @@ export function ProjectDetail() {
                         </Button>
                     </>
                 }
+            />
+
+            <TaskDetailDrawer
+                taskId={selectedTask?._id || ''}
+                projectId={project._id}
+                projectKey={project.key}
+                orgUsers={orgUsers}
+                onClose={() => {
+                    const next = new URLSearchParams(searchParams);
+                    next.delete('task');
+                    setSearchParams(next);
+                }}
+                onSelectTask={(t) => {
+                    const next = new URLSearchParams(searchParams);
+                    next.set('task', `${project.key}-${t.number}`);
+                    setSearchParams(next);
+                }}
             />
         </div>
     );
