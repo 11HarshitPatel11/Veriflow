@@ -44,7 +44,7 @@ export const IconButton = React.forwardRef(function IconButton(
         primary: 'bg-brand text-white hover:bg-brand-dark shadow-sm',
         secondary: 'bg-card text-ink border border-line hover:bg-hover hover:border-line/80',
         ghost: 'bg-transparent text-muted hover:bg-hover hover:text-ink',
-        danger: 'bg-coral text-[#121826] hover:opacity-90 shadow-sm',
+        danger: 'bg-coral text-on-coral hover:opacity-90 shadow-sm',
     }[variant] || '';
 
     return (

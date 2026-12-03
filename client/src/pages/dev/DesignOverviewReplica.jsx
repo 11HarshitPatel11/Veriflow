@@ -406,7 +406,7 @@ export function DesignOverviewReplica() {
                                     Blocked chain
                                 </span>
                                 <span>
-                                    <i className="inline-block w-[8px] h-[8px] rounded-full mr-[8px] bg-[#BFD3FF]" />
+                                    <i className="inline-block w-[8px] h-[8px] rounded-full mr-[8px] bg-brand-tint" />
                                     Flowing
                                 </span>
                                 <span>

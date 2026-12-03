@@ -71,7 +71,7 @@ function getEventBadgeStyle(type) {
         case 'Meeting':
             return 'bg-brand text-white border-brand';
         case 'Deadline':
-            return 'bg-coral text-[#121826] border-coral';
+            return 'bg-coral text-on-coral border-coral';
         case 'Company Holiday':
         case 'Training Session':
             return 'bg-pill-blue-bg text-pill-blue-text border-brand/30';

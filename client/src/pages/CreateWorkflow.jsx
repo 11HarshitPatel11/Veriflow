@@ -198,7 +198,7 @@ const CreateWorkflow = () => {
                     <div
                         className={`w-11 h-11 rounded-row flex items-center justify-center shrink-0 ${
                             type === 'INCIDENT'
-                                ? 'bg-coral text-[#121826]'
+                                ? 'bg-coral text-on-coral'
                                 : 'bg-hover text-muted border border-line'
                         }`}
                     >
