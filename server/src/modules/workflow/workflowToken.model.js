@@ -41,4 +41,4 @@ const workflowTokenSchema = new mongoose.Schema({
 // TTL index to automatically clean up old tokens after 7 days
 workflowTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
-module.exports = mongoose.model('WorkflowToken', workflowTokenSchema);
+module.exports = mongoose.models.WorkflowToken || mongoose.model('WorkflowToken', workflowTokenSchema);

@@ -1,7 +1,8 @@
 import { Request } from 'express';
 import { Types } from 'mongoose';
-import { Task, ITask, TaskStatus } from './task.model';
-import { Project } from '../project/project.model';
+import { Task, ITask, TaskStatus, TaskPriority } from './task.model';
+import { Project, allocateNextTaskNumber } from '../project/project.model';
+import { UserRole } from '../../types/tenantRequest';
 import { generateKeyBetween } from './ordering';
 import {
     isTaskClosed,
@@ -13,6 +14,8 @@ import {
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const AppError = require('../../utils/AppError');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const User = require('../auth/user.model');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { createAuditLog } = require('../audit/audit.service');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -240,7 +243,7 @@ async function notifyUnblockedDownstreamTasks(
 }
 
 export async function enrichTasksWithBlockState<
-    T extends { blockedBy?: unknown[]; [key: string]: unknown }
+    T extends { blockedBy?: unknown[] }
 >(
     tasks: T[],
     orgId: string
@@ -422,4 +425,340 @@ export async function getProjectBlockerGraph(
             createdAt: t.createdAt,
         }))
     );
+}
+
+async function ensureActiveOrgMember(userId: string, orgId: string): Promise<void> {
+    const exists = await User.exists({
+        _id: userId,
+        isActive: true,
+        'organizations.orgId': orgId,
+    });
+    if (!exists) {
+        throw new AppError(
+            'Assignee must be an active member of this organization',
+            400,
+            'INVALID_ORG_MEMBER'
+        );
+    }
+}
+
+export interface CreateTaskInput {
+    projectId: string;
+    orgId: string;
+    actorId: string;
+    title: string;
+    description?: string;
+    status?: TaskStatus;
+    priority?: TaskPriority;
+    assigneeId?: string | null;
+    labels?: string[];
+    estimateHours?: number;
+    dueDate?: string | null;
+    req?: Request | null;
+}
+
+export async function createTask(input: CreateTaskInput) {
+    const {
+        projectId,
+        orgId,
+        actorId,
+        title,
+        description = '',
+        status = 'backlog',
+        priority = 'none',
+        assigneeId = null,
+        labels = [],
+        estimateHours = 0,
+        dueDate = null,
+        req = null,
+    } = input;
+
+    const project = await Project.findOne({ _id: projectId, orgId }).select('_id key status').lean();
+    if (!project) {
+        throw new AppError('Project not found', 404, 'PROJECT_NOT_FOUND');
+    }
+    if (project.status === 'archived') {
+        throw new AppError('Cannot create tasks in an archived project', 400, 'PROJECT_ARCHIVED');
+    }
+
+    if (assigneeId) {
+        await ensureActiveOrgMember(assigneeId, orgId);
+    }
+
+    const [number, lastInCol] = await Promise.all([
+        allocateNextTaskNumber(projectId, orgId),
+        Task.findOne({ orgId, projectId, status, archivedAt: null })
+            .sort({ order: -1 })
+            .select('order')
+            .lean(),
+    ]);
+
+    const order = generateKeyBetween(lastInCol?.order ?? null, null);
+    const now = new Date();
+
+    const created = await Task.create({
+        orgId,
+        projectId,
+        number,
+        title,
+        description,
+        status,
+        priority,
+        assigneeId,
+        reporterId: actorId,
+        labels,
+        estimateHours,
+        dueDate: dueDate ? new Date(dueDate) : null,
+        order,
+        startedAt: status === 'in_progress' ? now : null,
+        completedAt: status === 'done' || status === 'canceled' ? now : null,
+    });
+
+    await createAuditLog({
+        orgId,
+        actorId,
+        action: 'TASK_CREATED',
+        entityType: 'TASK',
+        entityId: created._id,
+        details: {
+            projectId,
+            number: created.number,
+            status: created.status,
+            priority: created.priority,
+        },
+        req,
+    });
+
+    if (assigneeId && assigneeId !== actorId) {
+        await notifyUser(
+            assigneeId,
+            orgId,
+            `You were assigned ${project.key}-${created.number}: ${created.title}`,
+            `/projects/${projectId}/tasks/${created._id.toString()}`,
+            'INFO'
+        );
+    }
+
+    const [enriched] = await enrichTasksWithBlockState([created.toObject()], orgId);
+    return enriched;
+}
+
+export interface ListTasksInput {
+    projectId: string;
+    orgId: string;
+    status?: TaskStatus;
+    assigneeId?: string;
+    priority?: TaskPriority;
+    label?: string;
+    isBlocked?: 'true' | 'false';
+    dueBefore?: string;
+    q?: string;
+    sort?: 'order' | 'dueDate';
+    cursor?: string;
+    limit?: number;
+}
+
+export async function listTasks(input: ListTasksInput) {
+    const {
+        projectId,
+        orgId,
+        status,
+        assigneeId,
+        priority,
+        label,
+        isBlocked,
+        dueBefore,
+        q,
+        sort = 'order',
+        cursor,
+        limit = 50,
+    } = input;
+
+    const projectExists = await Project.exists({ _id: projectId, orgId });
+    if (!projectExists) {
+        throw new AppError('Project not found', 404, 'PROJECT_NOT_FOUND');
+    }
+
+    const filter: Record<string, unknown> = { orgId, projectId, archivedAt: null };
+    if (status) filter.status = status;
+    if (assigneeId) filter.assigneeId = assigneeId;
+    if (priority) filter.priority = priority;
+    if (label) filter.labels = label;
+    if (dueBefore) filter.dueDate = { $lte: new Date(dueBefore) };
+    if (q) filter.$text = { $search: q };
+
+    const sortSpec: Record<string, 1 | -1> =
+        sort === 'dueDate' ? { dueDate: 1, _id: 1 } : { order: 1, _id: 1 };
+
+    const docs = await Task.find(filter).sort(sortSpec).lean();
+    let items = await enrichTasksWithBlockState(docs, orgId);
+
+    if (isBlocked !== undefined) {
+        const wantBlocked = isBlocked === 'true';
+        items = items.filter((item) => item.isBlocked === wantBlocked);
+    }
+
+    let startIndex = 0;
+    if (cursor) {
+        const idx = items.findIndex((item) => String(item._id) === cursor);
+        if (idx >= 0) {
+            startIndex = idx + 1;
+        }
+    }
+
+    const page = items.slice(startIndex, startIndex + limit);
+    const hasMore = startIndex + limit < items.length;
+    const nextCursor = hasMore && page.length > 0 ? String(page[page.length - 1]._id) : null;
+
+    return { tasks: page, nextCursor };
+}
+
+export async function getTaskById(taskId: string, orgId: string) {
+    const task = await Task.findOne({ _id: taskId, orgId, archivedAt: null }).lean();
+    if (!task) {
+        throw new AppError('Task not found', 404, 'TASK_NOT_FOUND');
+    }
+    const [enriched] = await enrichTasksWithBlockState([task], orgId);
+    return enriched;
+}
+
+export interface UpdateTaskInput {
+    taskId: string;
+    orgId: string;
+    actorId: string;
+    updates: {
+        title?: string;
+        description?: string;
+        priority?: TaskPriority;
+        assigneeId?: string | null;
+        labels?: string[];
+        estimateHours?: number;
+        dueDate?: string | null;
+    };
+    req?: Request | null;
+}
+
+export async function updateTask(input: UpdateTaskInput) {
+    const { taskId, orgId, actorId, updates, req = null } = input;
+
+    const existing = await Task.findOne({ _id: taskId, orgId, archivedAt: null }).lean();
+    if (!existing) {
+        throw new AppError('Task not found', 404, 'TASK_NOT_FOUND');
+    }
+
+    if (updates.assigneeId) {
+        await ensureActiveOrgMember(updates.assigneeId, orgId);
+    }
+
+    const setFields: Record<string, unknown> = {};
+    if (updates.title !== undefined) setFields.title = updates.title;
+    if (updates.description !== undefined) setFields.description = updates.description;
+    if (updates.priority !== undefined) setFields.priority = updates.priority;
+    if (updates.assigneeId !== undefined) setFields.assigneeId = updates.assigneeId;
+    if (updates.labels !== undefined) setFields.labels = updates.labels;
+    if (updates.estimateHours !== undefined) setFields.estimateHours = updates.estimateHours;
+    if (updates.dueDate !== undefined) {
+        setFields.dueDate = updates.dueDate ? new Date(updates.dueDate) : null;
+    }
+
+    const updated = await Task.findOneAndUpdate(
+        { _id: taskId, orgId, archivedAt: null },
+        {
+            $set: setFields,
+            $inc: { version: 1 },
+        },
+        { new: true }
+    );
+
+    if (!updated) {
+        throw new AppError('Task not found', 404, 'TASK_NOT_FOUND');
+    }
+
+    await createAuditLog({
+        orgId,
+        actorId,
+        action: 'TASK_UPDATED',
+        entityType: 'TASK',
+        entityId: updated._id,
+        details: {
+            changedFields: Object.keys(setFields),
+            version: updated.version,
+        },
+        req,
+    });
+
+    const prevAssignee = existing.assigneeId ? existing.assigneeId.toString() : null;
+    const nextAssignee = updates.assigneeId ?? prevAssignee;
+    if (updates.assigneeId && nextAssignee !== prevAssignee && nextAssignee !== actorId) {
+        const project = await Project.findOne({ _id: updated.projectId, orgId }).select('key').lean();
+        if (project) {
+            await notifyUser(
+                nextAssignee,
+                orgId,
+                `You were assigned ${project.key}-${updated.number}: ${updated.title}`,
+                `/projects/${updated.projectId.toString()}/tasks/${updated._id.toString()}`,
+                'INFO'
+            );
+        }
+    }
+
+    const [enriched] = await enrichTasksWithBlockState([updated.toObject()], orgId);
+    return enriched;
+}
+
+export interface ArchiveTaskInput {
+    taskId: string;
+    orgId: string;
+    actorId: string;
+    userRole: UserRole;
+    req?: Request | null;
+}
+
+export async function archiveTask(input: ArchiveTaskInput): Promise<ITask> {
+    const { taskId, orgId, actorId, userRole, req = null } = input;
+
+    const existing = await Task.findOne({ _id: taskId, orgId, archivedAt: null })
+        .select('reporterId number')
+        .lean();
+    if (!existing) {
+        throw new AppError('Task not found', 404, 'TASK_NOT_FOUND');
+    }
+
+    const isPrivileged = userRole === 'ADMIN' || userRole === 'MANAGER';
+    const isReporter = existing.reporterId.toString() === actorId;
+    if (!isPrivileged && !isReporter) {
+        throw new AppError(
+            'Only admins, managers, or the task reporter can archive this task',
+            403,
+            'FORBIDDEN'
+        );
+    }
+
+    const updated = await Task.findOneAndUpdate(
+        { _id: taskId, orgId, archivedAt: null },
+        {
+            $set: { archivedAt: new Date() },
+            $inc: { version: 1 },
+        },
+        { new: true }
+    );
+
+    if (!updated) {
+        throw new AppError('Task not found', 404, 'TASK_NOT_FOUND');
+    }
+
+    await createAuditLog({
+        orgId,
+        actorId,
+        action: 'TASK_ARCHIVED',
+        entityType: 'TASK',
+        entityId: updated._id,
+        details: {
+            number: updated.number,
+            version: updated.version,
+        },
+        req,
+    });
+
+    return updated;
 }
