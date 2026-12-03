@@ -23,7 +23,7 @@ export const LoadingButton = ({
     const variants = {
         primary: 'bg-brand hover:bg-brand-dark text-white',
         secondary: 'bg-card hover:bg-hover text-ink border border-line',
-        danger: 'bg-coral hover:bg-coral/90 text-[#121826]',
+        danger: 'bg-coral hover:bg-coral/90 text-on-coral',
         ghost: 'text-muted hover:text-ink hover:bg-hover',
     };
 

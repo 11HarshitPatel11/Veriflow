@@ -1,4 +1,5 @@
 const socketIo = require('socket.io');
+const path = require('path');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const { z } = require('zod');
@@ -9,6 +10,7 @@ const Message = require('./modules/communication/channels/message.model');
 const Conversation = require('./modules/communication/dm/conversation.model');
 const DirectMessage = require('./modules/communication/dm/directMessage.model');
 const messageService = require('./modules/communication/channels/message.service');
+const { Project } = require(path.join(__dirname, '../dist/modules/project/project.model'));
 
 let io;
 
@@ -28,6 +30,10 @@ const socketTypingSchema = z.object({
 }).strict().refine(data => data.channelId || data.conversationId, {
     message: 'Either channelId or conversationId is required'
 });
+
+const socketProjectSchema = z.object({
+    projectId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid project ID')
+}).strict();
 
 const initSocket = (server) => {
     io = socketIo(server, {
@@ -253,6 +259,46 @@ const initSocket = (server) => {
             }
         });
 
+        // join_project: verify user belongs to the project's organization before joining project_<id>
+        socket.on('join_project', async (data, ack) => {
+            try {
+                const parsed = socketProjectSchema.safeParse(data);
+                if (!parsed.success) {
+                    const errResponse = { message: 'Invalid project ID', errors: parsed.error.issues };
+                    if (typeof ack === 'function') ack({ success: false, ...errResponse });
+                    return socket.emit('error', errResponse);
+                }
+
+                const { projectId } = parsed.data;
+                const userOrgIds = socket.user.organizations.map(o => o.orgId.toString());
+                const project = await Project.findById(projectId).select('orgId').lean();
+
+                if (!project || !userOrgIds.includes(project.orgId.toString())) {
+                    const err = { message: 'Project not found or cross-tenant access denied' };
+                    if (typeof ack === 'function') ack({ success: false, ...err });
+                    return socket.emit('error', err);
+                }
+
+                socket.join(`project_${projectId}`);
+                if (typeof ack === 'function') ack({ success: true, projectId });
+                logger.info(`User ${socket.user._id} joined project ${projectId}`);
+            } catch (err) {
+                logger.error(`Error in join_project: ${err.message}`);
+                if (typeof ack === 'function') ack({ success: false, message: 'Failed to join project' });
+                socket.emit('error', { message: 'Failed to join project' });
+            }
+        });
+
+        socket.on('leave_project', (data, ack) => {
+            const parsed = socketProjectSchema.safeParse(data);
+            if (!parsed.success) {
+                if (typeof ack === 'function') ack({ success: false, message: 'Invalid project ID' });
+                return;
+            }
+            socket.leave(`project_${parsed.data.projectId}`);
+            if (typeof ack === 'function') ack({ success: true, projectId: parsed.data.projectId });
+        });
+
         socket.on('disconnect', () => {
             logger.info(`User disconnected from socket: ${socket.user._id}`);
         });
@@ -268,4 +314,21 @@ const getIo = () => {
     return io;
 };
 
-module.exports = { initSocket, getIo };
+const emitProjectEvent = (projectId, event, payload) => {
+    if (!io) return;
+    io.to(`project_${projectId}`).emit(event, payload);
+};
+
+const evictUserFromOrg = async (userId, orgId) => {
+    if (!io) return;
+    const projects = await Project.find({ orgId }).select('_id').lean();
+    const sockets = await io.in(`user_${userId}`).fetchSockets();
+    for (const s of sockets) {
+        s.leave(`org_${orgId}`);
+        for (const p of projects) {
+            s.leave(`project_${p._id.toString()}`);
+        }
+    }
+};
+
+module.exports = { initSocket, getIo, emitProjectEvent, evictUserFromOrg };

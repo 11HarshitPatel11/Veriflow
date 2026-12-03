@@ -35,6 +35,7 @@
 
   /* Status / Alert Tokens (--co, --over) */
   --color-coral: #FF7A6B;
+  --color-on-coral: #121826;
   --color-coral-text-dark: #FF9F93;
   --color-coral-text-light: #B3321F;
   --color-over-capacity: #FF9F93;
@@ -127,6 +128,7 @@
 
   /* Status / Alert Tokens (--co, --over) */
   --color-coral: #FF7A6B;
+  --color-on-coral: #121826;
   --color-coral-text-dark: #B3321F;
   --color-coral-text-light: #B3321F;
   --color-over-capacity: #B3321F;

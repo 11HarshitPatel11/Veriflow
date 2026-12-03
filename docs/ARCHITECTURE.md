@@ -87,7 +87,8 @@ The backend codebase (`server/src/`) is organized into domain-specific modules:
 | **Announcements** | `Announcement` | Organization-wide announcements with priority levels (`LOW`, `MEDIUM`, `HIGH`, `URGENT`). | Production-ready, tenant-scoped. |
 | **Notifications** | `Notification` | In-app user notifications, read/unread status tracking, real-time push events. | Production-ready, batched query support. |
 | **Audit** | `Audit` | Append-only immutable audit trail capturing actor, target, state transitions, and request context. | Production-ready, mutation-blocked. |
-| **Workflows (Legacy)** | `Workflow` | Linear approval and incident workflows, sequential step transitions, legacy cron-based reminders. | Functional baseline; migrating to TaskFlow. |
+| **Workflows (Legacy)** | `Workflow` | Linear approval and incident workflows, sequential step transitions, legacy cron-based reminders. | Functional baseline; coexists with TaskFlow. |
+| **TaskFlow Projects & Tasks** | `Project`, `Task` | **EXISTING (TypeScript):** Org-scoped projects (`<KEY>-<number>` atomic counter), 6-status Kanban tasks with optimistic locking (`version`), base-62 fractional ordering, DFS blocker cycle detection & impact graph, weekly workload/capacity API, and `project_<id>` Socket.io rooms. | **EXISTING** (`server/src/modules/project`, `server/src/modules/task`). |
 
 ---
 

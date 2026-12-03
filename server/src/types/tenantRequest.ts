@@ -22,6 +22,7 @@ export interface TenantRequest extends Request, TenantContext {
         organizations: Array<{
             orgId: string | { _id: string; name?: string };
             role: string;
+            capacityHours?: number;
         }>;
         isActive: boolean;
         delegatedTo?: string | null;

@@ -4,7 +4,7 @@
   "description": "",
   "main": "src/index.js",
   "scripts": {
-    "test": "jest --runInBand",
+    "test": "tsc && jest --runInBand",
     "test:watch": "jest --watch --runInBand",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
