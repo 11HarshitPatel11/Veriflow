@@ -12,6 +12,7 @@ import {
     useWorkloadQuery,
 } from '../services/tasks.api';
 import useActiveOrg from '../hooks/useActiveOrg';
+import { useProjectSocket } from '../hooks/useProjectSocket';
 import {
     Avatar,
     Button,
@@ -126,6 +127,7 @@ export function ProjectDetail() {
 
     const activeTab = searchParams.get('tab') || 'board';
     const taskParam = searchParams.get('task') || '';
+    const { connected: isSocketLive } = useProjectSocket(id);
 
     const { data: project, isLoading, isError, refetch } = useProjectQuery(id);
     const { data: projectTasksData } = useTasksQuery(id, {});
@@ -199,6 +201,18 @@ export function ProjectDetail() {
                         <h1 className="text-[28px] max-[860px]:text-[22px] font-bold tracking-[-0.03em] text-ink m-0">
                             {project.name}
                         </h1>
+                        <span
+                            className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted ml-1"
+                            title={isSocketLive ? 'Live updates connected' : 'Reconnecting'}
+                        >
+                            <span
+                                className={`w-2 h-2 rounded-full inline-block ${
+                                    isSocketLive ? 'bg-brand-tint vf-live-ping' : 'bg-muted'
+                                }`}
+                                aria-hidden="true"
+                            />
+                            {isSocketLive ? 'Live' : 'Reconnecting'}
+                        </span>
                     </div>
                 </div>
 
