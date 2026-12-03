@@ -27,6 +27,7 @@ const inviteRoutes = require('./modules/invite/invite.routes');
 const organizationRoutes = require('./modules/organization/organization.routes');
 const projectRoutes = require(path.join(__dirname, '../dist/modules/project/project.routes'));
 const taskRoutes = require(path.join(__dirname, '../dist/modules/task/task.routes'));
+const workloadRoutes = require(path.join(__dirname, '../dist/modules/task/workload.routes'));
 
 const app = express();
 
@@ -187,6 +188,7 @@ app.use('/api/orgs/:orgId/invites', inviteRoutes);
 app.use('/api/orgs/:orgId/invite', inviteRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/tasks', taskRoutes);
+app.use('/api/workload', workloadRoutes);
 
 app.get('/', (req, res) => {
     res.send('Veriflow API is running securely...');
