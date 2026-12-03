@@ -26,6 +26,7 @@ import {
     Skeleton,
 } from '../components/ui';
 import { KanbanBoard } from '../components/taskflow/KanbanBoard';
+import { TaskListView } from '../components/taskflow/TaskListView';
 
 const TAB_OPTIONS = [
     { value: 'board', label: 'Board' },
@@ -213,10 +214,15 @@ export function ProjectDetail() {
             )}
 
             {activeTab === 'list' && (
-                <EmptyState
-                    variant="results"
-                    title="List View"
-                    description="Dense filterable task table is loading in the next step."
+                <TaskListView
+                    projectId={project._id}
+                    projectKey={project.key}
+                    orgUsers={orgUsers}
+                    onOpenTask={(task) => {
+                        const next = new URLSearchParams(searchParams);
+                        next.set('task', `${project.key}-${task.number}`);
+                        setSearchParams(next);
+                    }}
                 />
             )}
 

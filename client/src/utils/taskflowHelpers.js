@@ -20,3 +20,36 @@ export function isTaskOverdue(task) {
     if (task.status === 'done' || task.status === 'canceled') return false;
     return new Date(task.dueDate).getTime() < Date.now();
 }
+
+export function parseTaskFiltersFromParams(searchParams) {
+    const statusesRaw = searchParams.get('statuses') || '';
+    const statuses = statusesRaw ? statusesRaw.split(',').filter(Boolean) : [];
+    return {
+        statuses,
+        assigneeId: searchParams.get('assigneeId') || '',
+        priority: searchParams.get('priority') || '',
+        label: searchParams.get('label') || '',
+        isBlocked: searchParams.get('isBlocked') === 'true',
+        dueBefore: searchParams.get('dueBefore') || '',
+        q: searchParams.get('q') || '',
+        sort: searchParams.get('sort') === 'dueDate' ? 'dueDate' : 'order',
+    };
+}
+
+export function writeTaskFiltersToParams(prevParams, nextFilters) {
+    const next = new URLSearchParams(prevParams);
+    if (nextFilters.statuses?.length) {
+        next.set('statuses', nextFilters.statuses.join(','));
+    } else {
+        next.delete('statuses');
+    }
+    for (const key of ['assigneeId', 'priority', 'label', 'dueBefore', 'q']) {
+        if (nextFilters[key]) next.set(key, nextFilters[key]);
+        else next.delete(key);
+    }
+    if (nextFilters.isBlocked) next.set('isBlocked', 'true');
+    else next.delete('isBlocked');
+    if (nextFilters.sort && nextFilters.sort !== 'order') next.set('sort', nextFilters.sort);
+    else next.delete('sort');
+    return next;
+}
