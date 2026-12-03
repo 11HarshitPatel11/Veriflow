@@ -108,7 +108,14 @@ export async function moveTaskController(
             expectedVersion: tReq.body.expectedVersion,
             req: tReq,
         });
-        res.status(200).json({ status: 'success', data: { task } });
+        const warnings = await taskService.getMoveWarnings(task, tReq.orgId!);
+        res.status(200).json({
+            status: 'success',
+            data: {
+                task,
+                ...(warnings.length > 0 ? { warnings } : {}),
+            },
+        });
     } catch (err) {
         next(err);
     }

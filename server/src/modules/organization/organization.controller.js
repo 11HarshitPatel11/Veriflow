@@ -1,3 +1,4 @@
+const path = require('path');
 const Organization = require('./organization.model');
 const User = require('../auth/user.model');
 const AppError = require('../../utils/AppError');
@@ -131,9 +132,28 @@ const leaveOrganization = async (req, res, next) => {
             $pull: { organizations: { orgId } }
         });
 
-        // Evict any active socket connections for this user from the org room
+        // Unassign any open non-archived TaskFlow tasks held by the departing member in this org
         try {
-            const { getIo } = require('../../socket');
+            const { Task } = require(path.join(__dirname, '../../../dist/modules/task/task.model'));
+            await Task.updateMany(
+                {
+                    orgId,
+                    assigneeId: user._id,
+                    archivedAt: null,
+                    status: { $nin: ['done', 'canceled'] }
+                },
+                { $set: { assigneeId: null } }
+            );
+        } catch (taskErr) {
+            logger.warn(`Failed to unassign tasks on org leave: ${taskErr.message}`);
+        }
+
+        // Evict any active socket connections for this user from the org and project rooms
+        try {
+            const { getIo, evictUserFromOrg } = require('../../socket');
+            if (typeof evictUserFromOrg === 'function') {
+                await evictUserFromOrg(user._id.toString(), orgId.toString());
+            }
             const io = getIo();
             if (io) {
                 const userRoom = io.sockets.adapter?.rooms?.get(`user_${user._id.toString()}`);

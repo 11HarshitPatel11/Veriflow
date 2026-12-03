@@ -845,6 +845,12 @@ export async function archiveTask(input: ArchiveTaskInput): Promise<ITask> {
         req,
     });
 
+    await notifyUnblockedDownstreamTasks(
+        updated._id.toString(),
+        updated.projectId.toString(),
+        orgId
+    );
+
     emitProjectEventSafe(updated.projectId.toString(), 'task_deleted', {
         taskId: updated._id.toString(),
         projectId: updated.projectId.toString(),
@@ -852,4 +858,23 @@ export async function archiveTask(input: ArchiveTaskInput): Promise<ITask> {
     });
 
     return updated;
+}
+
+export async function getMoveWarnings(task: ITask, orgId: string): Promise<string[]> {
+    if (task.status !== 'in_progress' && task.status !== 'done') {
+        return [];
+    }
+    if (!Array.isArray(task.blockedBy) || task.blockedBy.length === 0) {
+        return [];
+    }
+    const openCount = await Task.countDocuments({
+        _id: { $in: task.blockedBy },
+        orgId,
+        archivedAt: null,
+        status: { $nin: ['done', 'canceled'] },
+    });
+    if (openCount > 0) {
+        return [`Task moved while blocked by ${openCount} open blocker(s)`];
+    }
+    return [];
 }
