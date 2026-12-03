@@ -22,7 +22,7 @@ const auditLogSchema = new mongoose.Schema({
     },
     entityType: {
         type: String,
-        enum: ['WORKFLOW', 'USER', 'ORGANIZATION', 'INVITE', 'ROLE', 'CHANNEL', 'ANNOUNCEMENT', 'EVENT', 'AUTH', 'SESSION'],
+        enum: ['WORKFLOW', 'PROJECT', 'TASK', 'USER', 'ORGANIZATION', 'INVITE', 'ROLE', 'CHANNEL', 'ANNOUNCEMENT', 'EVENT', 'AUTH', 'SESSION'],
         required: true
     },
     entityId: {
@@ -65,4 +65,4 @@ auditLogSchema.pre('deleteMany', immutableError);
 auditLogSchema.pre('replaceOne', immutableError);
 auditLogSchema.pre('remove', immutableError);
 
-module.exports = mongoose.model('AuditLog', auditLogSchema);
+module.exports = mongoose.models.AuditLog || mongoose.model('AuditLog', auditLogSchema);
