@@ -325,6 +325,27 @@ export interface BlockerInput {
     req?: Request | null;
 }
 
+const orgBlockerLocks = new Map<string, Promise<unknown>>();
+
+function withOrgBlockerLock<T>(orgId: string, fn: () => Promise<T>): Promise<T> {
+    const prev = orgBlockerLocks.get(orgId) || Promise.resolve();
+    const next = prev.then(fn, fn);
+    const cleanup = next.then(
+        () => {
+            if (orgBlockerLocks.get(orgId) === cleanup) {
+                orgBlockerLocks.delete(orgId);
+            }
+        },
+        () => {
+            if (orgBlockerLocks.get(orgId) === cleanup) {
+                orgBlockerLocks.delete(orgId);
+            }
+        }
+    );
+    orgBlockerLocks.set(orgId, cleanup);
+    return next;
+}
+
 export async function addBlocker(input: BlockerInput): Promise<ITask> {
     const { taskId, blockerId, orgId, actorId, req = null } = input;
 
@@ -332,51 +353,55 @@ export async function addBlocker(input: BlockerInput): Promise<ITask> {
         throw new AppError('A task cannot block itself', 409, 'BLOCKER_CYCLE');
     }
 
-    const [task, blocker] = await Promise.all([
-        Task.findOne({ _id: taskId, orgId, archivedAt: null }),
-        Task.findOne({ _id: blockerId, orgId, archivedAt: null }),
-    ]);
+    const updated = await withOrgBlockerLock(orgId, async () => {
+        const [task, blocker] = await Promise.all([
+            Task.findOne({ _id: taskId, orgId, archivedAt: null }),
+            Task.findOne({ _id: blockerId, orgId, archivedAt: null }),
+        ]);
 
-    if (!task) {
-        throw new AppError('Task not found', 404, 'TASK_NOT_FOUND');
-    }
-    if (!blocker) {
-        throw new AppError('Blocker task not found', 404, 'TASK_NOT_FOUND');
-    }
+        if (!task) {
+            throw new AppError('Task not found', 404, 'TASK_NOT_FOUND');
+        }
+        if (!blocker) {
+            throw new AppError('Blocker task not found', 404, 'TASK_NOT_FOUND');
+        }
 
-    const alreadyLinked = (task.blockedBy || []).some((id) => id.toString() === blockerId);
-    if (!alreadyLinked && (task.blockedBy || []).length >= 20) {
-        throw new AppError('A task cannot have more than 20 blockers', 400, 'MAX_BLOCKERS_EXCEEDED');
-    }
+        const alreadyLinked = (task.blockedBy || []).some((id) => id.toString() === blockerId);
+        if (!alreadyLinked && (task.blockedBy || []).length >= 20) {
+            throw new AppError('A task cannot have more than 20 blockers', 400, 'MAX_BLOCKERS_EXCEEDED');
+        }
 
-    const orgTasks = await Task.find({
-        orgId,
-        archivedAt: null,
-    })
-        .select('_id blockedBy')
-        .lean();
+        const orgTasks = await Task.find({
+            orgId,
+            archivedAt: null,
+        })
+            .select('_id blockedBy')
+            .lean();
 
-    const graphInputs = orgTasks.map((t) => ({
-        id: t._id.toString(),
-        blockedBy: (t.blockedBy || []).map((id) => id.toString()),
-    }));
+        const graphInputs = orgTasks.map((t) => ({
+            id: t._id.toString(),
+            blockedBy: (t.blockedBy || []).map((id) => id.toString()),
+        }));
 
-    if (wouldCreateCycle(graphInputs, taskId, blockerId)) {
-        throw new AppError('Adding this blocker would create a dependency cycle', 409, 'BLOCKER_CYCLE');
-    }
+        if (wouldCreateCycle(graphInputs, taskId, blockerId)) {
+            throw new AppError('Adding this blocker would create a dependency cycle', 409, 'BLOCKER_CYCLE');
+        }
 
-    const updated = await Task.findOneAndUpdate(
-        { _id: taskId, orgId, archivedAt: null },
-        {
-            $addToSet: { blockedBy: blocker._id },
-            $inc: { version: 1 },
-        },
-        { new: true }
-    );
+        const saved = await Task.findOneAndUpdate(
+            { _id: taskId, orgId, archivedAt: null },
+            {
+                $addToSet: { blockedBy: blocker._id },
+                $inc: { version: 1 },
+            },
+            { new: true }
+        );
 
-    if (!updated) {
-        throw new AppError('Task not found', 404, 'TASK_NOT_FOUND');
-    }
+        if (!saved) {
+            throw new AppError('Task not found', 404, 'TASK_NOT_FOUND');
+        }
+
+        return saved;
+    });
 
     await createAuditLog({
         orgId,
