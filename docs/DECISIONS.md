@@ -74,3 +74,11 @@ This document records the intentional design and security decisions made during 
 - **Decision:** For one release cycle, `POST /api/auth/refresh` supports dual-cookie resolution, accepting either `veriflow_refresh_token` or legacy `orbit_refresh_token`. Upon presenting a valid legacy cookie, the endpoint rotates the session, issues `veriflow_refresh_token`, and explicitly clears `orbit_refresh_token` (`Max-Age=0`).
 - **Logout Behavior:** Both `POST /api/auth/logout` and `POST /api/auth/logout-all` always clear both `veriflow_refresh_token` and `orbit_refresh_token` cookies.
 - **Scheduled Removal Date:** This backward compatibility shim will be removed in release **`v0.5.0`** (estimated January 30, 2027).
+
+---
+
+## 12. TaskFlow Core Engine Decisions
+- **Fixed 6-Status State Machine & Optimistic Concurrency:** TaskFlow tasks use a fixed 6-status lifecycle (`backlog`, `todo`, `in_progress`, `in_review`, `done`, `canceled`) governed by `ALLOWED_TASK_TRANSITIONS`. Moves require `expectedVersion` and execute atomically via `findOneAndUpdate` with preconditions (`_id`, `orgId`, `status`, `version`, `archivedAt: null`), returning `409 VERSION_CONFLICT` with the latest `currentTask` on concurrent modification.
+- **Project Key & Sequential Task Numbers (`<KEY>-<number>`):** Each project has an org-unique 2–5 uppercase letter `key` (`[A-Z]{2,5}`) and an atomic `taskCounter` incremented via `findOneAndUpdate(..., { $inc: { taskCounter: 1 } })` to guarantee gap-free, collision-free sequential task numbers under concurrency.
+- **In-House Base-62 Fractional Indexing:** Rather than adding an external npm dependency, `server/src/modules/task/ordering.ts` implements ASCII-ordered base-62 fractional indexing (`generateKeyBetween`) so Kanban column reorders require updating only a single document's `order` string.
+- **Backward-Compatible `capacityHours` Default (No Migration):** Each `user.organizations` subdocument defines `capacityHours` (default `40`). Existing documents with `capacityHours === undefined` are treated as `40` at read time in `/api/workload` without requiring a data migration.

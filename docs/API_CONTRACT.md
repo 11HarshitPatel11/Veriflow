@@ -65,6 +65,22 @@ All endpoints requiring authentication enforce `protect` and `tenantGuard` (via 
 | **POST** `/api/roles` | `client/src/pages/Roles.jsx:41` | `role.routes.js`<br>`createRoleSchema` | `{ name, description?, permissions }` | **OK** |
 | **PATCH** `/api/roles/:id` | *N/A (Backend only / No client UI)* | `role.routes.js`<br>`updateRoleSchema` | Params: `:id`<br>Body: `{ name?, description?, permissions? }` | **OK** |
 | **DELETE** `/api/roles/:id` | `client/src/pages/Roles.jsx:61` | `role.routes.js`<br>`deleteRoleSchema` | Params: `:id` (ObjectId) | **OK** |
+| **POST** `/api/projects` | *Backend Route (TaskFlow)* | `project.routes.ts`<br>`createProjectSchema` | Body: `{ key, name, description?, leadId? }` (`ADMIN`/`MANAGER`) | **OK** |
+| **GET** `/api/projects` | *Backend Route (TaskFlow)* | `project.routes.ts`<br>`listProjectsSchema` | Query: `{ status? }` | **OK** |
+| **GET** `/api/projects/:id` | *Backend Route (TaskFlow)* | `project.routes.ts`<br>`projectIdParamSchema` | Params: `:id` (ObjectId) | **OK** |
+| **PATCH** `/api/projects/:id` | *Backend Route (TaskFlow)* | `project.routes.ts`<br>`updateProjectSchema` | Params: `:id`<br>Body: `{ name?, description?, leadId? }` (`ADMIN`/`MANAGER`) | **OK** |
+| **POST** `/api/projects/:id/archive` | *Backend Route (TaskFlow)* | `project.routes.ts`<br>`projectIdParamSchema` | Params: `:id` (`ADMIN`/`MANAGER`) | **OK** |
+| **POST** `/api/projects/:id/tasks` | *Backend Route (TaskFlow)* | `project.routes.ts`<br>`createTaskSchema` | Params: `:id`<br>Body: `{ title, description?, status?, priority?, assigneeId?, labels?, estimateHours?, dueDate? }` | **OK** |
+| **GET** `/api/projects/:id/tasks` | *Backend Route (TaskFlow)* | `project.routes.ts`<br>`listTasksSchema` | Query: `{ status?, assigneeId?, priority?, label?, isBlocked?, dueBefore?, q?, sort?, cursor?, limit? }` | **OK** |
+| **GET** `/api/projects/:id/blocker-graph` | *Backend Route (TaskFlow)* | `project.routes.ts`<br>`projectIdParamSchema` | Params: `:id` -> `{ nodes, edges, rootCauses, chains }` | **OK** |
+| **GET** `/api/tasks/:id` | *Backend Route (TaskFlow)* | `task.routes.ts`<br>`taskIdParamSchema` | Params: `:id` (includes `isBlocked`, `blockedForHours`) | **OK** |
+| **PATCH** `/api/tasks/:id` | *Backend Route (TaskFlow)* | `task.routes.ts`<br>`updateTaskSchema` | Params: `:id`<br>Body: `{ title?, description?, priority?, assigneeId?, labels?, estimateHours?, dueDate? }` | **OK** |
+| **PATCH** `/api/tasks/:id/move` | *Backend Route (TaskFlow)* | `task.routes.ts`<br>`moveTaskSchema` | Params: `:id`<br>Body: `{ toStatus, beforeId?, afterId?, expectedVersion }` | **OK** |
+| **DELETE** `/api/tasks/:id` | *Backend Route (TaskFlow)* | `task.routes.ts`<br>`taskIdParamSchema` | Soft archive (`ADMIN`, `MANAGER`, or `reporterId`) | **OK** |
+| **POST** `/api/tasks/:id/blockers` | *Backend Route (TaskFlow)* | `task.routes.ts`<br>`addBlockerSchema` | Params: `:id`<br>Body: `{ blockerId }` | **OK** |
+| **DELETE** `/api/tasks/:id/blockers/:blockerId` | *Backend Route (TaskFlow)* | `task.routes.ts`<br>`removeBlockerSchema` | Params: `:id`, `:blockerId` | **OK** |
+| **GET** `/api/workload` | *Backend Route (TaskFlow)* | `workload.routes.ts`<br>`workloadQuerySchema` | Query: `{ weekStart? }` -> per-member weekly load | **OK** |
+| **PATCH** `/api/organizations/members/:userId/capacity` | *Backend Route (TaskFlow)* | `organization.routes.js`<br>`updateCapacitySchema` | Params: `:userId`<br>Body: `{ capacityHours }` (`ADMIN`) | **OK** |
 
 ---
 
@@ -83,3 +99,6 @@ All endpoints requiring authentication enforce `protect` and `tenantGuard` (via 
 | `typing_end` | Client -> Server | *Client typing indicator* | `server/src/socket.js:206`<br>`socketTypingSchema` | `{ channelId?, conversationId? }` | **OK** |
 | `new_channel_message` | Server -> Client | `client/src/components/layout/Sidebar.jsx:66`<br>`client/src/pages/Communication.jsx:39` | `server/src/socket.js:154` | Emitted to channel room on new message | **OK** |
 | `new_direct_message` | Server -> Client | `client/src/components/layout/Sidebar.jsx:67`<br>`client/src/pages/Communication.jsx:44` | `server/src/socket.js:182` | Emitted to conversation room on new DM | **OK** |
+| `join_project` | Client -> Server | *TaskFlow Realtime* | `server/src/socket.js`<br>`socketProjectSchema` | `{ projectId }`. Verifies org membership before joining `project_<id>` | **OK** |
+| `leave_project` | Client -> Server | *TaskFlow Realtime* | `server/src/socket.js`<br>`socketProjectSchema` | `{ projectId }`. Leaves `project_<id>` | **OK** |
+| `task_created` / `task_updated` / `task_moved` / `task_deleted` | Server -> Client | *TaskFlow Realtime* | `server/src/socket.js`<br>`emitProjectEvent` | Emitted to `project_<id>` after DB commit (`{ taskId, projectId, version, ... }`) | **OK** |
