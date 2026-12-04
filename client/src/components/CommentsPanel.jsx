@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
-import { Send, Edit2, Trash2, Clock } from 'lucide-react';
+import { Send, Edit2, Trash2, Clock, CheckCircle2 } from 'lucide-react';
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
 import useActiveOrg from '../hooks/useActiveOrg';
@@ -16,7 +16,7 @@ import {
     Skeleton,
 } from './ui';
 
-const CommentsPanel = ({ workflowId }) => {
+const CommentsPanel = ({ workflowId, taskId }) => {
     const { user } = useAuthStore();
     const { role: userRole } = useActiveOrg();
     const queryClient = useQueryClient();
@@ -27,25 +27,31 @@ const CommentsPanel = ({ workflowId }) => {
     const [nowMs, setNowMs] = useState(() => Date.now());
     const commentsEndRef = useRef(null);
 
+    const isTask = Boolean(taskId);
+    const entityId = taskId || workflowId;
+    const baseEndpoint = isTask ? `/tasks/${entityId}/comments` : `/workflows/${entityId}/comments`;
+    const queryKey = isTask ? ['task-comments', entityId] : ['comments', entityId];
+
     const {
         data: comments = [],
         isLoading,
         isError,
         refetch,
     } = useQuery({
-        queryKey: ['comments', workflowId],
+        queryKey,
         queryFn: async () => {
-            const { data } = await api.get(`/workflows/${workflowId}/comments`);
+            const { data } = await api.get(baseEndpoint);
             return data;
         },
+        enabled: Boolean(entityId),
     });
 
     const createMutation = useMutation({
         mutationFn: async (message) => {
-            await api.post(`/workflows/${workflowId}/comments`, { message });
+            await api.post(baseEndpoint, { message });
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['comments', workflowId] });
+            queryClient.invalidateQueries({ queryKey });
             setNewMessage('');
             toast.success('Comment added');
         },
@@ -55,11 +61,14 @@ const CommentsPanel = ({ workflowId }) => {
     });
 
     const editMutation = useMutation({
-        mutationFn: async ({ commentId, message }) => {
-            await api.put(`/workflows/${workflowId}/comments/${commentId}`, { message });
+        mutationFn: async ({ commentId, message, isDecision }) => {
+            await api.put(`${baseEndpoint}/${commentId}`, {
+                ...(message !== undefined ? { message } : {}),
+                ...(isDecision !== undefined ? { isDecision } : {}),
+            });
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['comments', workflowId] });
+            queryClient.invalidateQueries({ queryKey });
             setEditingCommentId(null);
             setEditMessage('');
             toast.success('Comment updated');
@@ -71,10 +80,10 @@ const CommentsPanel = ({ workflowId }) => {
 
     const deleteMutation = useMutation({
         mutationFn: async (commentId) => {
-            await api.delete(`/workflows/${workflowId}/comments/${commentId}`);
+            await api.delete(`${baseEndpoint}/${commentId}`);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['comments', workflowId] });
+            queryClient.invalidateQueries({ queryKey });
             setCommentToDelete(null);
             toast.success('Comment deleted');
         },
@@ -234,12 +243,31 @@ const CommentsPanel = ({ workflowId }) => {
                                         {!isSystem &&
                                             !comment.isDeleted &&
                                             !editingCommentId &&
-                                            (canEdit(comment) || canDelete(comment)) && (
+                                            (canEdit(comment) || canDelete(comment) || isTask) && (
                                                 <div
                                                     className={`flex gap-1.5 mt-2 ${
                                                         isMine ? 'justify-end' : 'justify-start'
                                                     }`}
                                                 >
+                                                    {isTask && (canEdit(comment) || userRole === 'ADMIN' || userRole === 'MANAGER') && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                editMutation.mutate({
+                                                                    commentId: comment._id,
+                                                                    isDecision: !comment.isDecision,
+                                                                })
+                                                            }
+                                                            title={comment.isDecision ? 'Unpin decision' : 'Pin as decision'}
+                                                            aria-label={comment.isDecision ? 'Unpin decision' : 'Pin as decision'}
+                                                            className={`text-[11px] flex items-center gap-0.5 px-1.5 py-0.5 rounded hover:bg-black/15 ${
+                                                                comment.isDecision ? 'font-bold underline' : ''
+                                                            }`}
+                                                        >
+                                                            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                                                            {comment.isDecision ? 'Decision' : 'Pin'}
+                                                        </button>
+                                                    )}
                                                     {canEdit(comment) && (
                                                         <button
                                                             type="button"

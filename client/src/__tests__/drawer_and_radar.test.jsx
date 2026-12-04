@@ -10,6 +10,10 @@ vi.mock('../hooks/useActiveOrg', () => ({
     default: () => ({ orgId: 'org1', role: 'ADMIN', hasRole: (...r) => r.includes('ADMIN') }),
 }));
 
+vi.mock('../store/authStore', () => ({
+    default: () => ({ user: { _id: 'u1', name: 'Riya' }, orgId: 'org1' }),
+}));
+
 describe('TaskFlow STEP 5 & 6: TaskDetailDrawer & BlockerRadarPanel', () => {
     it('TaskDetailDrawer renders editable title, status, blockers warning, and estimate', () => {
         const qc = new QueryClient({

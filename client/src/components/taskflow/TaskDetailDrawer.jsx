@@ -14,6 +14,7 @@ import {
 } from '../../services/tasks.api';
 import useActiveOrg from '../../hooks/useActiveOrg';
 import { Avatar, Button, Modal, Pill, SegmentedControl, Select, Skeleton } from '../ui';
+import CommentsPanel from '../CommentsPanel';
 
 const STATUS_OPTIONS = [
     { value: 'backlog', label: 'Backlog' },
@@ -382,6 +383,11 @@ function TaskDetailBody({
                         Add
                     </Button>
                 </div>
+            </div>
+
+            {/* Comments */}
+            <div className="pt-2 border-t border-line">
+                <CommentsPanel taskId={task._id} />
             </div>
 
             {/* Activity & Archive */}

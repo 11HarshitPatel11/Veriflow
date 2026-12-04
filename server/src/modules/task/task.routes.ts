@@ -5,6 +5,10 @@ import {
     moveTaskSchema,
     addBlockerSchema,
     removeBlockerSchema,
+    createTaskCommentSchema,
+    listTaskCommentsSchema,
+    updateTaskCommentSchema,
+    taskCommentIdParamSchema,
 } from './task.schemas';
 import {
     getTaskController,
@@ -14,6 +18,12 @@ import {
     addBlockerController,
     removeBlockerController,
 } from './task.controller';
+import {
+    createTaskCommentController,
+    getTaskCommentsController,
+    updateTaskCommentController,
+    deleteTaskCommentController,
+} from './taskComment.service';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { protect } = require('../../middlewares/auth.middleware');
@@ -39,5 +49,15 @@ router.delete(
     validate(removeBlockerSchema),
     removeBlockerController
 );
+
+router
+    .route('/:id/comments')
+    .get(validate(listTaskCommentsSchema), getTaskCommentsController)
+    .post(validate(createTaskCommentSchema), createTaskCommentController);
+
+router
+    .route('/:id/comments/:commentId')
+    .put(validate(updateTaskCommentSchema), updateTaskCommentController)
+    .delete(validate(taskCommentIdParamSchema), deleteTaskCommentController);
 
 export = router;

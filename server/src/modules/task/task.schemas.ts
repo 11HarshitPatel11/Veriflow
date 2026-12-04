@@ -34,6 +34,7 @@ export const listTasksSchema = z.object({
             q: z.string().trim().min(1).max(200).optional(),
             sort: z.enum(['order', 'dueDate']).optional(),
             isDecision: z.enum(['true', 'false']).optional(),
+            updatedAfter: z.string().datetime().optional(),
             cursor: z.string().min(1).max(200).optional(),
             limit: z.coerce.number().int().min(1).max(100).optional(),
         })
@@ -91,6 +92,58 @@ export const removeBlockerSchema = z.object({
         .object({
             id: objectIdSchema,
             blockerId: objectIdSchema,
+        })
+        .strict(),
+    query: z.object({}).strict().optional(),
+    body: z.object({}).strict().optional(),
+});
+
+export const createTaskCommentSchema = z.object({
+    params: z.object({ id: objectIdSchema }).strict(),
+    query: z.object({}).strict().optional(),
+    body: z
+        .object({
+            message: z.string().trim().min(1).max(1000),
+            isDecision: z.boolean().optional(),
+        })
+        .strict(),
+});
+
+export const listTaskCommentsSchema = z.object({
+    params: z.object({ id: objectIdSchema }).strict(),
+    body: z.object({}).strict().optional(),
+    query: z
+        .object({
+            page: z.coerce.number().int().min(1).optional(),
+            limit: z.coerce.number().int().min(1).max(100).optional(),
+        })
+        .strict(),
+});
+
+export const updateTaskCommentSchema = z.object({
+    params: z
+        .object({
+            id: objectIdSchema,
+            commentId: objectIdSchema,
+        })
+        .strict(),
+    query: z.object({}).strict().optional(),
+    body: z
+        .object({
+            message: z.string().trim().min(1).max(1000).optional(),
+            isDecision: z.boolean().optional(),
+        })
+        .strict()
+        .refine((b) => b.message !== undefined || b.isDecision !== undefined, {
+            message: 'At least message or isDecision is required',
+        }),
+});
+
+export const taskCommentIdParamSchema = z.object({
+    params: z
+        .object({
+            id: objectIdSchema,
+            commentId: objectIdSchema,
         })
         .strict(),
     query: z.object({}).strict().optional(),

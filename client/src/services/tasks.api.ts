@@ -71,6 +71,7 @@ export interface TaskFilters {
     cursor?: string;
     limit?: number;
     isDecision?: 'true' | 'false';
+    updatedAfter?: string;
 }
 
 export interface TasksListResponse {
@@ -396,6 +397,63 @@ export function mergeSocketTaskEvent(
     } else if (event === 'task_deleted') {
         queryClient.removeQueries({ queryKey: taskKeys.task(payload.taskId) });
     }
+}
+
+export function isDeltaSyncEnabled(
+    envValue: unknown = (import.meta as unknown as { env?: Record<string, unknown> })?.env
+        ?.VITE_SOCKET_DELTA_SYNC
+): boolean {
+    return String(envValue) === 'true';
+}
+
+export function mergeDeltaTasks(
+    queryClient: QueryClient,
+    projectId: string,
+    deltaTasks: TaskDTO[]
+): 'noop' | 'merged' | 'invalidated' {
+    if (!Array.isArray(deltaTasks) || deltaTasks.length === 0) {
+        return 'noop';
+    }
+    if (deltaTasks.length > 10) {
+        queryClient.invalidateQueries({ queryKey: ['tasks', projectId] });
+        return 'invalidated';
+    }
+
+    const byId = new Map(deltaTasks.map((t) => [t._id, t]));
+    const matching = queryClient.getQueriesData<TasksListResponse>({
+        queryKey: ['tasks', projectId],
+    });
+
+    for (const [qKey, prev] of matching) {
+        if (!prev?.tasks) continue;
+        const seen = new Set<string>();
+        const nextTasks = prev.tasks.map((existing) => {
+            const incoming = byId.get(existing._id);
+            if (!incoming) return existing;
+            seen.add(existing._id);
+            if (typeof incoming.version === 'number' && incoming.version < existing.version) {
+                return existing;
+            }
+            return incoming;
+        });
+
+        for (const t of deltaTasks) {
+            if (!seen.has(t._id)) {
+                nextTasks.push(t);
+            }
+        }
+
+        queryClient.setQueryData<TasksListResponse>(qKey, {
+            ...prev,
+            tasks: nextTasks,
+        });
+    }
+
+    for (const t of deltaTasks) {
+        queryClient.setQueryData(taskKeys.task(t._id), t);
+    }
+
+    return 'merged';
 }
 
 // --- TanStack Query Hooks ---
