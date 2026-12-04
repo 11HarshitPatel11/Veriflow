@@ -32,6 +32,21 @@ export interface ProjectDTO {
     updatedAt: string;
 }
 
+export interface TaskGateDTO {
+    workflowId: string;
+    requiredStatus: 'APPROVED';
+    openedAt: string;
+    resolvedAt?: string | null;
+    resolvedBy?: string | null;
+    resolutionReason?: 'APPROVED' | 'REJECTED' | null;
+}
+
+export interface TaskHealthScoreDTO {
+    score: number;
+    reasons: string[];
+    computedAt?: string | null;
+}
+
 export interface TaskDTO {
     _id: string;
     orgId: string;
@@ -52,6 +67,9 @@ export interface TaskDTO {
     isDecision?: boolean;
     isBlocked?: boolean;
     blockedForHours?: number;
+    isGated?: boolean;
+    gate?: TaskGateDTO;
+    healthScore?: TaskHealthScoreDTO;
     startedAt?: string | null;
     completedAt?: string | null;
     archivedAt?: string | null;
@@ -72,6 +90,8 @@ export interface TaskFilters {
     limit?: number;
     isDecision?: 'true' | 'false';
     updatedAfter?: string;
+    isGated?: 'true' | 'false';
+    healthBelow?: number;
 }
 
 export interface TasksListResponse {
@@ -251,6 +271,16 @@ export async function addBlocker(id: string, blockerId: string): Promise<TaskDTO
 
 export async function removeBlocker(id: string, blockerId: string): Promise<TaskDTO> {
     const { data } = await api.delete(`/tasks/${id}/blockers/${blockerId}`);
+    return data.data.task;
+}
+
+export async function addTaskGate(id: string, workflowId: string): Promise<TaskDTO> {
+    const { data } = await api.post(`/tasks/${id}/gate`, { workflowId });
+    return data.data.task;
+}
+
+export async function removeTaskGate(id: string): Promise<TaskDTO> {
+    const { data } = await api.delete(`/tasks/${id}/gate`);
     return data.data.task;
 }
 
@@ -633,6 +663,29 @@ export function useRemoveBlockerMutation(projectId: string) {
             qc.invalidateQueries({ queryKey: taskKeys.task(vars.taskId) });
             qc.invalidateQueries({ queryKey: ['tasks', projectId] });
             qc.invalidateQueries({ queryKey: taskKeys.blockerGraph(projectId) });
+        },
+    });
+}
+
+export function useAddTaskGateMutation(projectId: string) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: ({ taskId, workflowId }: { taskId: string; workflowId: string }) =>
+            addTaskGate(taskId, workflowId),
+        onSuccess: (updated) => {
+            qc.setQueryData(taskKeys.task(updated._id), updated);
+            qc.invalidateQueries({ queryKey: ['tasks', projectId] });
+        },
+    });
+}
+
+export function useRemoveTaskGateMutation(projectId: string) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (taskId: string) => removeTaskGate(taskId),
+        onSuccess: (updated) => {
+            qc.setQueryData(taskKeys.task(updated._id), updated);
+            qc.invalidateQueries({ queryKey: ['tasks', projectId] });
         },
     });
 }
