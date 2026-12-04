@@ -48,6 +48,7 @@ export async function listTasksController(
             dueBefore: tReq.query.dueBefore as string | undefined,
             q: tReq.query.q as string | undefined,
             sort: tReq.query.sort as 'order' | 'dueDate' | undefined,
+            isDecision: tReq.query.isDecision as 'true' | 'false' | undefined,
             cursor: tReq.query.cursor as string | undefined,
             limit: tReq.query.limit ? Number(tReq.query.limit) : undefined,
         });

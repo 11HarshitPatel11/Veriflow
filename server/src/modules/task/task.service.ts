@@ -631,6 +631,7 @@ export interface ListTasksInput {
     dueBefore?: string;
     q?: string;
     sort?: 'order' | 'dueDate';
+    isDecision?: 'true' | 'false';
     cursor?: string;
     limit?: number;
 }
@@ -647,6 +648,7 @@ export async function listTasks(input: ListTasksInput) {
         dueBefore,
         q,
         sort = 'order',
+        isDecision,
         cursor,
         limit = 50,
     } = input;
@@ -662,6 +664,7 @@ export async function listTasks(input: ListTasksInput) {
     if (priority) filter.priority = priority;
     if (label) filter.labels = label;
     if (dueBefore) filter.dueDate = { $lte: new Date(dueBefore) };
+    if (isDecision !== undefined) filter.isDecision = isDecision === 'true';
     if (q) filter.$text = { $search: q };
 
     const sortSpec: Record<string, 1 | -1> =
@@ -711,6 +714,7 @@ export interface UpdateTaskInput {
         labels?: string[];
         estimateHours?: number;
         dueDate?: string | null;
+        isDecision?: boolean;
     };
     req?: Request | null;
 }
@@ -737,6 +741,7 @@ export async function updateTask(input: UpdateTaskInput) {
     if (updates.dueDate !== undefined) {
         setFields.dueDate = updates.dueDate ? new Date(updates.dueDate) : null;
     }
+    if (updates.isDecision !== undefined) setFields.isDecision = updates.isDecision;
 
     const updated = await Task.findOneAndUpdate(
         { _id: taskId, orgId, archivedAt: null },

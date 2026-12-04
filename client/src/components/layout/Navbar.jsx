@@ -34,6 +34,9 @@ export const Navbar = ({ onOpenPalette }) => {
         if (path.startsWith('/workflows/create')) return 'Create Workflow';
         if (path.startsWith('/workflows/')) return 'Workflow Details';
         if (path.startsWith('/workflows')) return 'Workflows';
+        if (path.startsWith('/projects/new')) return 'New Project';
+        if (path.startsWith('/projects/')) return 'Project';
+        if (path.startsWith('/projects')) return 'Projects';
         if (path.startsWith('/communication')) return 'Communication';
         if (path.startsWith('/calendar')) return 'Calendar';
         if (path.startsWith('/audit')) return 'Audit Logs';

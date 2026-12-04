@@ -25,6 +25,7 @@ export default {
                 'radar-bg': 'var(--color-radar-bg)',
                 track: 'var(--color-track)',
                 'over-capacity': 'var(--color-over-capacity)',
+                'on-coral': 'var(--color-on-coral)',
                 brand: {
                     DEFAULT: 'var(--color-brand)',
                     dark: 'var(--color-brand-dark)',

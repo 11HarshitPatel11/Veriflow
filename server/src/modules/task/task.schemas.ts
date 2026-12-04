@@ -15,6 +15,7 @@ export const createTaskSchema = z.object({
             labels: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
             estimateHours: z.number().min(0).max(1000).optional(),
             dueDate: z.string().datetime().nullable().optional(),
+            isDecision: z.boolean().optional(),
         })
         .strict(),
 });
@@ -32,6 +33,7 @@ export const listTasksSchema = z.object({
             dueBefore: z.string().datetime().optional(),
             q: z.string().trim().min(1).max(200).optional(),
             sort: z.enum(['order', 'dueDate']).optional(),
+            isDecision: z.enum(['true', 'false']).optional(),
             cursor: z.string().min(1).max(200).optional(),
             limit: z.coerce.number().int().min(1).max(100).optional(),
         })
@@ -56,6 +58,7 @@ export const updateTaskSchema = z.object({
             labels: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
             estimateHours: z.number().min(0).max(1000).optional(),
             dueDate: z.string().datetime().nullable().optional(),
+            isDecision: z.boolean().optional(),
         })
         .strict(),
 });

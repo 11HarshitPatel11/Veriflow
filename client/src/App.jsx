@@ -32,6 +32,8 @@ const Roles = React.lazy(() => import('./pages/Roles'));
 const Communication = React.lazy(() => import('./pages/Communication'));
 const CalendarModule = React.lazy(() => import('./pages/Calendar'));
 const Members = React.lazy(() => import('./pages/Members'));
+const Projects = React.lazy(() => import('./pages/Projects'));
+const ProjectDetail = React.lazy(() => import('./pages/ProjectDetail'));
 const NotFound = React.lazy(() => import('./pages/NotFound'));
 
 // Dev-only design playground routes (excluded from production build)
@@ -178,6 +180,9 @@ function App() {
                         />
                         <Route path="communication" element={<Communication />} />
                         <Route path="calendar" element={<CalendarModule />} />
+                        <Route path="projects" element={<Projects />} />
+                        <Route path="projects/new" element={<Projects openNewOnMount />} />
+                        <Route path="projects/:id" element={<ProjectDetail />} />
                     </Route>
 
                     {/* Catch-all 404 */}

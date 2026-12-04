@@ -1,10 +1,13 @@
 import React, { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
     LayoutDashboard,
     Inbox,
     CheckCircle2,
     SquareKanban,
+    FolderKanban,
+    Plus,
     ShieldCheck,
     Calendar,
     ClipboardList,
@@ -13,25 +16,30 @@ import {
     LogOut,
 } from 'lucide-react';
 
+import api from '../../services/api';
 import useAuthStore from '../../store/authStore';
 import useActiveOrg from '../../hooks/useActiveOrg';
 import useCommunicationStore from '../../store/communicationStore';
 import { initSocket } from '../../lib/socket';
+import { useProjectsQuery } from '../../services/tasks.api';
 import { VeriflowLogo } from '../illustrations/VeriflowLogo';
 import { ProjectTile } from '../illustrations/ProjectTiles';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
-
-const PROJECT_TILES = [
-    { id: 'p1', label: 'Website revamp', path: '/workflows', tileIndex: 0 },
-    { id: 'p2', label: 'Mobile app', path: '/workflows', tileIndex: 1 },
-    { id: 'p3', label: 'Ops and finance', path: '/workflows', tileIndex: 2 },
-];
 
 export const Sidebar = () => {
     const location = useLocation();
     const { logout, token } = useAuthStore();
     const { hasRole } = useActiveOrg();
     const { addMessage, unreadCounts, fetchChannels, fetchConversations } = useCommunicationStore();
+    const { data: realProjects = [] } = useProjectsQuery('active');
+    const { data: notifications = [] } = useQuery({
+        queryKey: ['notifications'],
+        queryFn: async () => {
+            const { data } = await api.get('/notifications');
+            return data.notifications || [];
+        },
+        enabled: Boolean(token),
+    });
 
     useEffect(() => {
         if (token) {
@@ -50,10 +58,14 @@ export const Sidebar = () => {
     }, [token, fetchChannels, fetchConversations, addMessage]);
 
     const totalUnread = Object.values(unreadCounts || {}).reduce((a, b) => a + b, 0);
+    const unreadTaskNotifs = (notifications || []).filter(
+        (n) => !n.isRead && typeof n.link === 'string' && n.link.startsWith('/projects/')
+    ).length;
 
     const primaryNavItems = [
         { id: 'overview', label: 'Overview', path: '/', icon: LayoutDashboard, exact: true },
         { id: 'inbox', label: 'Inbox', path: '/communication', icon: Inbox, badge: totalUnread > 0 ? totalUnread : undefined },
+        { id: 'projects', label: 'Projects', path: '/projects', icon: FolderKanban, matchPrefix: '/projects', excludePath: '/projects/new', badge: unreadTaskNotifs > 0 ? unreadTaskNotifs : undefined },
         { id: 'workflows', label: 'Workflows', path: '/workflows', icon: SquareKanban, matchPrefix: '/workflows', excludePath: '/workflows/create' },
         { id: 'create', label: 'New workflow', path: '/workflows/create', icon: CheckCircle2, exact: true },
         { id: 'calendar', label: 'Calendar', path: '/calendar', icon: Calendar },
@@ -121,18 +133,32 @@ export const Sidebar = () => {
             </nav>
 
             <div>
-                <div className="text-[11px] font-bold tracking-[0.12em] uppercase text-frame-label px-[12px] pb-[8px]">
-                    Projects
+                <div className="flex items-center justify-between px-[12px] pb-[8px]">
+                    <span className="text-[11px] font-bold tracking-[0.12em] uppercase text-frame-label">
+                        Projects
+                    </span>
+                    {hasRole('ADMIN', 'MANAGER') && (
+                        <Link
+                            to="/projects/new"
+                            className="text-[11px] font-bold text-brand-tint hover:text-white no-underline inline-flex items-center gap-0.5"
+                        >
+                            <Plus className="w-3 h-3" aria-hidden="true" />
+                            New project
+                        </Link>
+                    )}
                 </div>
                 <nav aria-label="Projects" className="flex flex-col gap-[2px]">
-                    {PROJECT_TILES.map((proj) => (
+                    {realProjects.slice(0, 5).map((proj, idx) => (
                         <Link
-                            key={proj.id}
-                            to={proj.path}
-                            className="flex items-center gap-[12px] h-[40px] px-[12px] rounded-control text-frame-muted no-underline font-medium hover:bg-navy-2 hover:text-white active:scale-[0.98] transition-[background,color,transform] duration-hover ease-veriflow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-frame"
+                            key={proj._id}
+                            to={`/projects/${proj._id}`}
+                            className="flex items-center gap-[10px] h-[40px] px-[12px] rounded-control text-frame-muted no-underline font-medium hover:bg-navy-2 hover:text-white active:scale-[0.98] transition-[background,color,transform] duration-hover ease-veriflow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-frame"
                         >
-                            <ProjectTile index={proj.tileIndex} />
-                            <span className="truncate">{proj.label}</span>
+                            <ProjectTile index={idx % 3} />
+                            <span className="truncate flex-1">{proj.name}</span>
+                            <span className="text-[10px] font-mono font-bold px-1.5 py-[1px] rounded-chip bg-navy-2 border border-navy-line text-frame-muted shrink-0">
+                                {proj.key}
+                            </span>
                         </Link>
                     ))}
                 </nav>
