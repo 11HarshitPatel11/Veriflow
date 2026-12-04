@@ -649,14 +649,16 @@ export async function createTask(input: CreateTaskInput) {
     return enriched;
 }
 
-export interface ListTasksInput {
-    projectId: string;
+export interface TaskQueryFilters {
     orgId: string;
+    projectId?: string;
     status?: TaskStatus;
     assigneeId?: string;
     priority?: TaskPriority;
     label?: string;
     isBlocked?: 'true' | 'false';
+    isGated?: 'true' | 'false';
+    healthBelow?: number;
     dueBefore?: string;
     q?: string;
     sort?: 'order' | 'dueDate';
@@ -666,7 +668,11 @@ export interface ListTasksInput {
     limit?: number;
 }
 
-export async function listTasks(input: ListTasksInput) {
+export interface ListTasksInput extends TaskQueryFilters {
+    projectId: string;
+}
+
+async function queryTasksWithFilters(input: TaskQueryFilters) {
     const {
         projectId,
         orgId,
@@ -675,6 +681,8 @@ export async function listTasks(input: ListTasksInput) {
         priority,
         label,
         isBlocked,
+        isGated,
+        healthBelow,
         dueBefore,
         q,
         sort = 'order',
@@ -684,12 +692,8 @@ export async function listTasks(input: ListTasksInput) {
         limit = 50,
     } = input;
 
-    const projectExists = await Project.exists({ _id: projectId, orgId });
-    if (!projectExists) {
-        throw new AppError('Project not found', 404, 'PROJECT_NOT_FOUND');
-    }
-
-    const filter: Record<string, unknown> = { orgId, projectId, archivedAt: null };
+    const filter: Record<string, unknown> = { orgId, archivedAt: null };
+    if (projectId) filter.projectId = projectId;
     if (status) filter.status = status;
     if (assigneeId) filter.assigneeId = assigneeId;
     if (priority) filter.priority = priority;
@@ -697,6 +701,7 @@ export async function listTasks(input: ListTasksInput) {
     if (dueBefore) filter.dueDate = { $lte: new Date(dueBefore) };
     if (isDecision !== undefined) filter.isDecision = isDecision === 'true';
     if (updatedAfter) filter.updatedAt = { $gt: new Date(updatedAfter) };
+    if (healthBelow !== undefined) filter['healthScore.score'] = { $lt: healthBelow };
     if (q) filter.$text = { $search: q };
 
     const sortSpec: Record<string, 1 | -1> =
@@ -708,6 +713,11 @@ export async function listTasks(input: ListTasksInput) {
     if (isBlocked !== undefined) {
         const wantBlocked = isBlocked === 'true';
         items = items.filter((item) => item.isBlocked === wantBlocked);
+    }
+
+    if (isGated !== undefined) {
+        const wantGated = isGated === 'true';
+        items = items.filter((item) => item.isGated === wantGated);
     }
 
     let startIndex = 0;
@@ -723,6 +733,19 @@ export async function listTasks(input: ListTasksInput) {
     const nextCursor = hasMore && page.length > 0 ? String(page[page.length - 1]._id) : null;
 
     return { tasks: page, nextCursor };
+}
+
+export async function listTasks(input: ListTasksInput) {
+    const projectExists = await Project.exists({ _id: input.projectId, orgId: input.orgId });
+    if (!projectExists) {
+        throw new AppError('Project not found', 404, 'PROJECT_NOT_FOUND');
+    }
+
+    return queryTasksWithFilters(input);
+}
+
+export async function listOrgTasks(input: TaskQueryFilters) {
+    return queryTasksWithFilters(input);
 }
 
 export async function getTaskById(taskId: string, orgId: string) {

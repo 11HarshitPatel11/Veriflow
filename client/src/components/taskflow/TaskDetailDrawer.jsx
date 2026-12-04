@@ -157,6 +157,27 @@ function TaskDetailBody({
                 </div>
             )}
 
+            {/* Health Score Breakdown */}
+            {task.healthScore && task.healthScore.score < 100 && (
+                <div className="p-3 rounded-row bg-hover border border-line space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">
+                            Health Score
+                        </span>
+                        <Pill variant={task.healthScore.score < 70 ? 'blocked' : 'neutral'}>
+                            {task.healthScore.score}/100
+                        </Pill>
+                    </div>
+                    {Array.isArray(task.healthScore.reasons) && task.healthScore.reasons.length > 0 && (
+                        <ul className="list-disc list-inside text-[12px] text-muted space-y-0.5">
+                            {task.healthScore.reasons.map((reason) => (
+                                <li key={reason}>{reason}</li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            )}
+
             {/* Inline Editable Title */}
             <div>
                 <label className="sr-only" htmlFor="task-detail-title">

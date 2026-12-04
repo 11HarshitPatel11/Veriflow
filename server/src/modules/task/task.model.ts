@@ -24,6 +24,12 @@ export interface ITaskGate {
     resolutionReason?: 'APPROVED' | 'REJECTED' | null;
 }
 
+export interface IHealthScore {
+    score: number;
+    reasons: string[];
+    computedAt: Date | null;
+}
+
 export interface ITask extends Document {
     orgId: Types.ObjectId;
     projectId: Types.ObjectId;
@@ -45,6 +51,7 @@ export interface ITask extends Document {
     archivedAt: Date | null;
     isDecision: boolean;
     gate?: ITaskGate;
+    healthScore: IHealthScore;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -186,6 +193,28 @@ const taskSchema = new Schema<ITask>(
             ),
             default: undefined,
         },
+        healthScore: {
+            type: new Schema<IHealthScore>(
+                {
+                    score: {
+                        type: Number,
+                        min: 0,
+                        max: 100,
+                        default: 100,
+                    },
+                    reasons: {
+                        type: [String],
+                        default: [],
+                    },
+                    computedAt: {
+                        type: Date,
+                        default: null,
+                    },
+                },
+                { _id: false }
+            ),
+            default: () => ({ score: 100, reasons: [], computedAt: null }),
+        },
     },
     {
         timestamps: true,
@@ -195,6 +224,7 @@ const taskSchema = new Schema<ITask>(
 taskSchema.index({ orgId: 1, projectId: 1, status: 1, order: 1 });
 taskSchema.index({ orgId: 1, assigneeId: 1, dueDate: 1 });
 taskSchema.index({ orgId: 1, 'gate.workflowId': 1 });
+taskSchema.index({ orgId: 1, 'healthScore.score': 1 });
 taskSchema.index({ orgId: 1, projectId: 1, number: 1 }, { unique: true });
 taskSchema.index({ title: 'text', description: 'text' });
 

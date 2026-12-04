@@ -3,6 +3,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
     AlertOctagon,
+    AlertTriangle,
     ArrowDown,
     ArrowRight,
     ArrowUp,
@@ -123,6 +124,18 @@ export function TaskCard({ task, projectKey, assignee, onOpen, isOverlay = false
                             }`}
                             strokeWidth={1.75}
                             aria-label={task.gate.resolvedAt ? 'Gate cleared' : 'Gated task'}
+                        />
+                    )}
+                    {task.healthScore && task.healthScore.score < 70 && (
+                        <AlertTriangle
+                            className="w-3.5 h-3.5 text-pill-coral-text"
+                            strokeWidth={1.75}
+                            title={
+                                task.healthScore.reasons?.length
+                                    ? task.healthScore.reasons.join(' · ')
+                                    : `Health score ${task.healthScore.score}`
+                            }
+                            aria-label={`Low health score ${task.healthScore.score}`}
                         />
                     )}
                 </span>

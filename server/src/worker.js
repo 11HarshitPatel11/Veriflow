@@ -3,6 +3,8 @@ const connectDB = require('./config/db');
 const logger = require('./utils/logger');
 const { createEmailWorker, closeQueue: closeEmailQueue } = require('./queues/email.queue');
 const { createReminderWorker, scheduleDailyReminderJob, closeReminderQueue } = require('./queues/reminder.queue');
+const healthScoreModulePath = '../dist/modules/task/healthScore.service';
+const { initHealthScoreJob, closeHealthScoreJob } = require(healthScoreModulePath);
 const { dispatchEmail } = require('./services/email.service');
 
 logger.info('[Worker] Initializing Veriflow background worker process...');
@@ -27,10 +29,16 @@ connectDB().then(async () => {
         await scheduleDailyReminderJob();
     }
 
+    // 3. Task Health Score nightly worker & repeatable schedule
+    if (await initHealthScoreJob()) {
+        logger.info('[Worker] BullMQ task health score worker scheduled (02:00 UTC)');
+    }
+
     const shutdown = async (signal) => {
         logger.info(`[Worker] Received ${signal}. Shutting down gracefully...`);
         await closeEmailQueue();
         await closeReminderQueue();
+        await closeHealthScoreJob();
         process.exit(0);
     };
 

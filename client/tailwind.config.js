@@ -26,6 +26,8 @@ export default {
                 track: 'var(--color-track)',
                 'over-capacity': 'var(--color-over-capacity)',
                 'on-coral': 'var(--color-on-coral)',
+                'health-good': 'var(--color-health-good)',
+                'health-warn': 'var(--color-health-warn)',
                 brand: {
                     DEFAULT: 'var(--color-brand)',
                     dark: 'var(--color-brand-dark)',

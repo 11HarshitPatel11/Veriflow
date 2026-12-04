@@ -10,8 +10,10 @@ import {
     updateTaskCommentSchema,
     taskCommentIdParamSchema,
     addGateSchema,
+    listOrgTasksSchema,
 } from './task.schemas';
 import {
+    listOrgTasksController,
     getTaskController,
     updateTaskController,
     moveTaskController,
@@ -40,6 +42,8 @@ const validate = require('../../middlewares/validate.middleware');
 const router = Router();
 
 router.use(protect, tenantGuard);
+
+router.get('/', validate(listOrgTasksSchema), listOrgTasksController);
 
 router
     .route('/:id')

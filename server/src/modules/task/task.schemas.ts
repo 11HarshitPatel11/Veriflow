@@ -20,25 +20,33 @@ export const createTaskSchema = z.object({
         .strict(),
 });
 
+const taskListQueryShape = {
+    status: z.enum(TASK_STATUSES).optional(),
+    assigneeId: objectIdSchema.optional(),
+    priority: z.enum(TASK_PRIORITIES).optional(),
+    label: z.string().trim().min(1).max(40).optional(),
+    isBlocked: z.enum(['true', 'false']).optional(),
+    isGated: z.enum(['true', 'false']).optional(),
+    healthBelow: z.coerce.number().int().min(0).max(100).optional(),
+    dueBefore: z.string().datetime().optional(),
+    q: z.string().trim().min(1).max(200).optional(),
+    sort: z.enum(['order', 'dueDate']).optional(),
+    isDecision: z.enum(['true', 'false']).optional(),
+    updatedAfter: z.string().datetime().optional(),
+    cursor: z.string().min(1).max(200).optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+};
+
 export const listTasksSchema = z.object({
     params: z.object({ id: objectIdSchema }).strict(),
     body: z.object({}).strict().optional(),
-    query: z
-        .object({
-            status: z.enum(TASK_STATUSES).optional(),
-            assigneeId: objectIdSchema.optional(),
-            priority: z.enum(TASK_PRIORITIES).optional(),
-            label: z.string().trim().min(1).max(40).optional(),
-            isBlocked: z.enum(['true', 'false']).optional(),
-            dueBefore: z.string().datetime().optional(),
-            q: z.string().trim().min(1).max(200).optional(),
-            sort: z.enum(['order', 'dueDate']).optional(),
-            isDecision: z.enum(['true', 'false']).optional(),
-            updatedAfter: z.string().datetime().optional(),
-            cursor: z.string().min(1).max(200).optional(),
-            limit: z.coerce.number().int().min(1).max(100).optional(),
-        })
-        .strict(),
+    query: z.object(taskListQueryShape).strict(),
+});
+
+export const listOrgTasksSchema = z.object({
+    params: z.object({}).strict().optional(),
+    body: z.object({}).strict().optional(),
+    query: z.object(taskListQueryShape).strict(),
 });
 
 export const taskIdParamSchema = z.object({
