@@ -207,6 +207,17 @@ export async function listTasks(
     return data.data;
 }
 
+export async function listOrgTasks(filters: TaskFilters = {}): Promise<TasksListResponse> {
+    const params: Record<string, string | number> = {};
+    Object.entries(filters).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== '') {
+            params[k] = v;
+        }
+    });
+    const { data } = await api.get('/tasks', { params });
+    return data.data;
+}
+
 export async function getTask(id: string): Promise<TaskDTO> {
     const { data } = await api.get(`/tasks/${id}`);
     return data.data.task;
@@ -541,6 +552,13 @@ export function useTasksQuery(projectId?: string, filters: TaskFilters = {}) {
         queryKey: taskKeys.tasks(projectId || '', filters),
         queryFn: () => listTasks(projectId!, filters),
         enabled: Boolean(projectId),
+    });
+}
+
+export function useOrgTasksQuery(filters: TaskFilters = {}) {
+    return useQuery({
+        queryKey: ['org-tasks', filters],
+        queryFn: () => listOrgTasks(filters),
     });
 }
 
