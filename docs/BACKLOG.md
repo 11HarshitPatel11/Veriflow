@@ -42,3 +42,8 @@ This document records completed items, deferred features, and planned future enh
 ### 4. Webhook Ingestion & Outbound Notifications
 - Webhook trigger engine for incoming events (GitHub, Jira, Slack).
 - Outbound webhook notifications with HMAC-SHA256 signature verification.
+
+### 5. TaskFlow Follow-Up Polish & Hardening
+- **Tiptap Rich-Text for Task Descriptions:** Replace the plain `<textarea>` in `TaskDetailDrawer` with the shared Tiptap editor once the Docs module ships Tiptap.
+- **Graduate Socket Delta Sync to Default-On:** Enable `VITE_SOCKET_DELTA_SYNC=true` by default after 2 weeks of staging/production soak testing.
+- **Mid-Drag Kanban Screenshot in CI:** Add an automated Playwright drag-state capture (`DragOverlay` active) to CI visual checks.
