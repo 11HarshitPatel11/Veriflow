@@ -149,3 +149,13 @@ export const taskCommentIdParamSchema = z.object({
     query: z.object({}).strict().optional(),
     body: z.object({}).strict().optional(),
 });
+
+export const addGateSchema = z.object({
+    params: z.object({ id: objectIdSchema }).strict(),
+    query: z.object({}).strict().optional(),
+    body: z
+        .object({
+            workflowId: objectIdSchema,
+        })
+        .strict(),
+});

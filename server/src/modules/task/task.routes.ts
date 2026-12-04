@@ -9,6 +9,7 @@ import {
     listTaskCommentsSchema,
     updateTaskCommentSchema,
     taskCommentIdParamSchema,
+    addGateSchema,
 } from './task.schemas';
 import {
     getTaskController,
@@ -24,9 +25,13 @@ import {
     updateTaskCommentController,
     deleteTaskCommentController,
 } from './taskComment.service';
+import {
+    addTaskGateController,
+    removeTaskGateController,
+} from './gate.service';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { protect } = require('../../middlewares/auth.middleware');
+const { protect, restrictTo } = require('../../middlewares/auth.middleware');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { tenantGuard } = require('../../middlewares/tenant.middleware');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -59,5 +64,10 @@ router
     .route('/:id/comments/:commentId')
     .put(validate(updateTaskCommentSchema), updateTaskCommentController)
     .delete(validate(taskCommentIdParamSchema), deleteTaskCommentController);
+
+router
+    .route('/:id/gate')
+    .post(restrictTo('ADMIN', 'MANAGER'), validate(addGateSchema), addTaskGateController)
+    .delete(restrictTo('ADMIN', 'MANAGER'), validate(taskIdParamSchema), removeTaskGateController);
 
 export = router;

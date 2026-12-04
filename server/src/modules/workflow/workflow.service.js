@@ -1,3 +1,4 @@
+const path = require('path');
 const Workflow = require('./workflow.model');
 const Comment = require('../comment/comment.model');
 const { WorkflowStates, validateTransition } = require('./workflow.engine');
@@ -272,6 +273,22 @@ const approveStep = async (workflowId, level, action, comment, user, req) => {
         const nextStep = updatedWorkflow.approvalSteps.find(s => s.level === level + 1);
         if (nextStep) {
             await notifyRole(updatedWorkflow.orgId, nextStep.role, `You have a pending approval request: ${updatedWorkflow.title}`, `/workflows/${updatedWorkflow._id}`, 'ACTION_REQUIRED', updatedWorkflow, level + 1);
+        }
+    }
+
+    if (stepStatus === 'REJECTED' || willAllStepsBeApproved) {
+        try {
+            const { resolveGatesForWorkflow } = require(path.join(__dirname, '../../../dist/modules/task/gate.service'));
+            if (typeof resolveGatesForWorkflow === 'function') {
+                await resolveGatesForWorkflow({
+                    workflowId: updatedWorkflow._id.toString(),
+                    orgId: updatedWorkflow.orgId.toString(),
+                    status: stepStatus === 'REJECTED' ? 'REJECTED' : 'APPROVED',
+                    actorId: user._id.toString(),
+                });
+            }
+        } catch (gateErr) {
+            // Task gate service may not be compiled in isolated workflow unit tests
         }
     }
 
