@@ -632,6 +632,7 @@ export interface ListTasksInput {
     q?: string;
     sort?: 'order' | 'dueDate';
     isDecision?: 'true' | 'false';
+    updatedAfter?: string;
     cursor?: string;
     limit?: number;
 }
@@ -649,6 +650,7 @@ export async function listTasks(input: ListTasksInput) {
         q,
         sort = 'order',
         isDecision,
+        updatedAfter,
         cursor,
         limit = 50,
     } = input;
@@ -665,6 +667,7 @@ export async function listTasks(input: ListTasksInput) {
     if (label) filter.labels = label;
     if (dueBefore) filter.dueDate = { $lte: new Date(dueBefore) };
     if (isDecision !== undefined) filter.isDecision = isDecision === 'true';
+    if (updatedAfter) filter.updatedAt = { $gt: new Date(updatedAfter) };
     if (q) filter.$text = { $search: q };
 
     const sortSpec: Record<string, 1 | -1> =

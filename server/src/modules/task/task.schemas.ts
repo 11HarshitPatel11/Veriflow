@@ -34,6 +34,7 @@ export const listTasksSchema = z.object({
             q: z.string().trim().min(1).max(200).optional(),
             sort: z.enum(['order', 'dueDate']).optional(),
             isDecision: z.enum(['true', 'false']).optional(),
+            updatedAfter: z.string().datetime().optional(),
             cursor: z.string().min(1).max(200).optional(),
             limit: z.coerce.number().int().min(1).max(100).optional(),
         })
