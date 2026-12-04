@@ -18,6 +18,8 @@ const AppError = require('../../utils/AppError');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const User = require('../auth/user.model');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
+const Workflow = require('../workflow/workflow.model');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { createAuditLog } = require('../audit/audit.service');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { notifyUser } = require('../notification/notification.service');
@@ -104,6 +106,31 @@ export async function moveTask(input: MoveTaskInput): Promise<ITask> {
             400,
             'INVALID_TRANSITION'
         );
+    }
+
+    if (toStatus === 'done' && currentTask.gate?.workflowId && !currentTask.gate?.resolvedAt) {
+        const wf = await Workflow.findOne({
+            _id: currentTask.gate.workflowId,
+            orgId,
+        })
+            .select('title status')
+            .lean();
+
+        if (!wf || wf.status !== 'REJECTED') {
+            const workflowIdStr = currentTask.gate.workflowId.toString();
+            const workflowTitle = wf?.title || 'Approval workflow';
+            throw new AppError(
+                `Gate not cleared: approve "${workflowTitle}" first`,
+                409,
+                'GATE_BLOCKED',
+                {
+                    gateId: workflowIdStr,
+                    workflowId: workflowIdStr,
+                    workflowTitle,
+                    currentWorkflowStatus: wf?.status || 'SUBMITTED',
+                }
+            );
+        }
     }
 
     let nextOrder = currentTask.order;
@@ -269,11 +296,11 @@ async function notifyUnblockedDownstreamTasks(
 }
 
 export async function enrichTasksWithBlockState<
-    T extends { blockedBy?: unknown[] }
+    T extends { blockedBy?: unknown[]; gate?: { workflowId?: unknown; resolvedAt?: unknown } }
 >(
     tasks: T[],
     orgId: string
-): Promise<Array<T & { isBlocked: boolean; blockedForHours: number }>> {
+): Promise<Array<T & { isBlocked: boolean; blockedForHours: number; isGated: boolean }>> {
     const allBlockerIds = Array.from(
         new Set(
             tasks.flatMap((t) =>
@@ -309,10 +336,12 @@ export async function enrichTasksWithBlockState<
                   .filter((b): b is { status: TaskStatus; createdAt?: Date } => Boolean(b))
             : [];
         const metrics = computeBlockMetrics(deps);
+        const isGated = Boolean(plain.gate?.workflowId && !plain.gate?.resolvedAt);
         return {
             ...plain,
             isBlocked: metrics.isBlocked,
             blockedForHours: metrics.blockedForHours,
+            isGated,
         };
     });
 }
