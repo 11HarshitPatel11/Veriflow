@@ -1,10 +1,22 @@
 const mongoose = require('mongoose');
 
 const commentSchema = new mongoose.Schema({
+    entityType: {
+        type: String,
+        enum: ['WORKFLOW', 'TASK'],
+        default: 'WORKFLOW',
+        required: true
+    },
     workflowId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Workflow',
-        required: true,
+        default: null,
+        index: true
+    },
+    taskId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Task',
+        default: null,
         index: true
     },
     orgId: {
@@ -23,6 +35,10 @@ const commentSchema = new mongoose.Schema({
         trim: true,
         maxlength: 1000
     },
+    isDecision: {
+        type: Boolean,
+        default: false
+    },
     isEdited: {
         type: Boolean,
         default: false
@@ -40,5 +56,6 @@ const commentSchema = new mongoose.Schema({
 });
 
 commentSchema.index({ orgId: 1, workflowId: 1 });
+commentSchema.index({ orgId: 1, taskId: 1 });
 
-module.exports = mongoose.model('Comment', commentSchema);
+module.exports = mongoose.models.Comment || mongoose.model('Comment', commentSchema);
