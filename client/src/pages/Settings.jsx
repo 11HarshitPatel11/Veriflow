@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -18,6 +19,7 @@ import useAuthStore from '../store/authStore';
 import FormField from '../components/common/FormField';
 import PasswordInput from '../components/common/PasswordInput';
 import LoadingButton from '../components/common/LoadingButton';
+import { NotificationPreferencesPanel } from '../components/settings/NotificationPreferencesPanel';
 import {
     Button,
     Card,
@@ -75,11 +77,21 @@ function parseUserAgent(ua = '') {
 const SETTINGS_TABS = [
     { value: 'profile', label: 'Profile & theme' },
     { value: 'security', label: 'Security & sessions' },
+    { value: 'notifications', label: 'Notifications' },
 ];
 
 export const Settings = () => {
     const { user, checkAuth } = useAuthStore();
-    const [activeTab, setActiveTab] = useState('profile');
+    const [searchParams, setSearchParams] = useSearchParams();
+    const initialTab = searchParams.get('tab');
+    const [activeTab, setActiveTab] = useState(
+        SETTINGS_TABS.some((t) => t.value === initialTab) ? initialTab : 'profile'
+    );
+
+    const handleTabChange = (nextTab) => {
+        setActiveTab(nextTab);
+        setSearchParams(nextTab === 'profile' ? {} : { tab: nextTab });
+    };
     const [savingProfile, setSavingProfile] = useState(false);
     const [profileError, setProfileError] = useState('');
 
@@ -270,7 +282,7 @@ export const Settings = () => {
                 <SegmentedControl
                     options={SETTINGS_TABS}
                     value={activeTab}
-                    onChange={setActiveTab}
+                    onChange={handleTabChange}
                 />
             </div>
 
@@ -566,6 +578,8 @@ export const Settings = () => {
                     </Card>
                 </div>
             )}
+
+            {activeTab === 'notifications' && <NotificationPreferencesPanel />}
 
             {/* Confirm Single Session Revoke Modal */}
             <Modal
