@@ -57,5 +57,6 @@ const commentSchema = new mongoose.Schema({
 
 commentSchema.index({ orgId: 1, workflowId: 1 });
 commentSchema.index({ orgId: 1, taskId: 1 });
+commentSchema.index({ orgId: 1, isDecision: 1, updatedAt: -1 });
 
 module.exports = mongoose.models.Comment || mongoose.model('Comment', commentSchema);

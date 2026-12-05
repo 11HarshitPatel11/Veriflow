@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
     LayoutDashboard,
     Inbox,
+    BookMarked,
     CheckCircle2,
     SquareKanban,
     FolderKanban,
@@ -65,6 +66,7 @@ export const Sidebar = () => {
     const primaryNavItems = [
         { id: 'overview', label: 'Overview', path: '/', icon: LayoutDashboard, exact: true },
         { id: 'inbox', label: 'Inbox', path: '/communication', icon: Inbox, badge: totalUnread > 0 ? totalUnread : undefined },
+        { id: 'decisions', label: 'Decisions', path: '/decisions', icon: BookMarked },
         { id: 'projects', label: 'Projects', path: '/projects', icon: FolderKanban, matchPrefix: '/projects', excludePath: '/projects/new', badge: unreadTaskNotifs > 0 ? unreadTaskNotifs : undefined },
         { id: 'workflows', label: 'Workflows', path: '/workflows', icon: SquareKanban, matchPrefix: '/workflows', excludePath: '/workflows/create' },
         { id: 'create', label: 'New workflow', path: '/workflows/create', icon: CheckCircle2, exact: true },

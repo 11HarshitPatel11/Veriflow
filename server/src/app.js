@@ -32,6 +32,7 @@ const notificationPreferenceRoutes = require(path.join(
     __dirname,
     '../dist/modules/notification/notificationPreference.routes'
 ));
+const decisionRoutes = require(path.join(__dirname, '../dist/modules/decision/decision.routes'));
 
 const app = express();
 
@@ -194,6 +195,7 @@ app.use('/api/projects', projectRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/workload', workloadRoutes);
 app.use('/api/notification-preferences', notificationPreferenceRoutes);
+app.use('/api/decisions', decisionRoutes);
 
 app.get('/', (req, res) => {
     res.send('Veriflow API is running securely...');

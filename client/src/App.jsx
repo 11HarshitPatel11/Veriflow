@@ -34,6 +34,7 @@ const CalendarModule = React.lazy(() => import('./pages/Calendar'));
 const Members = React.lazy(() => import('./pages/Members'));
 const Projects = React.lazy(() => import('./pages/Projects'));
 const ProjectDetail = React.lazy(() => import('./pages/ProjectDetail'));
+const Decisions = React.lazy(() => import('./pages/Decisions'));
 const NotFound = React.lazy(() => import('./pages/NotFound'));
 
 // Dev-only design playground routes (excluded from production build)
@@ -162,6 +163,7 @@ function App() {
                             }
                         />
                         <Route path="settings" element={<Settings />} />
+                        <Route path="decisions" element={<Decisions />} />
                         <Route
                             path="roles"
                             element={
