@@ -331,6 +331,7 @@ export function TaskListView({ projectId, projectKey, orgUsers = [], onOpenTask 
                                     <th className="py-3 px-2">Priority</th>
                                     <th className="py-3 px-2">Labels</th>
                                     <th className="py-3 px-2">Due</th>
+                                    <th className="py-3 px-2">Health</th>
                                     <th className="py-3 px-3 text-right">Blockers</th>
                                 </tr>
                             </thead>
@@ -428,6 +429,34 @@ export function TaskListView({ projectId, projectKey, orgUsers = [], onOpenTask 
                                                 {task.dueDate
                                                     ? format(new Date(task.dueDate), 'MMM d')
                                                     : '—'}
+                                            </td>
+                                            <td className="py-2.5 px-2 whitespace-nowrap">
+                                                {(() => {
+                                                    const score = task.healthScore?.score ?? 100;
+                                                    const reasons = task.healthScore?.reasons || [];
+                                                    const dotClass =
+                                                        score >= 85
+                                                            ? 'bg-health-good'
+                                                            : score >= 70
+                                                            ? 'bg-health-warn'
+                                                            : 'bg-coral';
+                                                    return (
+                                                        <span
+                                                            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted tabular-nums"
+                                                            title={
+                                                                reasons.length > 0
+                                                                    ? `${score}/100: ${reasons.join(' · ')}`
+                                                                    : `Health ${score}/100`
+                                                            }
+                                                        >
+                                                            <span
+                                                                className={`w-2 h-2 rounded-full ${dotClass}`}
+                                                                aria-label={`Health ${score}`}
+                                                            />
+                                                            <span>{score}</span>
+                                                        </span>
+                                                    );
+                                                })()}
                                             </td>
                                             <td className="py-2.5 px-3 text-right whitespace-nowrap">
                                                 {blockerCount > 0 ? (

@@ -14,7 +14,7 @@ import {
 import api from '../services/api';
 import useAuthStore from '../store/authStore';
 import useActiveOrg from '../hooks/useActiveOrg';
-import { computeOverviewMetrics } from '../utils/overviewMetrics';
+import { computeOverviewMetrics, computeTaskHealthSummary } from '../utils/overviewMetrics';
 import {
     Avatar,
     Button,
@@ -32,6 +32,7 @@ import {
 import { HeroVerifyScene } from '../components/illustrations/HeroVerifyScene';
 import { BlockerRadarPanel } from '../components/taskflow/BlockerRadarPanel';
 import {
+    useOrgTasksQuery,
     useProjectsQuery,
     useTasksQuery,
     useWorkloadQuery,
@@ -81,6 +82,8 @@ export const Dashboard = () => {
         limit: 3,
     });
     const { data: workloadData, isLoading: workloadLoading } = useWorkloadQuery();
+    const { data: gatedTasksData } = useOrgTasksQuery({ isGated: 'true', limit: 100 });
+    const { data: orgTasksData } = useOrgTasksQuery({ limit: 100 });
     const { data: orgUsers = [] } = useQuery({
         queryKey: ['org-users'],
         queryFn: async () => {
@@ -92,6 +95,20 @@ export const Dashboard = () => {
     const metrics = useMemo(
         () => computeOverviewMetrics(workflows, user, userRole, range),
         [workflows, user, userRole, range]
+    );
+
+    const gatedWorkflowIds = useMemo(() => {
+        const list = gatedTasksData?.tasks || [];
+        return new Set(
+            list
+                .filter((t) => t.gate?.workflowId && !t.gate?.resolvedAt)
+                .map((t) => String(t.gate.workflowId))
+        );
+    }, [gatedTasksData]);
+
+    const healthSummary = useMemo(
+        () => computeTaskHealthSummary(orgTasksData?.tasks || []),
+        [orgTasksData]
     );
 
     const todayLabel = useMemo(() => {
@@ -271,6 +288,36 @@ export const Dashboard = () => {
                         </b>
                     </div>
                 </div>
+
+                {/* Task Health Strip */}
+                <div className="relative flex flex-wrap items-center justify-between gap-3 border-t border-white/25 pt-[14px] text-[13px] text-white">
+                    <span className="font-bold uppercase tracking-[0.08em] text-[11px] text-white/90">
+                        Task Health
+                    </span>
+                    {healthSummary.total > 0 &&
+                    healthSummary.warning === 0 &&
+                    healthSummary.critical === 0 ? (
+                        <span className="inline-flex items-center gap-2 font-semibold">
+                            <span className="w-2 h-2 rounded-full bg-health-good" aria-hidden="true" />
+                            All tasks healthy ({healthSummary.healthy})
+                        </span>
+                    ) : (
+                        <div className="flex flex-wrap items-center gap-4 tabular-nums">
+                            <span className="inline-flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-health-good" aria-hidden="true" />
+                                <b>{healthSummary.healthy}</b> healthy
+                            </span>
+                            <span className="inline-flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-health-warn" aria-hidden="true" />
+                                <b>{healthSummary.warning}</b> watch
+                            </span>
+                            <span className="inline-flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-coral" aria-hidden="true" />
+                                <b>{healthSummary.critical}</b> critical
+                            </span>
+                        </div>
+                    )}
+                </div>
             </section>
 
             {/* Needs You Section (Real Data Only) */}
@@ -301,9 +348,14 @@ export const Dashboard = () => {
                                         idx === 0 ? '' : 'border-t border-line'
                                     }`}
                                 >
-                                    <Pill variant={isApproval ? 'approval' : 'blocked'} className="justify-self-start">
-                                        {isApproval ? 'Approval' : 'Incident'}
-                                    </Pill>
+                                    <div className="flex items-center gap-1.5 justify-self-start flex-wrap">
+                                        <Pill variant={isApproval ? 'approval' : 'blocked'}>
+                                            {isApproval ? 'Approval' : 'Incident'}
+                                        </Pill>
+                                        {isApproval && gatedWorkflowIds.has(String(workflow._id)) && (
+                                            <Pill variant="approval">Gate</Pill>
+                                        )}
+                                    </div>
 
                                     <div className="flex gap-[12px] items-start min-w-0">
                                         <Avatar

@@ -1,12 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertOctagon, CheckCircle2, Link2, Plus, Trash2, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { AlertOctagon, CheckCircle2, Link2, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'react-hot-toast';
+import api from '../../services/api';
 import {
     useAddBlockerMutation,
+    useAddTaskGateMutation,
     useDeleteTaskMutation,
     useMoveTaskMutation,
     useRemoveBlockerMutation,
+    useRemoveTaskGateMutation,
     useTaskQuery,
     useTasksQuery,
     useUpdateTaskMutation,
@@ -15,6 +19,7 @@ import {
 import useActiveOrg from '../../hooks/useActiveOrg';
 import { Avatar, Button, Modal, Pill, SegmentedControl, Select, Skeleton } from '../ui';
 import CommentsPanel from '../CommentsPanel';
+import { GateBadge } from './GateBadge';
 
 const STATUS_OPTIONS = [
     { value: 'backlog', label: 'Backlog' },
@@ -40,6 +45,8 @@ function TaskDetailBody({
     const moveTask = useMoveTaskMutation(projectId);
     const addBlocker = useAddBlockerMutation(projectId);
     const removeBlocker = useRemoveBlockerMutation(projectId);
+    const addGate = useAddTaskGateMutation(projectId);
+    const removeGate = useRemoveTaskGateMutation(projectId);
     const deleteTask = useDeleteTaskMutation(projectId);
 
     const [title, setTitle] = useState(task.title || '');
@@ -47,7 +54,27 @@ function TaskDetailBody({
     const [labelsInput, setLabelsInput] = useState((task.labels || []).join(', '));
     const [estimateInput, setEstimateInput] = useState(String(task.estimateHours ?? 0));
     const [selectedBlockerId, setSelectedBlockerId] = useState('');
+    const [isAddingGate, setIsAddingGate] = useState(false);
+    const [selectedGateWorkflowId, setSelectedGateWorkflowId] = useState('');
     const [isArchiveOpen, setIsArchiveOpen] = useState(false);
+
+    const { data: approvalWorkflows = [] } = useQuery({
+        queryKey: ['workflows', 'approval-gates'],
+        queryFn: async () => {
+            const { data } = await api.get('/workflows?type=APPROVAL');
+            return Array.isArray(data) ? data : data.workflows || [];
+        },
+        enabled: Boolean(task.gate?.workflowId || isAddingGate),
+    });
+
+    const linkedWorkflow = useMemo(
+        () => approvalWorkflows.find((w) => w._id === task.gate?.workflowId),
+        [approvalWorkflows, task.gate?.workflowId]
+    );
+    const submittedApprovalWorkflows = useMemo(
+        () => approvalWorkflows.filter((w) => w.status === 'SUBMITTED'),
+        [approvalWorkflows]
+    );
 
     const loadByUser = useMemo(
         () => new Map(workloadMembers.map((m) => [m.userId, m])),
@@ -130,6 +157,27 @@ function TaskDetailBody({
                 </div>
             )}
 
+            {/* Health Score Breakdown */}
+            {task.healthScore && task.healthScore.score < 100 && (
+                <div className="p-3 rounded-row bg-hover border border-line space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">
+                            Health Score
+                        </span>
+                        <Pill variant={task.healthScore.score < 70 ? 'blocked' : 'neutral'}>
+                            {task.healthScore.score}/100
+                        </Pill>
+                    </div>
+                    {Array.isArray(task.healthScore.reasons) && task.healthScore.reasons.length > 0 && (
+                        <ul className="list-disc list-inside text-[12px] text-muted space-y-0.5">
+                            {task.healthScore.reasons.map((reason) => (
+                                <li key={reason}>{reason}</li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            )}
+
             {/* Inline Editable Title */}
             <div>
                 <label className="sr-only" htmlFor="task-detail-title">
@@ -166,6 +214,84 @@ function TaskDetailBody({
                     />
                 </div>
             </div>
+
+            {/* Approval Gate */}
+            {(task.gate?.workflowId || (canArchive && task.status === 'in_review')) && (
+                <div className="space-y-2 pt-1">
+                    {task.gate?.workflowId ? (
+                        <GateBadge
+                            gate={task.gate}
+                            workflowTitle={linkedWorkflow?.title || 'Approval workflow'}
+                            canRemove={canArchive}
+                            onRemove={async () => {
+                                try {
+                                    await removeGate.mutateAsync(task._id);
+                                    toast.success('Approval gate removed');
+                                } catch (err) {
+                                    toast.error(err?.response?.data?.message || 'Could not remove gate');
+                                }
+                            }}
+                        />
+                    ) : isAddingGate ? (
+                        <div className="flex flex-wrap items-end gap-2 p-3 rounded-row bg-hover border border-line">
+                            <div className="flex-1 min-w-[200px]">
+                                <Select
+                                    label="Approval workflow"
+                                    value={selectedGateWorkflowId}
+                                    onChange={(e) => setSelectedGateWorkflowId(e.target.value)}
+                                    options={[
+                                        { value: '', label: 'Select SUBMITTED approval…' },
+                                        ...submittedApprovalWorkflows.map((w) => ({
+                                            value: w._id,
+                                            label: w.title,
+                                        })),
+                                    ]}
+                                />
+                            </div>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="primary"
+                                disabled={!selectedGateWorkflowId}
+                                loading={addGate.isPending}
+                                onClick={async () => {
+                                    try {
+                                        await addGate.mutateAsync({
+                                            taskId: task._id,
+                                            workflowId: selectedGateWorkflowId,
+                                        });
+                                        setIsAddingGate(false);
+                                        setSelectedGateWorkflowId('');
+                                        toast.success('Approval gate added');
+                                    } catch (err) {
+                                        toast.error(err?.response?.data?.message || 'Could not add gate');
+                                    }
+                                }}
+                            >
+                                Confirm
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => setIsAddingGate(false)}
+                            >
+                                Cancel
+                            </Button>
+                        </div>
+                    ) : (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            leftIcon={<ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}
+                            onClick={() => setIsAddingGate(true)}
+                        >
+                            Add Gate
+                        </Button>
+                    )}
+                </div>
+            )}
 
             {/* Metadata Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -45,6 +45,38 @@ export async function listTasksController(
             priority: tReq.query.priority as TaskPriority | undefined,
             label: tReq.query.label as string | undefined,
             isBlocked: tReq.query.isBlocked as 'true' | 'false' | undefined,
+            isGated: tReq.query.isGated as 'true' | 'false' | undefined,
+            healthBelow: tReq.query.healthBelow ? Number(tReq.query.healthBelow) : undefined,
+            dueBefore: tReq.query.dueBefore as string | undefined,
+            q: tReq.query.q as string | undefined,
+            sort: tReq.query.sort as 'order' | 'dueDate' | undefined,
+            isDecision: tReq.query.isDecision as 'true' | 'false' | undefined,
+            updatedAfter: tReq.query.updatedAfter as string | undefined,
+            cursor: tReq.query.cursor as string | undefined,
+            limit: tReq.query.limit ? Number(tReq.query.limit) : undefined,
+        });
+        res.status(200).json({ status: 'success', data: result });
+    } catch (err) {
+        next(err);
+    }
+}
+
+export async function listOrgTasksController(
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> {
+    const tReq = req as TenantRequest;
+    try {
+        const result = await taskService.listOrgTasks({
+            orgId: tReq.orgId!,
+            status: tReq.query.status as TaskStatus | undefined,
+            assigneeId: tReq.query.assigneeId as string | undefined,
+            priority: tReq.query.priority as TaskPriority | undefined,
+            label: tReq.query.label as string | undefined,
+            isBlocked: tReq.query.isBlocked as 'true' | 'false' | undefined,
+            isGated: tReq.query.isGated as 'true' | 'false' | undefined,
+            healthBelow: tReq.query.healthBelow ? Number(tReq.query.healthBelow) : undefined,
             dueBefore: tReq.query.dueBefore as string | undefined,
             q: tReq.query.q as string | undefined,
             sort: tReq.query.sort as 'order' | 'dueDate' | undefined,

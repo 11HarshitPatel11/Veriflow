@@ -23,7 +23,7 @@ import {
 } from '../../services/tasks.api';
 import { Button, Input, Modal, Select, Skeleton } from '../ui';
 import { TaskCard } from './TaskCard';
-import { BOARD_COLUMNS } from '../../utils/taskflowHelpers';
+import { BOARD_COLUMNS, checkGateDropAllowed } from '../../utils/taskflowHelpers';
 
 const VIRTUAL_THRESHOLD = 50;
 const VIRTUAL_WINDOW_SIZE = 40;
@@ -205,6 +205,10 @@ export function KanbanBoard({ projectId, projectKey, orgUsers = [], onOpenTask }
         }
 
         if (toStatus === draggedTask.status && !beforeId && !afterId) {
+            return;
+        }
+
+        if (!checkGateDropAllowed(draggedTask, toStatus)) {
             return;
         }
 

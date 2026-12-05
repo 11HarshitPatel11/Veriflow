@@ -39,6 +39,8 @@
   --color-coral-text-dark: #FF9F93;
   --color-coral-text-light: #B3321F;
   --color-over-capacity: #FF9F93;
+  --color-health-good: #22C55E;
+  --color-health-warn: #F59E0B;
 
   /* Pill Tints - Dark (--pbb, --pbt, --pcb, --pct, --pnb, --pnt) */
   --pill-blue-bg: rgba(47, 107, 255, 0.22);
@@ -132,6 +134,8 @@
   --color-coral-text-dark: #B3321F;
   --color-coral-text-light: #B3321F;
   --color-over-capacity: #B3321F;
+  --color-health-good: #16A34A;
+  --color-health-warn: #D97706;
 
   /* Pill Tints - Light (--pbb, --pbt, --pcb, --pct, --pnb, --pnt) */
   --pill-blue-bg: #E6EEFF;

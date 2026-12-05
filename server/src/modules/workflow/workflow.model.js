@@ -82,4 +82,4 @@ const workflowSchema = new mongoose.Schema({
 
 workflowSchema.index({ orgId: 1, status: 1, createdAt: -1 });
 
-module.exports = mongoose.model('Workflow', workflowSchema);
+module.exports = mongoose.models.Workflow || mongoose.model('Workflow', workflowSchema);

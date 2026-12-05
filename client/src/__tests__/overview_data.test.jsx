@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { getDeterministicAvatarVariant, getInitials } from '../components/ui/avatarUtils';
 import { Avatar } from '../components/ui/Avatar';
-import { computeOverviewMetrics } from '../utils/overviewMetrics';
+import { computeOverviewMetrics, computeTaskHealthSummary } from '../utils/overviewMetrics';
 import { Dashboard } from '../pages/Dashboard';
 import { ThemeProvider } from '../context/ThemeContext';
 
@@ -115,5 +115,16 @@ describe('Overview Page Real Data Metrics & Deterministic Avatars', () => {
         expect(html).not.toContain('0 items need you');
         expect(html).not.toContain('PixelCraft');
         expect(html).not.toContain('Razorpay or Stripe');
+        expect(html).toContain('Task Health');
+    });
+
+    it('computes healthy, warning, and critical task health counts', () => {
+        const summary = computeTaskHealthSummary([
+            { status: 'todo', healthScore: { score: 95 } },
+            { status: 'in_progress', healthScore: { score: 75 } },
+            { status: 'in_review', healthScore: { score: 45 } },
+            { status: 'done', healthScore: { score: 30 } },
+        ]);
+        expect(summary).toEqual({ healthy: 1, warning: 1, critical: 1, total: 3 });
     });
 });

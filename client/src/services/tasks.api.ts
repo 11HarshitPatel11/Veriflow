@@ -32,6 +32,21 @@ export interface ProjectDTO {
     updatedAt: string;
 }
 
+export interface TaskGateDTO {
+    workflowId: string;
+    requiredStatus: 'APPROVED';
+    openedAt: string;
+    resolvedAt?: string | null;
+    resolvedBy?: string | null;
+    resolutionReason?: 'APPROVED' | 'REJECTED' | null;
+}
+
+export interface TaskHealthScoreDTO {
+    score: number;
+    reasons: string[];
+    computedAt?: string | null;
+}
+
 export interface TaskDTO {
     _id: string;
     orgId: string;
@@ -52,6 +67,9 @@ export interface TaskDTO {
     isDecision?: boolean;
     isBlocked?: boolean;
     blockedForHours?: number;
+    isGated?: boolean;
+    gate?: TaskGateDTO;
+    healthScore?: TaskHealthScoreDTO;
     startedAt?: string | null;
     completedAt?: string | null;
     archivedAt?: string | null;
@@ -72,6 +90,8 @@ export interface TaskFilters {
     limit?: number;
     isDecision?: 'true' | 'false';
     updatedAfter?: string;
+    isGated?: 'true' | 'false';
+    healthBelow?: number;
 }
 
 export interface TasksListResponse {
@@ -187,6 +207,17 @@ export async function listTasks(
     return data.data;
 }
 
+export async function listOrgTasks(filters: TaskFilters = {}): Promise<TasksListResponse> {
+    const params: Record<string, string | number> = {};
+    Object.entries(filters).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== '') {
+            params[k] = v;
+        }
+    });
+    const { data } = await api.get('/tasks', { params });
+    return data.data;
+}
+
 export async function getTask(id: string): Promise<TaskDTO> {
     const { data } = await api.get(`/tasks/${id}`);
     return data.data.task;
@@ -251,6 +282,16 @@ export async function addBlocker(id: string, blockerId: string): Promise<TaskDTO
 
 export async function removeBlocker(id: string, blockerId: string): Promise<TaskDTO> {
     const { data } = await api.delete(`/tasks/${id}/blockers/${blockerId}`);
+    return data.data.task;
+}
+
+export async function addTaskGate(id: string, workflowId: string): Promise<TaskDTO> {
+    const { data } = await api.post(`/tasks/${id}/gate`, { workflowId });
+    return data.data.task;
+}
+
+export async function removeTaskGate(id: string): Promise<TaskDTO> {
+    const { data } = await api.delete(`/tasks/${id}/gate`);
     return data.data.task;
 }
 
@@ -514,6 +555,13 @@ export function useTasksQuery(projectId?: string, filters: TaskFilters = {}) {
     });
 }
 
+export function useOrgTasksQuery(filters: TaskFilters = {}) {
+    return useQuery({
+        queryKey: ['org-tasks', filters],
+        queryFn: () => listOrgTasks(filters),
+    });
+}
+
 export function useTaskQuery(taskId?: string) {
     return useQuery({
         queryKey: taskKeys.task(taskId || ''),
@@ -633,6 +681,29 @@ export function useRemoveBlockerMutation(projectId: string) {
             qc.invalidateQueries({ queryKey: taskKeys.task(vars.taskId) });
             qc.invalidateQueries({ queryKey: ['tasks', projectId] });
             qc.invalidateQueries({ queryKey: taskKeys.blockerGraph(projectId) });
+        },
+    });
+}
+
+export function useAddTaskGateMutation(projectId: string) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: ({ taskId, workflowId }: { taskId: string; workflowId: string }) =>
+            addTaskGate(taskId, workflowId),
+        onSuccess: (updated) => {
+            qc.setQueryData(taskKeys.task(updated._id), updated);
+            qc.invalidateQueries({ queryKey: ['tasks', projectId] });
+        },
+    });
+}
+
+export function useRemoveTaskGateMutation(projectId: string) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (taskId: string) => removeTaskGate(taskId),
+        onSuccess: (updated) => {
+            qc.setQueryData(taskKeys.task(updated._id), updated);
+            qc.invalidateQueries({ queryKey: ['tasks', projectId] });
         },
     });
 }

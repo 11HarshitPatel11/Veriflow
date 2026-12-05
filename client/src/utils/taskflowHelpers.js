@@ -1,3 +1,6 @@
+import React from 'react';
+import { toast } from 'react-hot-toast';
+
 export const BOARD_COLUMNS = [
     { id: 'backlog', label: 'Backlog' },
     { id: 'todo', label: 'Todo' },
@@ -52,4 +55,32 @@ export function writeTaskFiltersToParams(prevParams, nextFilters) {
     if (nextFilters.sort && nextFilters.sort !== 'order') next.set('sort', nextFilters.sort);
     else next.delete('sort');
     return next;
+}
+
+export function checkGateDropAllowed(task, toStatus, workflowTitle = 'Approval workflow') {
+    if (toStatus !== 'done') return true;
+    const isUnresolvedGate = Boolean(
+        task?.isGated || (task?.gate?.workflowId && !task?.gate?.resolvedAt)
+    );
+    if (!isUnresolvedGate) return true;
+
+    const wfId = task?.gate?.workflowId;
+    toast.error(
+        React.createElement(
+            'span',
+            { className: 'text-sm' },
+            `Gate not cleared: approve "${workflowTitle}" first `,
+            wfId
+                ? React.createElement(
+                      'a',
+                      {
+                          href: `/workflows/${wfId}`,
+                          className: 'underline font-bold ml-1',
+                      },
+                      'Open workflow'
+                  )
+                : null
+        )
+    );
+    return false;
 }

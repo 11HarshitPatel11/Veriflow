@@ -3,12 +3,14 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
     AlertOctagon,
+    AlertTriangle,
     ArrowDown,
     ArrowRight,
     ArrowUp,
     Calendar,
     Flame,
     Minus,
+    ShieldCheck,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { Avatar, Pill } from '../ui';
@@ -115,6 +117,27 @@ export function TaskCard({ task, projectKey, assignee, onOpen, isOverlay = false
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-muted">
                     <PriorityIcon priority={task.priority} />
                     <span>{issueKey}</span>
+                    {task.gate?.workflowId && (
+                        <ShieldCheck
+                            className={`w-3.5 h-3.5 ${
+                                task.gate.resolvedAt ? 'text-brand' : 'text-pill-coral-text'
+                            }`}
+                            strokeWidth={1.75}
+                            aria-label={task.gate.resolvedAt ? 'Gate cleared' : 'Gated task'}
+                        />
+                    )}
+                    {task.healthScore && task.healthScore.score < 70 && (
+                        <AlertTriangle
+                            className="w-3.5 h-3.5 text-pill-coral-text"
+                            strokeWidth={1.75}
+                            title={
+                                task.healthScore.reasons?.length
+                                    ? task.healthScore.reasons.join(' · ')
+                                    : `Health score ${task.healthScore.score}`
+                            }
+                            aria-label={`Low health score ${task.healthScore.score}`}
+                        />
+                    )}
                 </span>
 
                 {task.isBlocked && (

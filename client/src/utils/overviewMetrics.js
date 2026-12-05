@@ -74,3 +74,25 @@ export function computeOverviewMetrics(workflows = [], user = null, userRole = n
         },
     };
 }
+
+export function computeTaskHealthSummary(tasks = []) {
+    const list = Array.isArray(tasks) ? tasks : [];
+    let healthy = 0;
+    let warning = 0;
+    let critical = 0;
+
+    for (const task of list) {
+        if (task.status === 'done' || task.status === 'canceled') continue;
+        const score = task.healthScore?.score ?? 100;
+        if (score >= 85) healthy += 1;
+        else if (score >= 70) warning += 1;
+        else critical += 1;
+    }
+
+    return {
+        healthy,
+        warning,
+        critical,
+        total: healthy + warning + critical,
+    };
+}

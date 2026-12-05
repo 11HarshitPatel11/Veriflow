@@ -102,3 +102,8 @@ All endpoints requiring authentication enforce `protect` and `tenantGuard` (via 
 | `join_project` | Client -> Server | *TaskFlow Realtime* | `server/src/socket.js`<br>`socketProjectSchema` | `{ projectId }`. Verifies org membership before joining `project_<id>` | **OK** |
 | `leave_project` | Client -> Server | *TaskFlow Realtime* | `server/src/socket.js`<br>`socketProjectSchema` | `{ projectId }`. Leaves `project_<id>` | **OK** |
 | `task_created` / `task_updated` / `task_moved` / `task_deleted` | Server -> Client | *TaskFlow Realtime* | `server/src/socket.js`<br>`emitProjectEvent` | Emitted to `project_<id>` after DB commit (`{ taskId, projectId, version, ... }`) | **OK** |
+
+| `GET /api/tasks` | `protect, tenantGuard, validate(listOrgTasksSchema)` | Active org members | Org-wide task query (`isGated`, `healthBelow`, `status`, `assigneeId`, `priority`, `label`, `isBlocked`, `dueBefore`, `q`, `sort`, `isDecision`, `updatedAfter`, `cursor`, `limit`) | **OK** |
+| `POST /api/tasks/:id/gate` | `protect, tenantGuard, restrictTo('ADMIN','MANAGER'), validate(addGateSchema)` | `ADMIN`, `MANAGER` | Attach `APPROVAL` workflow gate to task (`{ workflowId }`) | **OK** |
+| `DELETE /api/tasks/:id/gate` | `protect, tenantGuard, restrictTo('ADMIN','MANAGER'), validate(taskIdParamSchema)` | `ADMIN`, `MANAGER` | Remove approval gate from task (`$unset: { gate: '' }`) | **OK** |
+| `PATCH /api/tasks/:id/move` (`GATE_BLOCKED`) | `protect, tenantGuard, validate(moveTaskSchema)` | Active org members | Returns `409 GATE_BLOCKED` with `{ gateId, workflowId, workflowTitle, currentWorkflowStatus }` when moving gated unresolved task to `done` (checked after `409 VERSION_CONFLICT`) | **OK** |
