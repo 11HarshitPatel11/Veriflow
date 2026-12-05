@@ -5,6 +5,8 @@ const { createEmailWorker, closeQueue: closeEmailQueue } = require('./queues/ema
 const { createReminderWorker, scheduleDailyReminderJob, closeReminderQueue } = require('./queues/reminder.queue');
 const healthScoreModulePath = '../dist/modules/task/healthScore.service';
 const { initHealthScoreJob, closeHealthScoreJob } = require(healthScoreModulePath);
+const digestModulePath = '../dist/modules/notification/digest.service';
+const { initDigestJob, closeDigestJob } = require(digestModulePath);
 const {
     dispatchEmail,
     sendApprovalRequestEmail,
@@ -54,11 +56,17 @@ connectDB().then(async () => {
         logger.info('[Worker] BullMQ task health score worker scheduled (02:00 UTC)');
     }
 
+    // 4. Auto Digest hourly worker & repeatable schedule (07:00 user-local time)
+    if (await initDigestJob()) {
+        logger.info('[Worker] BullMQ auto digest worker scheduled (07:00 user-local)');
+    }
+
     const shutdown = async (signal) => {
         logger.info(`[Worker] Received ${signal}. Shutting down gracefully...`);
         await closeEmailQueue();
         await closeReminderQueue();
         await closeHealthScoreJob();
+        await closeDigestJob();
         process.exit(0);
     };
 
