@@ -21,7 +21,7 @@ import { groupNotifications } from '../../utils/notificationGrouping';
 
 export const Navbar = ({ onOpenPalette }) => {
     const { user, token, logout } = useAuthStore();
-    const { orgName } = useActiveOrg();
+    const { orgId, orgName } = useActiveOrg();
     const location = useLocation();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -53,12 +53,12 @@ export const Navbar = ({ onOpenPalette }) => {
     const currentTitle = getPageTitle(location.pathname);
 
     const { data: notifications = [] } = useQuery({
-        queryKey: ['notifications'],
+        queryKey: ['notifications', orgId],
         queryFn: async () => {
             const { data } = await api.get('/notifications');
             return Array.isArray(data) ? data : data?.notifications || [];
         },
-        enabled: Boolean(token),
+        enabled: Boolean(token && orgId),
     });
 
     useEffect(() => {
