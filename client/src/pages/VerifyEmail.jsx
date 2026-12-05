@@ -8,6 +8,8 @@ import useAuthStore from '../store/authStore';
 import AuthSplitLayout from '../components/auth/AuthSplitLayout';
 import LoadingButton from '../components/common/LoadingButton';
 
+const attemptedTokens = new Set();
+
 export const VerifyEmail = () => {
     const [searchParams] = useSearchParams();
     const rawToken = searchParams.get('token');
@@ -30,6 +32,11 @@ export const VerifyEmail = () => {
             setErrorMessage('No verification token found in URL.');
             return;
         }
+
+        if (attemptedTokens.has(tokenToVerify)) {
+            return undefined;
+        }
+        attemptedTokens.add(tokenToVerify);
 
         let isMounted = true;
         const doVerify = async () => {
