@@ -5,7 +5,13 @@ const { createEmailWorker, closeQueue: closeEmailQueue } = require('./queues/ema
 const { createReminderWorker, scheduleDailyReminderJob, closeReminderQueue } = require('./queues/reminder.queue');
 const healthScoreModulePath = '../dist/modules/task/healthScore.service';
 const { initHealthScoreJob, closeHealthScoreJob } = require(healthScoreModulePath);
-const { dispatchEmail } = require('./services/email.service');
+const digestModulePath = '../dist/modules/notification/digest.service';
+const { initDigestJob, closeDigestJob } = require(digestModulePath);
+const {
+    dispatchEmail,
+    sendApprovalRequestEmail,
+    sendApprovalConfirmedEmail,
+} = require('./services/email.service');
 
 logger.info('[Worker] Initializing Veriflow background worker process...');
 
@@ -14,7 +20,23 @@ connectDB().then(async () => {
 
     // 1. Email queue worker
     const emailWorker = createEmailWorker(async (job) => {
-        logger.info(`[Worker] Processing email job ${job.id} for ${job.data.to}`);
+        logger.info(`[Worker] Processing email job ${job.id} (${job.name}) for ${job.data.to}`);
+        if (job.data.workflow && job.data.action) {
+            return await sendApprovalConfirmedEmail(
+                job.data.to,
+                job.data.user,
+                job.data.workflow,
+                job.data.action
+            );
+        }
+        if (job.data.workflow && job.data.level) {
+            return await sendApprovalRequestEmail(
+                job.data.to,
+                job.data.user,
+                job.data.workflow,
+                job.data.level
+            );
+        }
         return await dispatchEmail(job.data);
     });
 
@@ -34,11 +56,17 @@ connectDB().then(async () => {
         logger.info('[Worker] BullMQ task health score worker scheduled (02:00 UTC)');
     }
 
+    // 4. Auto Digest hourly worker & repeatable schedule (07:00 user-local time)
+    if (await initDigestJob()) {
+        logger.info('[Worker] BullMQ auto digest worker scheduled (07:00 user-local)');
+    }
+
     const shutdown = async (signal) => {
         logger.info(`[Worker] Received ${signal}. Shutting down gracefully...`);
         await closeEmailQueue();
         await closeReminderQueue();
         await closeHealthScoreJob();
+        await closeDigestJob();
         process.exit(0);
     };
 

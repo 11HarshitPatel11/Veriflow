@@ -49,11 +49,16 @@ exports.createComment = async (req, res) => {
                 for (const u of mentionedUsers) {
                     if (u._id.toString() !== userId.toString()) {
                         await notifyUser(
-                            u._id, 
-                            orgId, 
-                            `${comment.authorId.name} mentioned you in a workflow comment`, 
-                            `/workflows/${workflowId}`, 
-                            'INFO'
+                            u._id,
+                            orgId,
+                            `${comment.authorId.name} mentioned you in a workflow comment`,
+                            `/workflows/${workflowId}`,
+                            'INFO',
+                            null,
+                            null,
+                            'normal',
+                            `workflow:${workflowId}`,
+                            'Workflow comments'
                         );
                     }
                 }

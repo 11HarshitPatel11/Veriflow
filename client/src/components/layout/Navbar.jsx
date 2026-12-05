@@ -16,15 +16,18 @@ import useAuthStore from '../../store/authStore';
 import useActiveOrg from '../../hooks/useActiveOrg';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { Avatar } from '../ui/Avatar';
+import { initSocket } from '../../lib/socket';
+import { groupNotifications } from '../../utils/notificationGrouping';
 
 export const Navbar = ({ onOpenPalette }) => {
     const { user, token, logout } = useAuthStore();
-    const { orgName } = useActiveOrg();
+    const { orgId, orgName } = useActiveOrg();
     const location = useLocation();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
 
     const [showNotifications, setShowNotifications] = useState(false);
+    const [showLowPriority, setShowLowPriority] = useState(false);
     const [showUserMenu, setShowUserMenu] = useState(false);
     const notificationRef = useRef(null);
     const userMenuRef = useRef(null);
@@ -43,20 +46,34 @@ export const Navbar = ({ onOpenPalette }) => {
         if (path.startsWith('/members')) return 'Members';
         if (path.startsWith('/roles')) return 'Roles Matrix';
         if (path.startsWith('/settings')) return 'Settings';
+        if (path.startsWith('/decisions')) return 'Decision Log';
         return 'Overview';
     };
 
     const currentTitle = getPageTitle(location.pathname);
 
     const { data: notifications = [] } = useQuery({
-        queryKey: ['notifications'],
+        queryKey: ['notifications', orgId],
         queryFn: async () => {
             const { data } = await api.get('/notifications');
-            return data;
+            return Array.isArray(data) ? data : data?.notifications || [];
         },
-        enabled: Boolean(token),
-        refetchInterval: 15000,
+        enabled: Boolean(token && orgId),
     });
+
+    useEffect(() => {
+        if (!token) return undefined;
+        const socket = initSocket(token);
+        const onNewNotification = (payload) => {
+            if (!payload?.userId || payload.userId === user?._id) {
+                queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            }
+        };
+        socket.on('new_notification', onNewNotification);
+        return () => {
+            socket.off('new_notification', onNewNotification);
+        };
+    }, [token, user?._id, queryClient]);
 
     const readMutation = useMutation({
         mutationFn: async (id) => {
@@ -101,8 +118,18 @@ export const Navbar = ({ onOpenPalette }) => {
         };
     }, [navigate]);
 
-    const displayList = notifications.filter((n) => !n.isRead);
-    const unreadCount = displayList.length;
+    const { urgent, normal, low, badgeCount } = groupNotifications(notifications);
+    const unreadCount = badgeCount;
+
+    const handleToggleNotifications = () => {
+        setShowNotifications((prev) => {
+            const next = !prev;
+            if (next && unreadCount > 0) {
+                readAllMutation.mutate();
+            }
+            return next;
+        });
+    };
 
     const handleNotificationClick = (notif) => {
         if (!notif.isRead) {
@@ -142,14 +169,19 @@ export const Navbar = ({ onOpenPalette }) => {
             <div className="relative shrink-0" ref={notificationRef}>
                 <button
                     type="button"
-                    onClick={() => setShowNotifications((prev) => !prev)}
+                    onClick={handleToggleNotifications}
                     aria-label="View notifications"
                     aria-expanded={showNotifications}
                     className="relative w-9 h-9 rounded-full flex items-center justify-center text-frame-muted hover:text-white hover:bg-navy-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-frame"
                 >
                     <Bell className="w-[18px] h-[18px]" strokeWidth={1.75} />
                     {unreadCount > 0 && (
-                        <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-coral rounded-full ring-2 ring-frame" />
+                        <span
+                            aria-label={`${unreadCount} unread notifications`}
+                            className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-coral text-on-coral text-[10px] font-bold flex items-center justify-center ring-2 ring-frame tabular-nums"
+                        >
+                            {unreadCount > 9 ? '9+' : unreadCount}
+                        </span>
                     )}
                 </button>
 
@@ -169,48 +201,105 @@ export const Navbar = ({ onOpenPalette }) => {
                         </div>
 
                         <div className="max-h-80 overflow-y-auto divide-y divide-line">
-                            {displayList.length === 0 ? (
+                            {urgent.length === 0 && normal.length === 0 && low.length === 0 ? (
                                 <div className="p-6 text-center text-muted text-xs">
-                                    No unread notifications
+                                    No notifications
                                 </div>
                             ) : (
-                                displayList.map((notif) => (
-                                    <div
-                                        key={notif._id}
-                                        onClick={() => handleNotificationClick(notif)}
-                                        className="p-3.5 hover:bg-hover transition-colors cursor-pointer flex gap-3 text-left"
-                                    >
+                                <>
+                                    {urgent.map((notif) => (
                                         <div
-                                            className={`mt-0.5 shrink-0 w-7 h-7 rounded-full flex items-center justify-center ${
-                                                notif.type === 'SUCCESS'
-                                                    ? 'bg-pill-blue-bg text-pill-blue-text'
-                                                    : notif.type === 'ACTION_REQUIRED'
-                                                    ? 'bg-pill-coral-bg text-pill-coral-text'
-                                                    : 'bg-pill-neutral-bg text-pill-neutral-text'
-                                            }`}
+                                            key={notif._id}
+                                            onClick={() => handleNotificationClick(notif)}
+                                            className="p-3.5 hover:bg-hover transition-colors cursor-pointer flex gap-3 text-left bg-pill-coral-bg/20"
                                         >
-                                            {notif.type === 'SUCCESS' ? (
-                                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                            ) : notif.type === 'ACTION_REQUIRED' ? (
+                                            <div className="mt-0.5 shrink-0 w-7 h-7 rounded-full flex items-center justify-center bg-pill-coral-bg text-pill-coral-text">
                                                 <AlertCircle className="w-3.5 h-3.5" />
-                                            ) : (
-                                                <Info className="w-3.5 h-3.5" />
-                                            )}
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex items-center gap-1.5 mb-0.5">
+                                                    <span className="text-[10px] font-bold uppercase tracking-wider text-pill-coral-text">
+                                                        Urgent
+                                                    </span>
+                                                </div>
+                                                <p className="text-xs text-ink font-medium line-clamp-2">
+                                                    {notif.message}
+                                                </p>
+                                                <span className="text-[11px] text-muted mt-1 block">
+                                                    {new Date(notif.createdAt).toLocaleTimeString([], {
+                                                        hour: '2-digit',
+                                                        minute: '2-digit',
+                                                    })}
+                                                </span>
+                                            </div>
                                         </div>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="text-xs text-ink font-medium line-clamp-2">
-                                                {notif.message}
-                                            </p>
-                                            <span className="text-[11px] text-muted mt-1 block">
-                                                {new Date(notif.createdAt).toLocaleTimeString([], {
-                                                    hour: '2-digit',
-                                                    minute: '2-digit',
-                                                })}
-                                            </span>
+                                    ))}
+                                    {normal.map((notif) => (
+                                        <div
+                                            key={notif._id}
+                                            onClick={() => handleNotificationClick(notif)}
+                                            className="p-3.5 hover:bg-hover transition-colors cursor-pointer flex gap-3 text-left"
+                                        >
+                                            <div
+                                                className={`mt-0.5 shrink-0 w-7 h-7 rounded-full flex items-center justify-center ${
+                                                    notif.type === 'SUCCESS'
+                                                        ? 'bg-pill-blue-bg text-pill-blue-text'
+                                                        : 'bg-pill-neutral-bg text-pill-neutral-text'
+                                                }`}
+                                            >
+                                                {notif.type === 'SUCCESS' ? (
+                                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                                ) : (
+                                                    <Info className="w-3.5 h-3.5" />
+                                                )}
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-xs text-ink font-medium line-clamp-2">
+                                                    {notif.message}
+                                                </p>
+                                                <span className="text-[11px] text-muted mt-1 block">
+                                                    {new Date(notif.createdAt).toLocaleTimeString([], {
+                                                        hour: '2-digit',
+                                                        minute: '2-digit',
+                                                    })}
+                                                </span>
+                                            </div>
                                         </div>
-                                    </div>
-                                ))
+                                    ))}
+                                    {low.length > 0 && (
+                                        <div>
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowLowPriority((v) => !v)}
+                                                className="w-full px-3.5 py-2.5 text-left text-xs font-bold text-muted hover:bg-hover flex items-center justify-between"
+                                            >
+                                                <span>Low priority ({low.length})</span>
+                                                <span>{showLowPriority ? 'Hide' : 'Show'}</span>
+                                            </button>
+                                            {showLowPriority &&
+                                                low.map((notif) => (
+                                                    <div
+                                                        key={notif._id}
+                                                        onClick={() => handleNotificationClick(notif)}
+                                                        className="px-3.5 py-2.5 hover:bg-hover transition-colors cursor-pointer text-xs text-muted border-t border-line"
+                                                    >
+                                                        {notif.message}
+                                                    </div>
+                                                ))}
+                                        </div>
+                                    )}
+                                </>
                             )}
+                        </div>
+
+                        <div className="p-2.5 border-t border-line bg-card flex justify-end">
+                            <Link
+                                to="/settings?tab=notifications"
+                                onClick={() => setShowNotifications(false)}
+                                className="text-xs font-bold text-brand hover:underline no-underline"
+                            >
+                                Preferences
+                            </Link>
                         </div>
                     </div>
                 )}

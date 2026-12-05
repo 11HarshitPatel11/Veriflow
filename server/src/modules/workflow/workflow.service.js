@@ -43,7 +43,7 @@ const createWorkflow = async (data, user, req) => {
     });
 
     if (type === 'INCIDENT') {
-        await notifyRole(orgId, 'MANAGER', `New Incident assigning: ${title}`, `/workflows/${workflow._id}`, 'WARNING');
+        await notifyRole(orgId, 'MANAGER', `New Incident assigning: ${title}`, `/workflows/${workflow._id}`, 'WARNING', null, null, 'urgent', null);
     }
 
     return workflow;
@@ -115,7 +115,7 @@ const updateWorkflowStatus = async (workflowId, nextStatus, comment, user, req) 
     if (nextStatus === WorkflowStates.APPROVAL.SUBMITTED && updatedWorkflow.type === 'APPROVAL') {
         const firstStep = updatedWorkflow.approvalSteps.find(s => s.level === 1);
         if (firstStep) {
-            await notifyRole(updatedWorkflow.orgId, firstStep.role, `You have a pending approval request: ${updatedWorkflow.title}`, `/workflows/${updatedWorkflow._id}`, 'ACTION_REQUIRED', updatedWorkflow, 1);
+            await notifyRole(updatedWorkflow.orgId, firstStep.role, `You have a pending approval request: ${updatedWorkflow.title}`, `/workflows/${updatedWorkflow._id}`, 'ACTION_REQUIRED', updatedWorkflow, 1, 'urgent', null);
         }
     }
 
@@ -266,13 +266,13 @@ const approveStep = async (workflowId, level, action, comment, user, req) => {
     });
 
     if (stepStatus === 'REJECTED') {
-        await notifyUser(updatedWorkflow.createdBy, updatedWorkflow.orgId, `Your workflow "${updatedWorkflow.title}" was rejected by ${user.name}.`, `/workflows/${updatedWorkflow._id}`, 'WARNING', updatedWorkflow, 'REJECT');
+        await notifyUser(updatedWorkflow.createdBy, updatedWorkflow.orgId, `Your workflow "${updatedWorkflow.title}" was rejected by ${user.name}.`, `/workflows/${updatedWorkflow._id}`, 'WARNING', updatedWorkflow, 'REJECT', 'urgent', null);
     } else if (willAllStepsBeApproved) {
-        await notifyUser(updatedWorkflow.createdBy, updatedWorkflow.orgId, `Your workflow "${updatedWorkflow.title}" was completely approved!`, `/workflows/${updatedWorkflow._id}`, 'SUCCESS', updatedWorkflow, 'APPROVE');
+        await notifyUser(updatedWorkflow.createdBy, updatedWorkflow.orgId, `Your workflow "${updatedWorkflow.title}" was completely approved!`, `/workflows/${updatedWorkflow._id}`, 'SUCCESS', updatedWorkflow, 'APPROVE', 'normal', `workflow:${updatedWorkflow._id}`, updatedWorkflow.title);
     } else {
         const nextStep = updatedWorkflow.approvalSteps.find(s => s.level === level + 1);
         if (nextStep) {
-            await notifyRole(updatedWorkflow.orgId, nextStep.role, `You have a pending approval request: ${updatedWorkflow.title}`, `/workflows/${updatedWorkflow._id}`, 'ACTION_REQUIRED', updatedWorkflow, level + 1);
+            await notifyRole(updatedWorkflow.orgId, nextStep.role, `You have a pending approval request: ${updatedWorkflow.title}`, `/workflows/${updatedWorkflow._id}`, 'ACTION_REQUIRED', updatedWorkflow, level + 1, 'urgent', null);
         }
     }
 
