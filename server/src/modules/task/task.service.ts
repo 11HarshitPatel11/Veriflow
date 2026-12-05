@@ -289,7 +289,11 @@ async function notifyUnblockedDownstreamTasks(
                 orgId,
                 `${project.key}-${t.number} is unblocked`,
                 `/projects/${projectId}/tasks/${t._id.toString()}`,
-                'INFO'
+                'INFO',
+                null,
+                null,
+                'urgent',
+                null
             )
         )
     );
@@ -629,7 +633,12 @@ export async function createTask(input: CreateTaskInput) {
             orgId,
             `You were assigned ${project.key}-${created.number}: ${created.title}`,
             `/projects/${projectId}/tasks/${created._id.toString()}`,
-            'INFO'
+            'INFO',
+            null,
+            null,
+            'normal',
+            `project:${projectId}`,
+            project.key
         );
     }
 
@@ -834,7 +843,12 @@ export async function updateTask(input: UpdateTaskInput) {
                 orgId,
                 `You were assigned ${project.key}-${updated.number}: ${updated.title}`,
                 `/projects/${updated.projectId.toString()}/tasks/${updated._id.toString()}`,
-                'INFO'
+                'INFO',
+                null,
+                null,
+                'normal',
+                `project:${updated.projectId.toString()}`,
+                project.key
             );
         }
     }

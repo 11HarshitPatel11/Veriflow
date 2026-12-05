@@ -265,7 +265,11 @@ export async function resolveGatesForWorkflow(input: {
                 orgId,
                 msg,
                 `/projects/${pid}?task=${key}-${t.number}`,
-                status === 'APPROVED' ? 'SUCCESS' : 'WARNING'
+                status === 'APPROVED' ? 'SUCCESS' : 'WARNING',
+                null,
+                null,
+                'urgent',
+                null
             );
         }
     }

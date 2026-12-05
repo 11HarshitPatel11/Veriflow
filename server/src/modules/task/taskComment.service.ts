@@ -76,7 +76,12 @@ export async function createTaskCommentController(
                             orgId,
                             `${comment.authorId.name} mentioned you in a task comment`,
                             link,
-                            'INFO'
+                            'INFO',
+                            null,
+                            null,
+                            'normal',
+                            `task:${taskId}`,
+                            project ? `${project.key}-${task.number}` : task.title
                         );
                     }
                 }

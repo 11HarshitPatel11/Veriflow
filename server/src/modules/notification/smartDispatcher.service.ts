@@ -1,18 +1,20 @@
+import path from 'path';
 import { NotificationPreference, getOrCreatePreference, NotificationPriority, NotificationChannel } from './notificationPreference.model';
 import { Types } from 'mongoose';
 
+const srcDir = path.resolve(__dirname, '../../../src');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const Notification = require('./notification.model');
+const Notification = require(path.join(srcDir, 'modules/notification/notification.model'));
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const User = require('../auth/user.model');
+const User = require(path.join(srcDir, 'modules/auth/user.model'));
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { getEmailQueue } = require('../../queues/email.queue');
+const { getEmailQueue } = require(path.join(srcDir, 'queues/email.queue'));
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { sendEmail, sendApprovalRequestEmail, sendApprovalConfirmedEmail } = require('../../services/email.service');
+const { sendEmail, sendApprovalRequestEmail, sendApprovalConfirmedEmail } = require(path.join(srcDir, 'services/email.service'));
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { getIO } = require('../../socket');
+const { getIO } = require(path.join(srcDir, 'socket'));
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const logger = require('../../utils/logger');
+const logger = require(path.join(srcDir, 'utils/logger'));
 
 export interface DispatchNotificationInput {
     userId: string;
