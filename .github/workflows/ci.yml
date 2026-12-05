@@ -1,0 +1,162 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+
+      - name: Install client dependencies
+        run: npm --prefix client ci
+
+      - name: Lint client
+        run: npm --prefix client run lint
+
+      - name: Syntax-check server JS files
+        run: find server/src -name '*.js' -print0 | xargs -0 -n1 node --check
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+
+      - name: Install server dependencies
+        run: npm --prefix server ci
+
+      - name: Typecheck server
+        run: npm --prefix server run typecheck
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20]
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' | grep -q 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping | grep -q PONG"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Install server & client dependencies
+        run: |
+          npm --prefix server ci
+          npm --prefix client ci
+
+      - name: Run server tests with coverage summary
+        env:
+          NODE_ENV: test
+          MONGO_URI: mongodb://127.0.0.1:27017/veriflow_test
+          REDIS_URL: redis://127.0.0.1:6379
+          JWT_SECRET: ci_test_only_jwt_secret_minimum_64_characters_length_000000000000
+          EMAIL_DRIVER: log
+        run: npm --prefix server test -- --coverage --coverageReporters=text-summary
+
+      - name: Run client tests
+        run: npm --prefix client test -- --run
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Install server & client dependencies
+        run: |
+          npm --prefix server ci
+          npm --prefix client ci
+
+      - name: Build server (tsc)
+        run: npm --prefix server run build
+
+      - name: Build client (vite)
+        run: npm --prefix client run build
+
+  audit:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Audit server production dependencies (fail on high/critical)
+        run: npm --prefix server audit --omit=dev --audit-level=high
+
+      - name: Audit client production dependencies (fail on high/critical)
+        run: npm --prefix client audit --omit=dev --audit-level=high
