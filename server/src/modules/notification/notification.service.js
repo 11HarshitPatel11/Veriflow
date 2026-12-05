@@ -1,8 +1,16 @@
+const fs = require('fs');
+const path = require('path');
 const logger = require('../../utils/logger');
 
-const dispatcherPath = '../../../dist/modules/notification/smartDispatcher.service';
-
-const getDispatcher = () => require(dispatcherPath);
+let cachedDispatcher = null;
+const getDispatcher = () => {
+    if (!cachedDispatcher) {
+        const siblingPath = path.join(__dirname, 'smartDispatcher.service.js');
+        const distPath = path.resolve(__dirname, '../../../dist/modules/notification/smartDispatcher.service.js');
+        cachedDispatcher = require(fs.existsSync(siblingPath) ? siblingPath : distPath);
+    }
+    return cachedDispatcher;
+};
 
 const dispatchNotification = async (payload, opts) => {
     return getDispatcher().dispatchNotification(payload, opts);
