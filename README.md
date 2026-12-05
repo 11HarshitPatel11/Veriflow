@@ -1,129 +1,90 @@
-# Veriflow – Enterprise Workflow & Internal Operations Platform
+# Veriflow
 
-Veriflow is a workflow-first internal operations platform built to manage structured company processes like approvals, incident tracking, and multi-level decision making with role-based enforcement and immutable audit logging.
+Multi-tenant engineering operations & approval-gated task execution platform built with Node.js, TypeScript, Express, MongoDB, Redis, BullMQ, Socket.IO, and React.
 
-## 🚀 Key Features
+![Veriflow Kanban Board](docs/design/screens/taskflow/board-1440-dark.png)
 
-- **Multi-Tenant SaaS Design**: Data isolation by `orgId`.
-- **RBAC (Role-Based Access Control)**: Enforced at both frontend and backend (Middleware level).
-- **Workflow State Engine**: Rigid state transition validation.
-- **Multi-Level Approval System**: Sequential, role-specific approval hierarchy.
-- **Incident Management**: Lifecycle tracking for internal issues.
-- **Immutable Audit Logging**: Read-only tracking of all system actions.
+## Features
 
-## 🛠 Tech Stack
+1. **Kanban & List Execution (`TaskFlow`)** — Drag-and-drop board with fractional-indexed ordering, optimistic concurrency (`version` preconditions), and keyboard-accessible list view.
+2. **Approval Gates** — Attach `APPROVAL` workflows to `in_review` tasks (`POST /api/tasks/:id/gate`), blocking `in_review -> done` (`409 GATE_BLOCKED`) until approved or rejected.
+3. **Blocker Radar** — Cycle-free (`DFS`) inter-task dependency graph with transitive impact counts, root-cause identification, and capacity-aware team workload tracking.
+4. **Smart Notifications** — Priority-tiered dispatcher (`urgent`, `normal`, `low`) with per-user quiet hours in their local IANA timezone and configurable `batchWindowMinutes` grouping.
+5. **Auto Digest** — Scheduled BullMQ repeatable job (`07:00` user-local time) delivering themed HTML summaries of overdue, blocked (`>48h`), health-critical (`<70`), and pending approval items.
+6. **Unified Decision Log** — Organization-wide `/decisions` timeline aggregating pinned `isDecision` comments from both tasks and workflows with debounced search, filters, and cursor pagination.
+7. **Task Health Score** — Nightly BullMQ scoring (`0–100`) flagging stale progress, missing assignees, past-due dates, `>72h` blockers, and missing hour estimates.
+8. **Multi-Tenant RBAC** — Strict `orgId` scoping on every model and query, `protect` + `tenantGuard` + `restrictTo` middleware, and Zod `.strict()` input validation.
+9. **Real-Time Collaboration** — Verified `org_<id>` and `project_<id>` Socket.IO rooms for live board updates, gate resolutions, and notification badge counts.
+10. **Immutable Audit Log** — Append-only security and governance trail (`AuditLog`) with schema-level guards blocking updates and deletes.
 
-- **Frontend**: React, Tailwind CSS, TanStack Query, Zustand, Framer Motion, Lucide icons.
-- **Backend**: Node.js, Express, MongoDB, Mongoose, JWT, Bcrypt.
-
----
-
-## 🏗 System Architecture
-
-The platform follows a modular monolith architecture. Each functionality (Auth, Workflow, Organization, Audit) is encapsulated within its own module in the backend.
-
-### ER Diagram (Mermaid)
+## Architecture
 
 ```mermaid
-erDiagram
-    Organization ||--o{ User : belongs_to
-    Organization ||--o{ Workflow : owns
-    Organization ||--o{ AuditLog : tracks
-    User ||--o{ Workflow : creates
-    Workflow ||--o{ ApprovalStep : contains
-    Workflow ||--o{ History : embeds
-    User ||--o{ AuditLog : performs
+flowchart LR
+    Browser["Browser (React + Vite SPA)"] -->|HTTPS REST| ExpressAPI["Express API (Node.js + TS/JS)"]
+    Browser <-->|WSS| SocketIO["Socket.IO (org/project rooms)"]
+    ExpressAPI <-->|Mongoose| MongoDB["MongoDB"]
+    ExpressAPI <-->|Rate Limit & Queues| Redis["Redis"]
+    Redis <-->|Delayed & Repeatable Jobs| BullMQWorker["BullMQ Worker (Emails & Digests)"]
+    ExpressAPI --> SocketIO
 ```
 
-### Workflow State Diagram
+## Tech Stack
 
-#### Approval Workflow
-```mermaid
-stateDiagram-v2
-    [*] --> DRAFT
-    DRAFT --> SUBMITTED : Submit
-    SUBMITTED --> APPROVED : All Levels Approve
-    SUBMITTED --> REJECTED : Any Level Rejects
-    APPROVED --> [*]
-    REJECTED --> [*]
-```
+| Layer | Technologies |
+| :--- | :--- |
+| **Backend** | Node.js, Express, TypeScript + JavaScript, Mongoose, Zod, Winston, Socket.IO |
+| **Frontend** | React 19, Vite, Tailwind CSS (CSS design tokens), TanStack Query, Zustand, `@dnd-kit`, React Hook Form |
+| **Infra** | MongoDB, Redis, BullMQ, Resend (email), Helmet, `express-rate-limit` |
+| **Testing** | Jest, Supertest, `mongodb-memory-server`, Vitest, Playwright, Lighthouse |
 
-#### Incident Workflow
-```mermaid
-stateDiagram-v2
-    [*] --> OPEN
-    OPEN --> IN_PROGRESS : Assign/Start
-    IN_PROGRESS --> RESOLVED : Resolve
-    RESOLVED --> [*]
-```
-
----
-
-## 🔐 RBAC Matrix
-
-| Role | Create Workflow | View Workflows (Org) | Approve Step (Assigned) | Resolve Incident | View Audit Logs |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **ADMIN** | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **MANAGER** | ✅ | ✅ | ✅ | ✅ | ❌ |
-| **EMPLOYEE** | ✅ | ✅ (Own) | ❌ | ❌ | ❌ |
-| **HR** | ✅ | ✅ | ✅ | ❌ | ✅ |
-| **FINANCE** | ✅ | ✅ | ✅ | ❌ | ❌ |
-
----
-
-## 📋 Multi-Level Approval Flow
-
-1. **Creation**: User creates an `APPROVAL` workflow and defines levels (e.g., Level 1: MANAGER, Level 2: FINANCE).
-2. **Submission**: Workflow moves from `DRAFT` to `SUBMITTED`.
-3. **Sequential Processing**: 
-   - Level 1 approver (MANAGER) sees the request. Others cannot approve yet.
-   - If Level 1 approves, Level 2 (FINANCE) is notified.
-   - If any level rejects, the entire workflow becomes `REJECTED`.
-4. **Completion**: Once the final level approves, the workflow status becomes `APPROVED`.
-
----
-
-## ⚙️ Setup Instructions
+## Quick Start
 
 ### Prerequisites
-- Node.js (v16+)
-- MongoDB (Running locally or Atlas)
+- Node.js >= 18
+- MongoDB (local or Atlas)
+- Redis (optional in development; required for production rate limiting and BullMQ workers)
 
-### Backend Setup
-1. Navigate to `/server`.
-2. Install dependencies: `npm install`.
-3. Create `.env` file (see below).
-4. Start development server: `npm run dev` (uses nodemon).
+### Setup
+```bash
+git clone <your-repo-url>
+cd ORBIT
 
-### Frontend Setup
-1. Navigate to `/client`.
-2. Install dependencies: `npm install`.
-3. Start development server: `npm run dev`.
-4. Access at `http://localhost:5173`.
+# 1. Install dependencies
+npm --prefix server install
+npm --prefix client install
 
----
+# 2. Configure environment
+cp server/.env.example server/.env
+cp client/.env.example client/.env
 
-## 🔑 Environment Variables
+# 3. Build TypeScript backend modules & seed demo data
+npm --prefix server run build
+cd server
+npm run seed          # Idempotent seed (Acme Corp)
+npm run seed -- --reset  # Clear and rebuild demo data
+cd ..
 
-### Backend (`/server/.env`)
-```env
-PORT=5000
-MONGO_URI=mongodb://localhost:27017/orbit
-JWT_SECRET=your_jwt_secret_key
-NODE_ENV=development
+# 4. Run development servers
+npm --prefix server run dev
+npm --prefix client run dev
 ```
 
-### Frontend (`/client/.env` - optional if using defaults)
-```env
-VITE_API_URL=http://localhost:5000/api
-```
+Demo login credentials (seeded by `npm run seed`):
+- **Admin:** `admin@acme.com` / `password123`
+- **Manager:** `manager@acme.com` / `password123`
+- **Finance:** `finance@acme.com` / `password123`
+- **Employee:** `employee@acme.com` / `password123`
+- **HR:** `hr@acme.com` / `password123`
 
----
+## Live Demo
 
-## 🧠 Edge Cases Handled
+Demo URL coming soon — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-- **Concurrency**: State transitions are validated against the current database state.
-- **Role Enforcement**: Backend middleware verify user role for the specific `orgId`.
-- **Sequential Approval**: Prevents Level N from approving before Level N-1.
-- **Immutability**: Audit logs cannot be modified once created.
-- **Data Isolation**: Cross-org access is blocked via middleware.
+## API Documentation
+
+See [docs/API_CONTRACT.md](docs/API_CONTRACT.md).
+
+## License
+
+MIT — see [LICENSE](LICENSE).

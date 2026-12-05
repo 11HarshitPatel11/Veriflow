@@ -1,6 +1,7 @@
 import React, { useEffect, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { Toast } from './components/ui';
+import { Skeleton, Toast } from './components/ui';
+import RouteErrorBoundary from './components/common/RouteErrorBoundary';
 
 import useAuthStore from './store/authStore';
 
@@ -48,12 +49,22 @@ const DesignOverviewReplica = import.meta.env.DEV
 function RouteFallback() {
     return (
         <div
-            className="min-h-[240px] w-full flex items-center justify-center"
+            className="max-w-5xl mx-auto py-6 px-4 space-y-4"
             role="status"
             aria-label="Loading view"
         >
-            <div className="w-8 h-8 border-2 border-brand/30 border-t-brand rounded-full animate-spin" />
+            <Skeleton variant="text" width={180} />
+            <Skeleton variant="card" height={220} />
+            <Skeleton variant="card" height={160} />
         </div>
+    );
+}
+
+function LazyGuard({ children }) {
+    return (
+        <RouteErrorBoundary>
+            <Suspense fallback={<RouteFallback />}>{children}</Suspense>
+        </RouteErrorBoundary>
     );
 }
 
@@ -67,7 +78,7 @@ function App() {
     return (
         <BrowserRouter>
             <Toast />
-            <Suspense fallback={<RouteFallback />}>
+            <LazyGuard>
                 <Routes>
                     {/* Dev-only Routes: Component Playground & Design Overview Replica */}
                     {import.meta.env.DEV && DesignPlayground && (
@@ -190,7 +201,7 @@ function App() {
                     {/* Catch-all 404 */}
                     <Route path="*" element={<NotFound />} />
                 </Routes>
-            </Suspense>
+            </LazyGuard>
         </BrowserRouter>
     );
 }

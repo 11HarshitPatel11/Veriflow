@@ -52,3 +52,9 @@ This document tracks the verified status of all vulnerabilities and bugs from th
 | **AUTH-04** | **Multi-Org Workspaces & Hashed Invites**: User onboarding separated from registration. Unique slug validation. Last admin prevented from leaving. Invite tokens hashed at rest with SHA-256. | **FIXED** | `tests/step4_multi_org.test.js`<br>`server/src/modules/organization/organization.routes.js` | `eb98924` | Endpoints: `POST /organizations`, `GET /organizations/mine`, `POST /organizations/:orgId/leave`. |
 | **AUTH-05** | **Security Auditing & Email Alerts**: Expanded entityType enum to include `AUTH` and `SESSION`. Audit events for login success/failure, lockout, reset, session revocation. Responsive security alerts for new device login and password change. | **FIXED** | `tests/step5_audit_security_events.test.js`<br>`server/src/modules/audit/audit.service.js` | `2461fff` | Sanitized audit details. Responsive email notification on first login from new User-Agent / IP prefix. |
 | **AUTH-06** | **Client Auth Quality & Accessible Components**: React Hook Form + Zod across all forms. Accessible `FormField`, `PasswordInput` with strength meter, `LoadingButton`, `WorkspaceSwitcher`, and route guards (`ProtectedRoute`, `PublicOnlyRoute`, `VerifiedRoute`). | **FIXED** | `client/src/__tests__/auth_components.test.js`<br>`npm --prefix client test`<br>`npm --prefix client run lint` | `7975570` | Zero ESLint errors or warnings. Vite build succeeds with production bundles. |
+
+---
+
+## 4. Transitive Dependency Advisories
+
+- **ws 8.0.0-8.22.2 transitive advisory via `socket.io-client`:** NOT EXPLOITABLE in this codebase. Client runtime uses native browser `WebSocket` API, not Node's `ws` package. `ws` is only loaded in Node environments (SSR or testing), which this app does not use for socket connections. Verified: grep for direct `'ws'` import in `client/src` returns 0 matches.
