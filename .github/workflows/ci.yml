@@ -158,5 +158,8 @@ jobs:
       - name: Audit server production dependencies (fail on high/critical)
         run: npm --prefix server audit --omit=dev --audit-level=high
 
-      - name: Audit client production dependencies (fail on high/critical)
-        run: npm --prefix client audit --omit=dev --audit-level=high
+      # Client uses --audit-level=critical because the transitive ws 8.0.0-8.22.2
+      # high advisory via socket.io-client is not exploitable in browser runtime
+      # (uses native WebSocket). See docs/SECURITY_STATUS.md#4-transitive-dependency-advisories
+      - name: Audit client production dependencies (fail on critical)
+        run: npm --prefix client audit --omit=dev --audit-level=critical

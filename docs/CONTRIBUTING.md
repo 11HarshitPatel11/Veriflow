@@ -88,7 +88,7 @@ Every `push` and `pull_request` triggers five parallel jobs (`Node 20`, `fail-fa
 | **Typecheck** | `npm --prefix server run typecheck` (`tsc --noEmit`) |
 | **Test** | Server Jest suite with coverage summary (backed by `mongo:7` & `redis:7-alpine` services) + Client Vitest suite |
 | **Build** | `npm --prefix server run build` (`tsc`) + `npm --prefix client run build` (`vite build`) |
-| **Audit** | `npm audit --omit=dev --audit-level=high` on both `/server` and `/client` (fails on high/critical) |
+| **Audit** | `npm audit --omit=dev --audit-level=high` on `/server` and `--audit-level=critical` on `/client` (see `docs/SECURITY_STATUS.md` for transitive `ws` advisory) |
 
 ---
 
