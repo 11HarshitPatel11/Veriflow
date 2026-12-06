@@ -1,5 +1,7 @@
 # Veriflow
 
+[![CI](https://github.com/<OWNER>/<REPO>/actions/workflows/ci.yml/badge.svg)](https://github.com/<OWNER>/<REPO>/actions/workflows/ci.yml)
+
 Multi-tenant engineering operations & approval-gated task execution platform built with Node.js, TypeScript, Express, MongoDB, Redis, BullMQ, Socket.IO, and React.
 
 ![Veriflow Kanban Board](docs/design/screens/taskflow/board-1440-dark.png)
@@ -77,6 +79,17 @@ Demo login credentials (seeded by `npm run seed`):
 - **Employee:** `employee@acme.com` / `password123`
 - **HR:** `hr@acme.com` / `password123`
 
+## Run with Docker
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+docker compose exec api node scripts/seed.js
+```
+
+Services started: `mongo` (replica set `rs0`), `redis`, `mailpit` (`http://localhost:8025`), `api` (`http://localhost:5000`), `worker`, and `web` (`http://localhost:5173`).
+To stop and remove all containers and volumes: `docker compose down -v`.
+
 ## Live Demo
 
 Demo URL coming soon — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
@@ -84,6 +97,10 @@ Demo URL coming soon — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 ## API Documentation
 
 See [docs/API_CONTRACT.md](docs/API_CONTRACT.md).
+
+## Contributing
+
+See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for branch naming, commit conventions, local/Docker test commands, and CI gates.
 
 ## License
 

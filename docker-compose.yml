@@ -1,6 +1,37 @@
-version: '3.8'
-
 services:
+  mongo:
+    image: mongo:7
+    container_name: veriflow-mongo
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mongosh --quiet --eval \"try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }).ok }\" | grep -q 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: veriflow-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
   mailpit:
     image: axllent/mailpit:latest
     container_name: veriflow-mailpit
@@ -10,11 +41,114 @@ services:
     environment:
       MP_MAX_MESSAGES: 5000
       MP_DATABASE: "" # in-memory storage
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8025/livez || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
     restart: unless-stopped
 
-  redis:
-    image: redis:7-alpine
-    container_name: veriflow-redis
+  api:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    image: veriflow-server:local
+    container_name: veriflow-api
+    command: ["api"]
     ports:
-      - "6379:6379"
+      - "${PORT:-5000}:5000"
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 5000
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      API_BASE_URL: ${API_BASE_URL:-http://localhost:5000}
+      MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/veriflow?replicaSet=rs0}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      JWT_SECRET: ${JWT_SECRET:-dev_only_local_compose_secret_change_me_min_64_characters_0000000000}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      WORKER_INLINE: "false"
+      EMAIL_DRIVER: ${EMAIL_DRIVER:-mailpit}
+      EMAIL_FROM: ${EMAIL_FROM:-noreply@veriflow.com}
+      MAILPIT_HOST: ${MAILPIT_HOST:-mailpit}
+      MAILPIT_PORT: ${MAILPIT_PORT:-8025}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:5000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
+
+  worker:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    image: veriflow-server:local
+    container_name: veriflow-worker
+    command: ["worker"]
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/veriflow?replicaSet=rs0}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      JWT_SECRET: ${JWT_SECRET:-dev_only_local_compose_secret_change_me_min_64_characters_0000000000}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      WORKER_INLINE: "false"
+      EMAIL_DRIVER: ${EMAIL_DRIVER:-mailpit}
+      EMAIL_FROM: ${EMAIL_FROM:-noreply@veriflow.com}
+      MAILPIT_HOST: ${MAILPIT_HOST:-mailpit}
+      MAILPIT_PORT: ${MAILPIT_PORT:-8025}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ""
+        VITE_SOCKET_DELTA_SYNC: ${VITE_SOCKET_DELTA_SYNC:-false}
+    image: veriflow-web:local
+    container_name: veriflow-web
+    ports:
+      - "${WEB_PORT:-5173}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
