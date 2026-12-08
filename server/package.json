@@ -2,6 +2,10 @@
   "name": "veriflow-server",
   "version": "1.0.0",
   "description": "",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/11HarshitPatel11/veriflow.git"
+  },
   "main": "src/index.js",
   "scripts": {
     "test": "tsc && jest --runInBand",

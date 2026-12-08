@@ -1,6 +1,6 @@
 # Veriflow
 
-[![CI](https://github.com/<OWNER>/<REPO>/actions/workflows/ci.yml/badge.svg)](https://github.com/<OWNER>/<REPO>/actions/workflows/ci.yml)
+[![CI](https://github.com/11HarshitPatel11/veriflow/actions/workflows/ci.yml/badge.svg)](https://github.com/11HarshitPatel11/veriflow/actions/workflows/ci.yml)
 
 Multi-tenant engineering operations & approval-gated task execution platform built with Node.js, TypeScript, Express, MongoDB, Redis, BullMQ, Socket.IO, and React.
 
@@ -49,8 +49,8 @@ flowchart LR
 
 ### Setup
 ```bash
-git clone <your-repo-url>
-cd ORBIT
+git clone https://github.com/11HarshitPatel11/veriflow.git
+cd veriflow
 
 # 1. Install dependencies
 npm --prefix server install

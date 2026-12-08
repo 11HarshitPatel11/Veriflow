@@ -1,157 +1,109 @@
-# Veriflow Production Deployment Runbook
+# Veriflow Free-Tier Production Deployment Guide
 
-This document details the production architecture, exact environment variable configuration per service, and the ordered step-by-step deployment procedure for Veriflow.
+This guide deploys Veriflow end-to-end using **100% free-tier services**:
 
----
+| Component | Provider & Plan | Purpose |
+| :--- | :--- | :--- |
+| **Database** | MongoDB Atlas **M0** (Free) | Primary database (replica set enabled out of the box) |
+| **Cache & Queues** | Render **Key Value** (Free) | Rate limiting, BullMQ email/reminder/digest/health-score queues |
+| **API Server** | Render **Web Service** (Free, Docker) | Express API + Socket.IO (`veriflow-api`) |
+| **Background Worker** | Render **Background Worker** (Free, Docker) | BullMQ worker (`veriflow-worker`) |
+| **Frontend SPA** | Vercel **Hobby** (Free) | React + Vite client (`client/`) |
+| **Transactional Email** | Resend **Free** | Verification, password reset, invite, notification & digest emails |
 
-## 1. Target Architecture Overview
-
-```
-                      +-----------------------------+
-                      |       Vercel (Client)       |
-                      |   React 19 + Vite 6 (SPA)   |
-                      +--------------+--------------+
-                                     |
-                                     | HTTPS / WSS
-                                     v
-                      +-----------------------------+
-                      |     Render (Web Service)    |
-                      |  veriflow-api (Node.js 20+) |
-                      +-------+--------------+------+
-                              |              |
-             Enqueues Jobs    |              | State & Persistence
-                              v              v
-     +--------------------------+          +-------------------------+
-     |   Upstash Redis (TLS)    |          |   MongoDB Atlas (M10+)  |
-     |   BullMQ Queue + Cache   |          |   Multi-Tenant DB       |
-     +------------+-------------+          +------------+------------+
-                  |                                     |
-    Pulls Jobs    |                                     | Job Status
-                  v                                     v
-     +--------------------------+                       |
-     |  Render (Worker Service) |<----------------------+
-     |      veriflow-worker     |
-     +------------+-------------+
-                  |
-                  | Resend API (HTTPS)
-                  v
-     +--------------------------+
-     |   Resend Transactional   |
-     |      Email Delivery      |
-     +--------------------------+
-```
-
-| Component | Provider / Platform | Type | Purpose |
-|:---|:---|:---|:---|
-| **Client** | Vercel | Single Page App (SPA) | Vite/React dashboard UI |
-| **API** | Render | Web Service | Express REST API & WebSocket server |
-| **Worker** | Render | Background Worker | BullMQ job consumer (emails, async tasks) |
-| **Database** | MongoDB Atlas | Managed Replica Set | Persistent document store |
-| **Queue / Cache** | Upstash Redis | Serverless Redis (TLS) | BullMQ message broker & distributed rate limiting |
-| **Email** | Resend | Transactional API | Secure email delivery (replaces nodemailer) |
+> **Important (Render Free Tier Sleep Behavior):** Render free web services spin down after **15 minutes of inactivity**. The first request after sleep takes **30–50 seconds** while the container wakes up. As an optional later optimization (not required for first deploy), you can configure a free external uptime pinger (such as UptimeRobot or Better Stack) to hit `GET /health` every 14 minutes.
 
 ---
 
-## 2. Environment Variables by Service
+## Deploy Order
 
-> [!NOTE]
-> **Database Name Compatibility**: For new production environments, the default database name is `veriflow` or `veriflow_prod`. Existing installations can safely keep their existing database name (e.g. `orbit` or `orbit_prod`) via their `MONGO_URI` connection string; no data migration or renaming is required.
+Follow this exact sequence so every service has the URLs and credentials from its upstream dependencies:
 
-### A. Render API Web Service (`veriflow-api`)
-
-| Variable Name | Required | Example / Description |
-|:---|:---:|:---|
-| `NODE_ENV` | Yes | `production` |
-| `PORT` | Yes | `10000` (Render default) |
-| `MONGO_URI` | Yes | `mongodb+srv://veriflow_user:<password>@cluster0.abcde.mongodb.net/veriflow_prod?retryWrites=true&w=majority` (or existing DB name) |
-| `JWT_SECRET` | Yes | Minimum 64-char high-entropy hex string |
-| `JWT_EXPIRES_IN` | Yes | `7d` |
-| `REDIS_URL` | Yes | `rediss://default:<password>@<endpoint>.upstash.io:6379` (Upstash connection string) |
-| `EMAIL_DRIVER` | Yes | `resend` |
-| `RESEND_API_KEY` | Yes | `re_123456789...` (from Resend console) |
-| `EMAIL_FROM` | Yes | `notifications@yourverifieddomain.com` |
-| `FRONTEND_URL` | Yes | `https://veriflow-app.vercel.app` (client domain) |
-| `API_BASE_URL` | Yes | `https://veriflow-api.onrender.com` (public Render URL) |
-
-### B. Render Background Worker (`veriflow-worker`)
-
-| Variable Name | Required | Example / Description |
-|:---|:---:|:---|
-| `NODE_ENV` | Yes | `production` |
-| `MONGO_URI` | Yes | Same as `veriflow-api` |
-| `REDIS_URL` | Yes | Same as `veriflow-api` |
-| `JWT_SECRET` | Yes | Same as `veriflow-api` (used for signing email action tokens) |
-| `EMAIL_DRIVER` | Yes | `resend` |
-| `RESEND_API_KEY` | Yes | Same as `veriflow-api` |
-| `EMAIL_FROM` | Yes | Same as `veriflow-api` |
-| `FRONTEND_URL` | Yes | Same as `veriflow-api` |
-| `API_BASE_URL` | Yes | Same as `veriflow-api` |
-
-### C. Vercel Client (`veriflow-client`)
-
-| Variable Name | Required | Example / Description |
-|:---|:---:|:---|
-| `VITE_API_URL` | Yes | `https://veriflow-api.onrender.com` (Render API base URL without trailing slash) |
+1. **MongoDB Atlas M0** (get `MONGO_URI`)
+2. **Render Key Value (`veriflow-redis`)** (get `REDIS_URL`)
+3. **Render Web Service (`veriflow-api`)** (get `API_BASE_URL` = `https://<your-api>.onrender.com`)
+4. **Render Background Worker (`veriflow-worker`)**
+5. **Vercel Client (`client/`)** (get `FRONTEND_URL` = `https://<your-app>.vercel.app`)
+6. **Update `veriflow-api`'s `FRONTEND_URL`** to the Vercel URL and **redeploy `veriflow-api`**
+7. **Smoke Test** (`/health`, `/ready`, register, verify email, create workspace, board + Socket.IO)
 
 ---
 
-## 3. Step-by-Step Deployment Order
+## Required Environment Variables by Service
 
-Follow this strict ordering to prevent deployment failures:
+*(Never commit or paste secret values into git.)*
 
-### Step 1: Provision Data Layers (Atlas & Upstash)
-1. **MongoDB Atlas:**
-   - Create an M0/M10+ cluster on MongoDB Atlas in your primary cloud region.
-   - Create a database user with readWrite permissions on `veriflow_prod` (or keep existing `orbit_prod`).
-   - Add Network Access: allow Render egress IPs (or `0.0.0.0/0` with strong password authentication).
-   - Save the connection string (`MONGO_URI`).
-2. **Upstash Redis:**
-   - Create a new Redis database on [Upstash](https://console.upstash.com/).
-   - Select the same cloud region as Render for minimal latency.
-   - Enable TLS.
-   - Copy the `ioredis` / Redis URL (`rediss://default:...@...upstash.io:6379`).
+### 1. Render Web Service (`veriflow-api`)
 
-### Step 2: Configure Transactional Email (Resend)
-1. In the [Resend Dashboard](https://resend.com/), add and verify your sending domain (DNS TXT/MX records).
-2. Generate an API Key with "Sending access" or full permissions.
-3. Save `RESEND_API_KEY` and decide on `EMAIL_FROM` (e.g. `noreply@yourdomain.com`).
+| Variable Name | Required | Where to Find / Set It |
+| :--- | :---: | :--- |
+| `NODE_ENV` | Yes | Set to `production` |
+| `PORT` | Yes | Set to `5000` (matches `server/Dockerfile`) |
+| `MONGO_URI` | Yes | MongoDB Atlas -> **Database** -> **Connect** -> **Drivers** -> copy SRV string, replace `<password>`, add `/veriflow?retryWrites=true&w=majority` |
+| `REDIS_URL` | Yes | Render Dashboard -> **veriflow-redis** -> **Info** -> **Internal Key Value URL** (or linked automatically via `render.yaml`) |
+| `JWT_SECRET` | Yes | Generate a 64+ character random string (e.g. `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`) |
+| `JWT_EXPIRES_IN` | No | Optional; defaults to `7d` |
+| `WORKER_INLINE` | Yes | Set to `false` (jobs run on `veriflow-worker`) |
+| `EMAIL_DRIVER` | Yes | Set to `resend` |
+| `RESEND_API_KEY` | Yes | Resend Dashboard -> **API Keys** -> **Create API Key** |
+| `EMAIL_FROM` | Yes | Verified sender in Resend (for initial testing without a custom domain, use `onboarding@resend.dev` for emails to your own Resend account address, or your verified domain sender) |
+| `API_BASE_URL` | Yes | Render Dashboard -> **veriflow-api** -> top URL (`https://<your-api>.onrender.com`) |
+| `FRONTEND_URL` | Yes | Vercel Dashboard -> your project -> **Domains** (`https://<your-app>.vercel.app`; update after Vercel deploy) |
 
-### Step 3: Deploy Backend Services to Render via Blueprint
-1. In Render Dashboard, click **New +** -> **Blueprint**.
-2. Connect your Git repository (`veriflow`) on the target branch.
-3. Render reads `render.yaml` and sets up:
-   - Web service: `veriflow-api` (`server/src/index.js`)
-   - Worker service: `veriflow-worker` (`server/src/worker.js`)
-4. Supply the secret environment variables in the Render Blueprint UI:
-   - `MONGO_URI`
-   - `REDIS_URL`
-   - `RESEND_API_KEY`
-   - `FRONTEND_URL` (can be temporarily set or updated after Step 5)
-5. Deploy both services. Once built, note the public web URL (e.g., `https://veriflow-api.onrender.com`).
+### 2. Render Background Worker (`veriflow-worker`)
 
-### Step 4: Run Tenancy Migration & Verification
-Before opening the API to production traffic, run the idempotent tenancy migration to ensure schemas and compound indexes are established:
-```bash
-# In the Render Web Shell or a one-off task with production MONGO_URI:
-node server/scripts/migrate-001-tenancy.js --dry-run
-node server/scripts/migrate-001-tenancy.js --yes
-node server/scripts/verify-tenancy.js
-```
+| Variable Name | Required | Where to Find / Set It |
+| :--- | :---: | :--- |
+| `NODE_ENV` | Yes | Set to `production` |
+| `MONGO_URI` | Yes | Same Atlas connection string as `veriflow-api` |
+| `REDIS_URL` | Yes | Same Render Key Value internal URL as `veriflow-api` |
+| `JWT_SECRET` | Yes | Same `JWT_SECRET` as `veriflow-api` (used for signed email action links) |
+| `WORKER_INLINE` | Yes | Set to `false` |
+| `EMAIL_DRIVER` | Yes | Set to `resend` |
+| `RESEND_API_KEY` | Yes | Same Resend API key as `veriflow-api` |
+| `EMAIL_FROM` | Yes | Same `EMAIL_FROM` as `veriflow-api` |
+| `FRONTEND_URL` | Yes | Same Vercel URL as `veriflow-api` (used in email links) |
+| `API_BASE_URL` | Yes | Same Render API URL as `veriflow-api` |
 
-### Step 5: Deploy Frontend to Vercel
-1. In Vercel, click **Add New Project** and select the repository.
-2. Configure project settings:
-   - **Framework Preset:** Vite
-   - **Root Directory:** `client`
-   - **Build Command:** `npm run build`
-   - **Output Directory:** `dist`
-3. Add Environment Variable:
-   - `VITE_API_URL` = `https://veriflow-api.onrender.com`
-4. Deploy the project. Note the production domain (e.g., `https://veriflow.vercel.app`).
-5. Update `FRONTEND_URL` in Render (`veriflow-api` and `veriflow-worker`) to match the exact Vercel domain.
+### 3. Vercel Client (`client/`)
 
-### Step 6: Post-Deployment Smoke Verification
-1. Access the Vercel URL and register a new organization and admin account.
-2. Confirm the dashboard renders and WebSocket connection shows "Connected".
-3. Send an invite to a test email address and verify delivery in the Resend logs.
-4. Verify rate limiting headers on `POST /api/auth/login` (`RateLimit-Limit`, `RateLimit-Remaining`).
+| Variable Name | Required | Where to Find / Set It |
+| :--- | :---: | :--- |
+| `VITE_API_URL` | Yes | Vercel Project -> **Settings** -> **Environment Variables** -> set to `https://<your-api>.onrender.com/api` |
+| `VITE_SOCKET_DELTA_SYNC` | No | Optional; set to `false` (default) |
+
+---
+
+## First Deploy Checklist (Step-by-Step)
+
+Follow these numbered steps in order:
+
+1. **Create MongoDB Atlas M0 Cluster:**
+   - Sign in at [cloud.mongodb.com](https://cloud.mongodb.com) and click **Build a Database** -> choose **M0 Free** -> click **Create Deployment**.
+   - Under **Security** -> **Database Access**, click **Add New Database User**, create a username and strong password with **Read and write to any database**, and save the password.
+   - Under **Security** -> **Network Access**, click **Add IP Address** -> click **Allow Access from Anywhere** (`0.0.0.0/0`) so Render's dynamic IPs can connect -> click **Confirm**.
+   - Go to **Database** -> click **Connect** -> **Drivers** -> copy the connection string and save it as your `MONGO_URI` (inserting your password and `/veriflow` before `?`).
+2. **Create Resend API Key:**
+   - Sign in at [resend.com](https://resend.com) -> click **API Keys** in the left sidebar -> **Create API Key** -> copy the key (`re_...`) for `RESEND_API_KEY`.
+   - Note your sender address (`EMAIL_FROM`), either a verified domain address or `onboarding@resend.dev` for initial testing.
+3. **Create Render Blueprint (Key Value + API + Worker):**
+   - Sign in at [dashboard.render.com](https://dashboard.render.com) with GitHub.
+   - Click **New +** -> **Blueprint** -> select your `11HarshitPatel11/veriflow` repository -> click **Connect**.
+   - Render reads `render.yaml` and shows `veriflow-redis`, `veriflow-api`, and `veriflow-worker` (all on `plan: free`).
+   - When prompted for the `sync: false` environment variables, paste `MONGO_URI`, `JWT_SECRET` (64+ random chars), `RESEND_API_KEY`, `EMAIL_FROM`, and temporary placeholder `https://localhost` for `FRONTEND_URL`.
+   - Click **Apply** and wait for `veriflow-redis`, `veriflow-api`, and `veriflow-worker` to show **Live** / **Available**.
+   - Open **veriflow-api** in the Render dashboard, copy its public `https://<your-api>.onrender.com` URL, and set `API_BASE_URL` on both `veriflow-api` and `veriflow-worker` if not already set.
+4. **Deploy Frontend on Vercel:**
+   - Sign in at [vercel.com](https://vercel.com) with GitHub -> click **Add New...** -> **Project** -> import `11HarshitPatel11/veriflow`.
+   - Set **Root Directory** to `client` (click **Edit** next to Root Directory -> select `client`).
+   - Confirm **Framework Preset** is `Vite`, **Build Command** is `npm run build`, and **Output Directory** is `dist`.
+   - Expand **Environment Variables**, add `VITE_API_URL` = `https://<your-api>.onrender.com/api`, and click **Deploy**.
+   - Once deployed, copy your production domain (`https://<your-app>.vercel.app`).
+5. **Update `FRONTEND_URL` & Redeploy API:**
+   - Go back to Render -> **veriflow-api** -> **Environment** -> update `FRONTEND_URL` to `https://<your-app>.vercel.app` (no trailing slash) -> **Save Changes**.
+   - Do the same for **veriflow-worker** -> **Environment** -> update `FRONTEND_URL`.
+   - Render automatically redeploys `veriflow-api` (or click **Manual Deploy** -> **Deploy latest commit**).
+6. **Smoke Test Production:**
+   - Open `https://<your-api>.onrender.com/health` -> expect `200 {"status":"healthy",...}` (wait 30–50s if waking from sleep).
+   - Open `https://<your-api>.onrender.com/ready` -> expect `200 {"status":"ready","checks":{"database":"connected","redis":"connected"}}`.
+   - Open `https://<your-app>.vercel.app`, register a new user, verify email via Resend, create an organization, create a project and task, and confirm real-time updates work.

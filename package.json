@@ -1,6 +1,10 @@
 {
   "name": "veriflow",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/11HarshitPatel11/veriflow.git"
+  },
   "scripts": {
     "prepare": "husky"
   },
