@@ -1,63 +1,76 @@
 services:
-  # Veriflow API Web Service (Express REST + WebSockets)
+  # Veriflow Key Value (Redis) - Free Tier
+  - type: keyvalue
+    name: veriflow-redis
+    plan: free
+    ipAllowList: []
+
+  # Veriflow API Web Service (Express REST + Socket.IO) - Free Tier Docker
   - type: web
     name: veriflow-api
-    runtime: node
-    plan: starter
-    rootDir: server
-    buildCommand: npm install
-    startCommand: node src/index.js
-    healthCheckPath: /
+    runtime: docker
+    plan: free
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    dockerCommand: api
+    healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
-        value: 10000
-      - key: MONGO_URI
-        sync: false
-      - key: JWT_SECRET
-        generateValue: true
+        value: "5000"
+      - key: WORKER_INLINE
+        value: "false"
+      - key: EMAIL_DRIVER
+        value: resend
       - key: JWT_EXPIRES_IN
         value: 7d
       - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: veriflow-redis
+          property: connectionString
+      - key: MONGO_URI
         sync: false
-      - key: EMAIL_DRIVER
-        value: resend
+      - key: JWT_SECRET
+        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM
-        value: noreply@veriflow.com
+        sync: false
       - key: FRONTEND_URL
         sync: false
       - key: API_BASE_URL
         sync: false
 
-  # Veriflow Background Worker (BullMQ email & queue processing)
+  # Veriflow Background Worker (BullMQ queues) - Free Tier Docker
   - type: worker
     name: veriflow-worker
-    runtime: node
-    plan: starter
-    rootDir: server
-    buildCommand: npm install
-    startCommand: node src/worker.js
+    runtime: docker
+    plan: free
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    dockerCommand: worker
     envVars:
       - key: NODE_ENV
         value: production
-      - key: MONGO_URI
-        sync: false
-      - key: REDIS_URL
-        sync: false
-      - key: JWT_SECRET
-        fromService:
-          type: web
-          name: orbit-api
-          envVarKey: JWT_SECRET
+      - key: WORKER_INLINE
+        value: "false"
       - key: EMAIL_DRIVER
         value: resend
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: veriflow-redis
+          property: connectionString
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM
-        value: noreply@orbit.com
+        sync: false
       - key: FRONTEND_URL
         sync: false
       - key: API_BASE_URL
