@@ -100,39 +100,7 @@ const authRateLimitGate = (req, res, next) => {
     next();
 };
 
-// 5. Rate limiters
-const limiter = rateLimit({
-    windowMs: 10 * 60 * 1000, // 10 mins
-    max: process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development' ? 5000 : 200,
-    store: process.env.NODE_ENV === 'production' ? createRateLimitStore('global') : undefined,
-    passOnStoreError: true,
-    handler: (req, res, next, options) => {
-        next(new AppError('Too many requests from this IP, please try again after 10 minutes', options.statusCode || 429, 'RATE_LIMIT_EXCEEDED'));
-    }
-});
-app.use(limiter);
-
-const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000, // 15 mins
-    max: process.env.NODE_ENV === 'development' ? 50 : 10,
-    store: process.env.NODE_ENV === 'production' ? createRateLimitStore('auth') : undefined,
-    passOnStoreError: process.env.NODE_ENV !== 'production',
-    handler: (req, res, next, options) => {
-        next(new AppError('Too many authentication attempts, please try again after 15 minutes', options.statusCode || 429, 'RATE_LIMIT_EXCEEDED'));
-    },
-    standardHeaders: true,
-    legacyHeaders: false,
-    skip: (req) => process.env.NODE_ENV === 'test' && !req.headers['x-test-rate-limit']
-});
-app.use('/api/auth/login', authRateLimitGate, authLimiter);
-app.use('/api/auth/register', authRateLimitGate, authLimiter);
-app.use('/api/auth/forgot-password', authRateLimitGate, authLimiter);
-
-if (process.env.NODE_ENV === 'development') {
-    app.use(morgan('dev'));
-}
-
-// Liveness Probe (GET /health)
+// Liveness Probe (GET /health) - Mounted before rate limiter so healthchecks never block on Redis
 app.get('/health', (req, res) => {
     res.status(200).json({
         status: 'healthy',
@@ -168,6 +136,38 @@ app.get('/ready', (req, res) => {
         });
     }
 });
+
+// 5. Rate limiters
+const limiter = rateLimit({
+    windowMs: 10 * 60 * 1000, // 10 mins
+    max: process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development' ? 5000 : 200,
+    store: process.env.NODE_ENV === 'production' ? createRateLimitStore('global') : undefined,
+    passOnStoreError: true,
+    handler: (req, res, next, options) => {
+        next(new AppError('Too many requests from this IP, please try again after 10 minutes', options.statusCode || 429, 'RATE_LIMIT_EXCEEDED'));
+    }
+});
+app.use(limiter);
+
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 mins
+    max: process.env.NODE_ENV === 'development' ? 50 : 10,
+    store: process.env.NODE_ENV === 'production' ? createRateLimitStore('auth') : undefined,
+    passOnStoreError: process.env.NODE_ENV !== 'production',
+    handler: (req, res, next, options) => {
+        next(new AppError('Too many authentication attempts, please try again after 15 minutes', options.statusCode || 429, 'RATE_LIMIT_EXCEEDED'));
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: (req) => process.env.NODE_ENV === 'test' && !req.headers['x-test-rate-limit']
+});
+app.use('/api/auth/login', authRateLimitGate, authLimiter);
+app.use('/api/auth/register', authRateLimitGate, authLimiter);
+app.use('/api/auth/forgot-password', authRateLimitGate, authLimiter);
+
+if (process.env.NODE_ENV === 'development') {
+    app.use(morgan('dev'));
+}
 
 // 6. Routes
 app.use('/api/auth', authRoutes);

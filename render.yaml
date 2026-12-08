@@ -12,7 +12,6 @@ services:
     plan: free
     dockerfilePath: ./server/Dockerfile
     dockerContext: ./server
-    dockerCommand: api
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
