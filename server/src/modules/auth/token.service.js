@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const Session = require('./session.model');
+const { getAllowedOrigins } = require('../../utils/corsOrigins');
 
 const COOKIE_NAME = 'veriflow_refresh_token';
 const LEGACY_COOKIE_NAME = 'orbit_refresh_token';
@@ -99,7 +100,7 @@ const setRefreshCookie = (res, rawRefreshToken) => {
     res.cookie(COOKIE_NAME, rawRefreshToken, {
         httpOnly: true,
         secure: isProd,
-        sameSite: 'lax',
+        sameSite: isProd ? 'none' : 'lax',
         path: '/api/auth',
         maxAge: REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000
     });
@@ -107,19 +108,15 @@ const setRefreshCookie = (res, rawRefreshToken) => {
 
 const clearRefreshCookie = (res) => {
     const isProd = process.env.NODE_ENV === 'production';
-    res.clearCookie(COOKIE_NAME, {
+    const cookieOptions = {
         httpOnly: true,
         secure: isProd,
-        sameSite: 'lax',
+        sameSite: isProd ? 'none' : 'lax',
         path: '/api/auth'
-    });
+    };
+    res.clearCookie(COOKIE_NAME, cookieOptions);
     // Backward compatibility: clear legacy cookie as well
-    res.clearCookie(LEGACY_COOKIE_NAME, {
-        httpOnly: true,
-        secure: isProd,
-        sameSite: 'lax',
-        path: '/api/auth'
-    });
+    res.clearCookie(LEGACY_COOKIE_NAME, cookieOptions);
 };
 
 const verifyCsrf = (req) => {
@@ -130,11 +127,7 @@ const verifyCsrf = (req) => {
 
     const origin = req.headers.origin || req.headers.referer;
     if (origin) {
-        const allowedOrigins = [
-            process.env.FRONTEND_URL || 'http://localhost:5173',
-            'http://localhost:5173',
-            'http://127.0.0.1:5173'
-        ];
+        const allowedOrigins = getAllowedOrigins();
         try {
             const parsedOrigin = new URL(origin).origin;
             const isMatch = allowedOrigins.some(ao => {

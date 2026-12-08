@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const { z } = require('zod');
 const logger = require('./utils/logger');
+const { corsOriginDelegate } = require('./utils/corsOrigins');
 const User = require('./modules/auth/user.model');
 const Channel = require('./modules/communication/channels/channel.model');
 const Message = require('./modules/communication/channels/message.model');
@@ -38,7 +39,7 @@ const socketProjectSchema = z.object({
 const initSocket = (server) => {
     io = socketIo(server, {
         cors: {
-            origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+            origin: corsOriginDelegate,
             methods: ['GET', 'POST'],
             credentials: true
         }
