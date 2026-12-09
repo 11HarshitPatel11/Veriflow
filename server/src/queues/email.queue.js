@@ -140,6 +140,8 @@ const createEmailWorker = (processor) => {
     }
 };
 
+const isEmailWorkerRunning = () => Boolean(emailWorker && !emailWorker.closing);
+
 const closeQueue = async () => {
     if (emailQueue) {
         await emailQueue.close();
@@ -157,6 +159,7 @@ module.exports = {
     enqueueEmailJob,
     getEmailQueue,
     createEmailWorker,
+    isEmailWorkerRunning,
     redactFailedJobData,
     closeQueue
 };

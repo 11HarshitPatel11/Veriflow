@@ -4,7 +4,7 @@ const { Resend } = require('resend');
 const logger = require('../utils/logger');
 const templates = require('./emailTemplates');
 const WorkflowToken = require('../modules/workflow/workflowToken.model');
-const { getEmailQueue, sanitizeJobId } = require('../queues/email.queue');
+const emailQueueModule = require('../queues/email.queue');
 
 let resendClient = null;
 
@@ -149,7 +149,7 @@ const sendEmail = async (to, subject, html, options = {}) => {
         ? generateIdempotencyKey(to, subject, html, options.idempotencyKey)
         : generateIdempotencyKey(to, subject, html);
 
-    if (process.env.NODE_ENV === 'test' && !options.forceSend) {
+    if (process.env.NODE_ENV === 'test' && !options.forceSend && !options.bypassTestMock) {
         testEmailQueue.push({ to, subject, html, options, idempotencyKey });
         // Idempotency check in test mode
         if (directIdempotencyCache.has(idempotencyKey)) {
@@ -159,11 +159,26 @@ const sendEmail = async (to, subject, html, options = {}) => {
         return { messageId: 'test-mock-id', status: 'mocked', idempotencyKey };
     }
 
-    const queue = getEmailQueue();
+    const queue = emailQueueModule.getEmailQueue();
     if (queue) {
+        let workerActive = emailQueueModule.isEmailWorkerRunning();
+        if (!workerActive && typeof queue.getWorkersCount === 'function') {
+            try {
+                const workersCount = await queue.getWorkersCount();
+                workerActive = workersCount > 0;
+            } catch {
+                workerActive = false;
+            }
+        }
+
+        if (!workerActive) {
+            logger.warn('[EmailQueue] No active email worker detected; falling back to direct dispatch.');
+            return dispatchEmail({ to, subject, html, idempotencyKey });
+        }
+
         try {
             // Using BullMQ jobId for guaranteed at-most-once delivery / deduplication
-            const jobId = sanitizeJobId(idempotencyKey);
+            const jobId = emailQueueModule.sanitizeJobId(idempotencyKey);
             const job = await queue.add('sendEmail', { to, subject, html, idempotencyKey }, { jobId });
             logger.info(`[EmailQueue] Enqueued email job ${job.id} for ${to} (idempotency: ${idempotencyKey})`);
             return { jobId: job.id, status: 'enqueued', idempotencyKey };
@@ -338,9 +353,31 @@ const _clearIdempotencyCacheForTesting = () => {
     testEmailQueue = [];
 };
 
+const processEmailJob = async (job) => {
+    logger.info(`[Worker] Processing email job ${job.id} (${job.name}) for ${job.data?.to}`);
+    if (job.data?.workflow && job.data?.action) {
+        return await sendApprovalConfirmedEmail(
+            job.data.to,
+            job.data.user,
+            job.data.workflow,
+            job.data.action
+        );
+    }
+    if (job.data?.workflow && job.data?.level) {
+        return await sendApprovalRequestEmail(
+            job.data.to,
+            job.data.user,
+            job.data.workflow,
+            job.data.level
+        );
+    }
+    return await dispatchEmail(job.data);
+};
+
 module.exports = {
     sendEmail,
     dispatchEmail,
+    processEmailJob,
     redactTokens,
     generateIdempotencyKey,
     generateApprovalToken,

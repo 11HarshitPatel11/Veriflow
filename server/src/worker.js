@@ -8,9 +8,7 @@ const { initHealthScoreJob, closeHealthScoreJob } = require(healthScoreModulePat
 const digestModulePath = '../dist/modules/notification/digest.service';
 const { initDigestJob, closeDigestJob } = require(digestModulePath);
 const {
-    dispatchEmail,
-    sendApprovalRequestEmail,
-    sendApprovalConfirmedEmail,
+    processEmailJob,
 } = require('./services/email.service');
 
 logger.info('[Worker] Initializing Veriflow background worker process...');
@@ -19,26 +17,7 @@ connectDB().then(async () => {
     logger.info('[Worker] MongoDB connection established');
 
     // 1. Email queue worker
-    const emailWorker = createEmailWorker(async (job) => {
-        logger.info(`[Worker] Processing email job ${job.id} (${job.name}) for ${job.data.to}`);
-        if (job.data.workflow && job.data.action) {
-            return await sendApprovalConfirmedEmail(
-                job.data.to,
-                job.data.user,
-                job.data.workflow,
-                job.data.action
-            );
-        }
-        if (job.data.workflow && job.data.level) {
-            return await sendApprovalRequestEmail(
-                job.data.to,
-                job.data.user,
-                job.data.workflow,
-                job.data.level
-            );
-        }
-        return await dispatchEmail(job.data);
-    });
+    const emailWorker = createEmailWorker(processEmailJob);
 
     if (emailWorker) {
         logger.info('[Worker] BullMQ email worker listening for jobs');
