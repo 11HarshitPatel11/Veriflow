@@ -10,6 +10,14 @@ const generateToken = () => {
     return crypto.randomBytes(32).toString('hex');
 };
 
+const buildInviteUrl = (rawToken) => {
+    const baseUrl = (process.env.FRONTEND_URL || 'http://localhost:5173')
+        .split(',')[0]
+        .trim()
+        .replace(/\/+$/, '');
+    return `${baseUrl}/join?token=${rawToken}`;
+};
+
 const createInvite = async ({ orgId, email, role, department, invitedBy }) => {
     // Check if user is already a member
     const userExists = await User.findOne({ email });
@@ -66,6 +74,7 @@ const createInvite = async ({ orgId, email, role, department, invitedBy }) => {
 
     const inviteObj = invite.toObject();
     inviteObj.rawToken = rawToken;
+    inviteObj.inviteUrl = buildInviteUrl(rawToken);
     return inviteObj;
 };
 
@@ -150,10 +159,10 @@ const resendInvite = async ({ inviteId, adminId }) => {
         throw new Error('Only pending invites can be resent');
     }
 
-    if (new Date() > invite.expiresAt) {
-        // Renew token if expired
-        invite.expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    }
+    const rawToken = generateToken();
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    invite.token = tokenHash;
+    invite.expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
     await invite.save();
 
@@ -165,7 +174,7 @@ const resendInvite = async ({ inviteId, adminId }) => {
             orgName: org.name,
             adminName: inviter.name,
             role: invite.role,
-            token: invite.token
+            token: rawToken
         });
     } catch (emailErr) {
         logger.warn(`Failed to resend invite email: ${emailErr.message}`);
@@ -180,7 +189,10 @@ const resendInvite = async ({ inviteId, adminId }) => {
         details: { email: invite.email }
     });
 
-    return invite;
+    const inviteObj = invite.toObject();
+    inviteObj.rawToken = rawToken;
+    inviteObj.inviteUrl = buildInviteUrl(rawToken);
+    return inviteObj;
 };
 
 module.exports = {
