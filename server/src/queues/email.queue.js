@@ -6,6 +6,21 @@ let emailWorker = null;
 
 const QUEUE_NAME = 'veriflow-emails';
 
+/**
+ * BullMQ rejects custom jobIds containing ':'. Replace colons with '-'.
+ */
+const sanitizeJobId = (jobId) => (typeof jobId === 'string' ? jobId.replace(/:/g, '-') : jobId);
+
+const enqueueEmailJob = async (name, data, opts = {}, queueOverride = null) => {
+    const queue = queueOverride || getEmailQueue();
+    if (!queue) return null;
+    const nextOpts = { ...opts };
+    if (nextOpts.jobId) {
+        nextOpts.jobId = sanitizeJobId(nextOpts.jobId);
+    }
+    return queue.add(name, data, nextOpts);
+};
+
 const getRedisConnectionOptions = () => {
     if (process.env.NODE_ENV === 'test' && !process.env.TEST_REDIS) {
         return null;
@@ -138,6 +153,8 @@ const closeQueue = async () => {
 
 module.exports = {
     QUEUE_NAME,
+    sanitizeJobId,
+    enqueueEmailJob,
     getEmailQueue,
     createEmailWorker,
     redactFailedJobData,

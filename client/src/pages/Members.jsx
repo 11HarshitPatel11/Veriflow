@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import api from '../services/api';
 import useActiveOrg from '../hooks/useActiveOrg';
 import { toast } from 'react-hot-toast';
-import { Mail, RefreshCw, XCircle, CheckCircle, Clock, AlertCircle } from 'lucide-react';
+import { Mail, RefreshCw, XCircle, CheckCircle, Clock, AlertCircle, Copy, Check } from 'lucide-react';
 import {
     Button,
     Card,
@@ -58,6 +58,8 @@ const Members = () => {
     const [inviting, setInviting] = useState(false);
     const [inviteToRevoke, setInviteToRevoke] = useState(null);
     const [revoking, setRevoking] = useState(false);
+    const [lastInviteUrl, setLastInviteUrl] = useState('');
+    const [copied, setCopied] = useState(false);
 
     const emailInputRef = useRef(null);
     const errorBannerRef = useRef(null);
@@ -82,6 +84,8 @@ const Members = () => {
     }, [orgId]);
 
     useEffect(() => {
+        setLastInviteUrl('');
+        setCopied(false);
         fetchInvites();
     }, [fetchInvites]);
 
@@ -103,10 +107,14 @@ const Members = () => {
 
         setInviting(true);
         try {
-            await api.post(`/orgs/${orgId}/invite`, {
+            const { data } = await api.post(`/orgs/${orgId}/invite`, {
                 email: trimmed,
                 role: inviteRole,
             });
+            if (data?.data?.inviteUrl) {
+                setLastInviteUrl(data.data.inviteUrl);
+                setCopied(false);
+            }
             toast.success('Invitation sent successfully');
             setInviteEmail('');
             setEmailError('');
@@ -125,11 +133,27 @@ const Members = () => {
 
     const handleResend = async (id) => {
         try {
-            await api.post(`/invites/${id}/resend`);
+            const { data } = await api.post(`/invites/${id}/resend`);
+            if (data?.data?.inviteUrl) {
+                setLastInviteUrl(data.data.inviteUrl);
+                setCopied(false);
+            }
             toast.success('Invitation resent successfully');
             fetchInvites();
         } catch (error) {
             toast.error(error.response?.data?.message || 'Failed to resend invite');
+        }
+    };
+
+    const handleCopyInviteUrl = async () => {
+        if (!lastInviteUrl) return;
+        try {
+            await navigator.clipboard?.writeText(lastInviteUrl);
+            setCopied(true);
+            toast.success('Invite link copied');
+            setTimeout(() => setCopied(false), 2000);
+        } catch {
+            toast.error('Failed to copy link');
         }
     };
 
@@ -210,6 +234,13 @@ const Members = () => {
                             Send invitation
                         </Button>
                     </form>
+
+                    {/* One-time Email link panel */}
+                    <InviteLinkPanel
+                        inviteUrl={lastInviteUrl}
+                        copied={copied}
+                        onCopy={handleCopyInviteUrl}
+                    />
                 </Card>
 
                 {/* Invites Table */}
@@ -327,5 +358,48 @@ const Members = () => {
         </div>
     );
 };
+
+export const InviteLinkPanel = ({ inviteUrl, copied = false, onCopy }) => (
+    <div className="pt-3 border-t border-line space-y-2" data-testid="invite-link-panel">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+            Email link
+        </p>
+        {inviteUrl ? (
+            <>
+                <div className="flex items-center gap-2">
+                    <input
+                        type="text"
+                        readOnly
+                        aria-label="Invite link"
+                        value={inviteUrl}
+                        onClick={(e) => e.currentTarget.select()}
+                        className="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-mono rounded-input bg-hover border border-line text-ink focus:outline-none focus:ring-2 focus:ring-blue"
+                    />
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={onCopy}
+                        aria-label="Copy invite link"
+                    >
+                        {copied ? (
+                            <Check className="w-3.5 h-3.5 text-teal-text" aria-hidden="true" />
+                        ) : (
+                            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span>{copied ? 'Copied' : 'Copy'}</span>
+                    </Button>
+                </div>
+                <p className="text-[11px] text-muted">
+                    Link is shown once. Resend to get a new link.
+                </p>
+            </>
+        ) : (
+            <p className="text-xs text-muted">
+                Send an invite first to get a link.
+            </p>
+        )}
+    </div>
+);
 
 export default Members;

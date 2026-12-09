@@ -4,7 +4,7 @@ const { Resend } = require('resend');
 const logger = require('../utils/logger');
 const templates = require('./emailTemplates');
 const WorkflowToken = require('../modules/workflow/workflowToken.model');
-const { getEmailQueue } = require('../queues/email.queue');
+const { getEmailQueue, sanitizeJobId } = require('../queues/email.queue');
 
 let resendClient = null;
 
@@ -163,7 +163,8 @@ const sendEmail = async (to, subject, html, options = {}) => {
     if (queue) {
         try {
             // Using BullMQ jobId for guaranteed at-most-once delivery / deduplication
-            const job = await queue.add('sendEmail', { to, subject, html, idempotencyKey }, { jobId: idempotencyKey });
+            const jobId = sanitizeJobId(idempotencyKey);
+            const job = await queue.add('sendEmail', { to, subject, html, idempotencyKey }, { jobId });
             logger.info(`[EmailQueue] Enqueued email job ${job.id} for ${to} (idempotency: ${idempotencyKey})`);
             return { jobId: job.id, status: 'enqueued', idempotencyKey };
         } catch (err) {
