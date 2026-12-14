@@ -58,6 +58,15 @@ const generateIdempotencyKey = (to, subject, html, customKey) => {
     return `email:${to}:${hash}`;
 };
 
+const formatFromAddress = (rawFrom = process.env.EMAIL_FROM) => {
+    const trimmed = typeof rawFrom === 'string' ? rawFrom.trim() : '';
+    const value = trimmed || 'noreply@veriflow.com';
+    if (value.includes('<') && value.includes('>')) {
+        return value;
+    }
+    return `Veriflow <${value}>`;
+};
+
 /**
  * Direct email dispatcher executing the configured driver
  */
@@ -73,7 +82,9 @@ const dispatchEmail = async ({ to, subject, html, idempotencyKey }) => {
     }
 
     const driver = getDriver();
-    const fromEmail = process.env.EMAIL_FROM || 'noreply@veriflow.com';
+    const formattedFrom = formatFromAddress();
+    const angleMatch = formattedFrom.match(/<([^>]+)>/);
+    const bareFromEmail = angleMatch ? angleMatch[1].trim() : formattedFrom;
 
     try {
         if (driver === 'resend') {
@@ -83,7 +94,7 @@ const dispatchEmail = async ({ to, subject, html, idempotencyKey }) => {
                 return dispatchEmailViaLog({ to, subject, html });
             }
             const data = await client.emails.send({
-                from: `Veriflow <${fromEmail}>`,
+                from: formattedFrom,
                 to: [to],
                 subject: subject,
                 html: html
@@ -101,7 +112,7 @@ const dispatchEmail = async ({ to, subject, html, idempotencyKey }) => {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    From: { Email: fromEmail, Name: 'Veriflow' },
+                    From: { Email: bareFromEmail, Name: 'Veriflow' },
                     To: [{ Email: to }],
                     Subject: subject,
                     HTML: html
@@ -377,6 +388,7 @@ const processEmailJob = async (job) => {
 module.exports = {
     sendEmail,
     dispatchEmail,
+    formatFromAddress,
     processEmailJob,
     redactTokens,
     generateIdempotencyKey,
