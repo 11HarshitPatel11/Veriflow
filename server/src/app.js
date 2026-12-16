@@ -1,6 +1,7 @@
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const express = require('express');
+const compression = require('compression');
 const cookieParser = require('cookie-parser');
 const cors = require('cors');
 const morgan = require('morgan');
@@ -57,8 +58,9 @@ app.use((req, res, next) => {
     next();
 });
 
-// 1. Helmet
+// 1. Helmet & Gzip Compression
 app.use(helmet());
+app.use(compression());
 
 // 2. CORS
 app.use(cors({
