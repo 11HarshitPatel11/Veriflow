@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import api from '../services/api';
 import useActiveOrg from '../hooks/useActiveOrg';
+import useAuthStore from '../store/authStore';
 import { toast } from 'react-hot-toast';
-import { Mail, RefreshCw, XCircle, CheckCircle, Clock, AlertCircle, Copy, Check } from 'lucide-react';
+import { Mail, RefreshCw, XCircle, CheckCircle, Clock, AlertCircle, Copy, Check, UserMinus } from 'lucide-react';
 import {
     Button,
     Card,
@@ -47,10 +48,16 @@ function getStatusPillProps(status) {
 }
 
 const Members = () => {
-    const { orgId } = useActiveOrg();
+    const { orgId, isAdmin } = useActiveOrg();
+    const currentUserId = useAuthStore((s) => s.user?._id);
     const [invites, setInvites] = useState([]);
     const [loading, setLoading] = useState(true);
     const [fetchError, setFetchError] = useState('');
+    const [members, setMembers] = useState([]);
+    const [membersLoading, setMembersLoading] = useState(true);
+    const [membersError, setMembersError] = useState('');
+    const [memberToRemove, setMemberToRemove] = useState(null);
+    const [removingMember, setRemovingMember] = useState(false);
     const [inviteEmail, setInviteEmail] = useState('');
     const [inviteRole, setInviteRole] = useState('EMPLOYEE');
     const [emailError, setEmailError] = useState('');
@@ -83,11 +90,30 @@ const Members = () => {
         }
     }, [orgId]);
 
+    const fetchMembers = useCallback(async () => {
+        if (!orgId) {
+            setMembersLoading(false);
+            return;
+        }
+        setMembersLoading(true);
+        setMembersError('');
+        try {
+            const { data } = await api.get(`/orgs/${orgId}/members`);
+            setMembers(data.data || []);
+        } catch (err) {
+            const msg = err.response?.data?.message || 'Failed to load members';
+            setMembersError(msg);
+        } finally {
+            setMembersLoading(false);
+        }
+    }, [orgId]);
+
     useEffect(() => {
         setLastInviteUrl('');
         setCopied(false);
         fetchInvites();
-    }, [fetchInvites]);
+        fetchMembers();
+    }, [fetchInvites, fetchMembers]);
 
     useEffect(() => {
         if (serverError && errorBannerRef.current) {
@@ -169,6 +195,25 @@ const Members = () => {
             toast.error(error.response?.data?.message || 'Failed to revoke invite');
         } finally {
             setRevoking(false);
+        }
+    };
+
+    const confirmRemoveMember = async () => {
+        if (!memberToRemove || !orgId) return;
+        setRemovingMember(true);
+        try {
+            await api.delete(`/orgs/${orgId}/members/${memberToRemove._id}`);
+            toast.success(`${memberToRemove.name} removed from workspace`);
+            setMemberToRemove(null);
+            fetchMembers();
+        } catch (error) {
+            toast.error(
+                error.response?.data?.error?.message ||
+                error.response?.data?.message ||
+                'Failed to remove member'
+            );
+        } finally {
+            setRemovingMember(false);
         }
     };
 
@@ -335,6 +380,54 @@ const Members = () => {
                 </Card>
             </div>
 
+            {/* Active Members Table */}
+            <Card className="space-y-4">
+                <PanelHeader
+                    title="Active members"
+                    meta={`${members.length} ${members.length === 1 ? 'member' : 'members'}`}
+                />
+                {membersLoading ? (
+                    <div className="space-y-3">
+                        <Skeleton variant="row" />
+                        <Skeleton variant="row" />
+                    </div>
+                ) : membersError ? (
+                    <ErrorState
+                        title="Could not load members"
+                        message={membersError}
+                        onRetry={fetchMembers}
+                    />
+                ) : (
+                    <ActiveMembersTable
+                        members={members}
+                        isAdmin={isAdmin}
+                        currentUserId={currentUserId}
+                        onRemoveClick={setMemberToRemove}
+                    />
+                )}
+            </Card>
+
+            <Modal
+                isOpen={Boolean(memberToRemove)}
+                onClose={() => setMemberToRemove(null)}
+                title="Remove member?"
+                description={`Remove ${memberToRemove?.name} (${memberToRemove?.email}) from this workspace?`}
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setMemberToRemove(null)}>
+                            Cancel
+                        </Button>
+                        <Button variant="danger" loading={removingMember} onClick={confirmRemoveMember}>
+                            Remove member
+                        </Button>
+                    </>
+                }
+            >
+                <p className="text-sm text-muted">
+                    They will lose access immediately and any open tasks assigned to them in this workspace will be unassigned.
+                </p>
+            </Modal>
+
             <Modal
                 isOpen={Boolean(inviteToRevoke)}
                 onClose={() => setInviteToRevoke(null)}
@@ -355,6 +448,70 @@ const Members = () => {
                     You can always send a fresh invitation later if they still need access.
                 </p>
             </Modal>
+        </div>
+    );
+};
+
+export const ActiveMembersTable = ({ members = [], isAdmin = false, currentUserId = null, onRemoveClick }) => {
+    if (members.length === 0) {
+        return (
+            <EmptyState
+                variant="results"
+                title="No active members"
+                description="Workspace members will appear here once they join."
+            />
+        );
+    }
+
+    return (
+        <div className="overflow-x-auto -mx-2 px-2">
+            <table className="w-full text-left border-collapse min-w-[520px]">
+                <thead>
+                    <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted font-semibold">
+                        <th scope="col" className="py-2.5 pr-4">Name</th>
+                        <th scope="col" className="py-2.5 px-3">Email</th>
+                        <th scope="col" className="py-2.5 px-3">Role</th>
+                        {isAdmin && (
+                            <th scope="col" className="py-2.5 pl-3 text-right">Actions</th>
+                        )}
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-line text-sm">
+                    {members.map((member) => {
+                        const isSelf = currentUserId && member._id?.toString() === currentUserId.toString();
+                        return (
+                            <tr key={member._id} className="hover:bg-hover/50 transition-colors">
+                                <td className="py-3 pr-4 font-medium text-ink">
+                                    {member.name}
+                                    {isSelf && <span className="ml-2 text-xs text-muted">(You)</span>}
+                                </td>
+                                <td className="py-3 px-3 text-muted">{member.email}</td>
+                                <td className="py-3 px-3">
+                                    <Pill variant="neutral">{member.role}</Pill>
+                                </td>
+                                {isAdmin && (
+                                    <td className="py-3 pl-3 text-right whitespace-nowrap">
+                                        {!isSelf ? (
+                                            <Button
+                                                type="button"
+                                                variant="danger"
+                                                size="sm"
+                                                onClick={() => onRemoveClick?.(member)}
+                                                aria-label={`Remove ${member.name}`}
+                                            >
+                                                <UserMinus className="w-3.5 h-3.5" aria-hidden="true" />
+                                                <span>Remove</span>
+                                            </Button>
+                                        ) : (
+                                            <span className="text-xs text-muted">—</span>
+                                        )}
+                                    </td>
+                                )}
+                            </tr>
+                        );
+                    })}
+                </tbody>
+            </table>
         </div>
     );
 };

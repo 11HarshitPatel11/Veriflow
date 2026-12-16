@@ -12,7 +12,11 @@ vi.mock('../services/api', () => ({
 }));
 
 vi.mock('../hooks/useActiveOrg', () => ({
-    default: () => ({ orgId: 'org-1' }),
+    default: () => ({ orgId: 'org-1', isAdmin: true }),
+}));
+
+vi.mock('../store/authStore', () => ({
+    default: (selector) => selector({ user: { _id: 'u-admin' } }),
 }));
 
 describe('Members one-time invite link panel', () => {

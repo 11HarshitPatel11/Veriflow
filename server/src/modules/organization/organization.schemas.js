@@ -17,7 +17,15 @@ const leaveOrgParamSchema = z.object({
     })
 });
 
+const removeMemberParamSchema = z.object({
+    params: z.object({
+        orgId: objectIdSchema,
+        userId: objectIdSchema
+    })
+});
+
 module.exports = {
     createOrgSchema,
-    leaveOrgParamSchema
+    leaveOrgParamSchema,
+    removeMemberParamSchema
 };

@@ -97,6 +97,56 @@ const getMyOrganizations = async (req, res, next) => {
     }
 };
 
+const removeUserFromOrgCleanup = async ({ userId, orgId }) => {
+    await User.findByIdAndUpdate(userId, {
+        $pull: { organizations: { orgId } }
+    });
+
+    // Unassign any open non-archived TaskFlow tasks held by the departing/removed member in this org
+    try {
+        const { Task } = require(path.join(__dirname, '../../../dist/modules/task/task.model'));
+        await Task.updateMany(
+            {
+                orgId,
+                assigneeId: userId,
+                archivedAt: null,
+                status: { $nin: ['done', 'canceled'] }
+            },
+            { $set: { assigneeId: null } }
+        );
+    } catch (taskErr) {
+        logger.warn(`Failed to unassign tasks on org removal: ${taskErr.message}`);
+    }
+
+    // Evict any active socket connections for this user from the org and project rooms
+    try {
+        const { getIo, evictUserFromOrg } = require('../../socket');
+        if (typeof evictUserFromOrg === 'function') {
+            await evictUserFromOrg(userId.toString(), orgId.toString());
+        }
+        const io = getIo();
+        if (io) {
+            const userRoom = io.sockets.adapter?.rooms?.get(`user_${userId.toString()}`);
+            if (userRoom) {
+                for (const socketId of userRoom) {
+                    const s = io.sockets.sockets.get(socketId);
+                    if (s) {
+                        s.leave(`org_${orgId}`);
+                        if (Array.isArray(s.user?.organizations)) {
+                            s.user.organizations = s.user.organizations.filter(o => {
+                                const id = o.orgId?._id ? o.orgId._id.toString() : o.orgId?.toString();
+                                return id !== orgId.toString();
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    } catch (socketErr) {
+        // Socket may not be initialized in all environments/tests
+    }
+};
+
 const leaveOrganization = async (req, res, next) => {
     try {
         const { orgId } = req.params;
@@ -128,53 +178,7 @@ const leaveOrganization = async (req, res, next) => {
             }
         }
 
-        await User.findByIdAndUpdate(user._id, {
-            $pull: { organizations: { orgId } }
-        });
-
-        // Unassign any open non-archived TaskFlow tasks held by the departing member in this org
-        try {
-            const { Task } = require(path.join(__dirname, '../../../dist/modules/task/task.model'));
-            await Task.updateMany(
-                {
-                    orgId,
-                    assigneeId: user._id,
-                    archivedAt: null,
-                    status: { $nin: ['done', 'canceled'] }
-                },
-                { $set: { assigneeId: null } }
-            );
-        } catch (taskErr) {
-            logger.warn(`Failed to unassign tasks on org leave: ${taskErr.message}`);
-        }
-
-        // Evict any active socket connections for this user from the org and project rooms
-        try {
-            const { getIo, evictUserFromOrg } = require('../../socket');
-            if (typeof evictUserFromOrg === 'function') {
-                await evictUserFromOrg(user._id.toString(), orgId.toString());
-            }
-            const io = getIo();
-            if (io) {
-                const userRoom = io.sockets.adapter?.rooms?.get(`user_${user._id.toString()}`);
-                if (userRoom) {
-                    for (const socketId of userRoom) {
-                        const s = io.sockets.sockets.get(socketId);
-                        if (s) {
-                            s.leave(`org_${orgId}`);
-                            if (Array.isArray(s.user?.organizations)) {
-                                s.user.organizations = s.user.organizations.filter(o => {
-                                    const id = o.orgId?._id ? o.orgId._id.toString() : o.orgId?.toString();
-                                    return id !== orgId.toString();
-                                });
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (socketErr) {
-            // Socket may not be initialized in all environments/tests
-        }
+        await removeUserFromOrgCleanup({ userId: user._id, orgId });
 
         await logSecurityEvent({
             action: 'MEMBER_LEFT',
@@ -195,8 +199,100 @@ const leaveOrganization = async (req, res, next) => {
     }
 };
 
+const listOrgMembers = async (req, res, next) => {
+    try {
+        const orgId = req.orgId;
+        const users = await User.find({ 'organizations.orgId': orgId })
+            .select('name email organizations')
+            .sort({ name: 1 })
+            .lean();
+
+        const members = users.map((u) => {
+            const membership = (u.organizations || []).find(
+                (o) => o.orgId && o.orgId.toString() === orgId.toString()
+            );
+            return {
+                _id: u._id,
+                name: u.name,
+                email: u.email,
+                role: membership ? membership.role : 'EMPLOYEE'
+            };
+        });
+
+        res.status(200).json({
+            success: true,
+            data: members
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const removeMember = async (req, res, next) => {
+    try {
+        const { orgId, userId } = req.params;
+
+        if (req.user._id.toString() === userId.toString()) {
+            return next(new AppError('You cannot remove yourself from the organization', 400, 'CANNOT_REMOVE_SELF'));
+        }
+
+        const targetUser = await User.findById(userId);
+        if (!targetUser) {
+            return next(new AppError('Member not found in this organization', 404, 'NOT_FOUND'));
+        }
+
+        const membership = (targetUser.organizations || []).find(
+            (o) => o.orgId && o.orgId.toString() === orgId.toString()
+        );
+        if (!membership) {
+            return next(new AppError('Member not found in this organization', 404, 'NOT_FOUND'));
+        }
+
+        if (membership.role === 'ADMIN') {
+            const otherAdmins = await User.countDocuments({
+                _id: { $ne: targetUser._id },
+                organizations: {
+                    $elemMatch: {
+                        orgId,
+                        role: 'ADMIN'
+                    }
+                }
+            });
+
+            if (otherAdmins === 0) {
+                return next(new AppError('Cannot remove the last administrator of the organization', 400, 'CANNOT_REMOVE_LAST_ADMIN'));
+            }
+        }
+
+        await removeUserFromOrgCleanup({ userId: targetUser._id, orgId });
+
+        await logSecurityEvent({
+            action: 'MEMBER_REMOVED',
+            entityType: 'USER',
+            orgId,
+            actorId: req.user._id,
+            entityId: targetUser._id,
+            details: {
+                targetUserId: targetUser._id.toString(),
+                email: targetUser.email,
+                role: membership.role
+            },
+            req
+        });
+
+        res.status(200).json({
+            success: true,
+            message: 'Member removed from organization'
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
     createOrganization,
     getMyOrganizations,
-    leaveOrganization
+    leaveOrganization,
+    listOrgMembers,
+    removeMember
 };
