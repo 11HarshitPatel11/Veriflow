@@ -178,6 +178,7 @@ app.use('/api/roles', roleRoutes);
 app.use('/api/communication', communicationRoutes);
 app.use('/api/calendar', calendarRoutes);
 app.use('/api/organizations', organizationRoutes);
+app.use('/api/orgs/:orgId/members', organizationRoutes.orgMembersRouter);
 app.use('/api/invites', inviteRoutes);
 app.use('/api/orgs/:orgId/invites', inviteRoutes);
 app.use('/api/orgs/:orgId/invite', inviteRoutes);

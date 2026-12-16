@@ -3,14 +3,17 @@ const path = require('path');
 const {
     createOrganization,
     getMyOrganizations,
-    leaveOrganization
+    leaveOrganization,
+    listOrgMembers,
+    removeMember
 } = require('./organization.controller');
 const { protect, restrictTo, requireVerifiedEmail } = require('../../middlewares/auth.middleware');
 const { tenantGuard } = require('../../middlewares/tenant.middleware');
 const validate = require('../../middlewares/validate.middleware');
 const {
     createOrgSchema,
-    leaveOrgParamSchema
+    leaveOrgParamSchema,
+    removeMemberParamSchema
 } = require('./organization.schemas');
 const {
     updateCapacitySchema,
@@ -31,4 +34,22 @@ router.patch(
     updateMemberCapacityController
 );
 
+const orgMembersRouter = express.Router({ mergeParams: true });
+orgMembersRouter.get(
+    '/',
+    protect,
+    tenantGuard,
+    validate(leaveOrgParamSchema),
+    listOrgMembers
+);
+orgMembersRouter.delete(
+    '/:userId',
+    protect,
+    tenantGuard,
+    restrictTo('ADMIN'),
+    validate(removeMemberParamSchema),
+    removeMember
+);
+
+router.orgMembersRouter = orgMembersRouter;
 module.exports = router;
