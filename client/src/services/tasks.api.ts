@@ -503,6 +503,7 @@ export function useProjectsQuery(status?: 'active' | 'archived') {
     return useQuery({
         queryKey: taskKeys.projects(),
         queryFn: () => listProjects(status),
+        staleTime: 30_000,
     });
 }
 
@@ -552,6 +553,7 @@ export function useTasksQuery(projectId?: string, filters: TaskFilters = {}) {
         queryKey: taskKeys.tasks(projectId || '', filters),
         queryFn: () => listTasks(projectId!, filters),
         enabled: Boolean(projectId),
+        staleTime: 30_000,
     });
 }
 
@@ -559,6 +561,7 @@ export function useOrgTasksQuery(filters: TaskFilters = {}) {
     return useQuery({
         queryKey: ['org-tasks', filters],
         queryFn: () => listOrgTasks(filters),
+        staleTime: 30_000,
     });
 }
 
@@ -708,18 +711,21 @@ export function useRemoveTaskGateMutation(projectId: string) {
     });
 }
 
-export function useBlockerGraphQuery(projectId?: string) {
+export function useBlockerGraphQuery(projectId?: string, options?: { enabled?: boolean }) {
     return useQuery({
         queryKey: taskKeys.blockerGraph(projectId || ''),
         queryFn: () => getBlockerGraph(projectId!),
-        enabled: Boolean(projectId),
+        enabled: Boolean(projectId) && (options?.enabled ?? true),
+        staleTime: 30_000,
     });
 }
 
-export function useWorkloadQuery(weekStart?: string) {
+export function useWorkloadQuery(weekStart?: string, options?: { enabled?: boolean }) {
     return useQuery({
         queryKey: taskKeys.workload(),
         queryFn: () => getWorkload(weekStart),
+        enabled: options?.enabled ?? true,
+        staleTime: 5 * 60_000,
     });
 }
 

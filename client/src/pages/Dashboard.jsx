@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
@@ -34,7 +34,6 @@ import { BlockerRadarPanel } from '../components/taskflow/BlockerRadarPanel';
 import {
     useOrgTasksQuery,
     useProjectsQuery,
-    useTasksQuery,
     useWorkloadQuery,
 } from '../services/tasks.api';
 
@@ -62,12 +61,24 @@ export const Dashboard = () => {
     const [inviteError, setInviteError] = useState('');
     const [inviteForm, setInviteForm] = useState({ email: '', role: 'EMPLOYEE' });
 
+    const [afterFirstPaint, setAfterFirstPaint] = useState(false);
+
+    useEffect(() => {
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            const rafId = window.requestAnimationFrame(() => setAfterFirstPaint(true));
+            return () => window.cancelAnimationFrame(rafId);
+        }
+        setAfterFirstPaint(true);
+        return undefined;
+    }, []);
+
     const { data: workflows, isLoading, isError, refetch } = useQuery({
         queryKey: ['workflows', orgId],
         queryFn: async () => {
             const { data } = await api.get('/workflows');
             return data;
         },
+        staleTime: 30_000,
     });
 
     const { data: projects = [] } = useProjectsQuery('active');
@@ -76,21 +87,29 @@ export const Dashboard = () => {
         return [...projects].sort((a, b) => (b.taskCounter || 0) - (a.taskCounter || 0))[0];
     }, [projects]);
 
-    const { data: activeProjectTasks } = useTasksQuery(mostActiveProject?._id, {});
-    const { data: decisionTasksData } = useTasksQuery(mostActiveProject?._id, {
-        isDecision: 'true',
-        limit: 3,
-    });
-    const { data: workloadData, isLoading: workloadLoading } = useWorkloadQuery();
-    const { data: gatedTasksData } = useOrgTasksQuery({ isGated: 'true', limit: 100 });
     const { data: orgTasksData } = useOrgTasksQuery({ limit: 100 });
+    const { data: workloadData, isLoading: workloadLoading } = useWorkloadQuery(undefined, {
+        enabled: afterFirstPaint,
+    });
     const { data: orgUsers = [] } = useQuery({
-        queryKey: ['org-users'],
+        queryKey: ['org-users', orgId],
         queryFn: async () => {
             const { data } = await api.get('/auth/users');
             return data.users || data.data?.users || [];
         },
+        enabled: Boolean(orgId) && afterFirstPaint,
+        staleTime: 5 * 60_000,
     });
+
+    const activeProjectTasks = useMemo(() => {
+        if (!mostActiveProject || !orgTasksData?.tasks) return [];
+        const pid = String(mostActiveProject._id);
+        return orgTasksData.tasks.filter((t) => String(t.projectId) === pid);
+    }, [mostActiveProject, orgTasksData]);
+
+    const decisionTasks = useMemo(() => {
+        return activeProjectTasks.filter((t) => t.isDecision).slice(0, 3);
+    }, [activeProjectTasks]);
 
     const metrics = useMemo(
         () => computeOverviewMetrics(workflows, user, userRole, range),
@@ -98,13 +117,13 @@ export const Dashboard = () => {
     );
 
     const gatedWorkflowIds = useMemo(() => {
-        const list = gatedTasksData?.tasks || [];
+        const list = orgTasksData?.tasks || [];
         return new Set(
             list
                 .filter((t) => t.gate?.workflowId && !t.gate?.resolvedAt)
                 .map((t) => String(t.gate.workflowId))
         );
-    }, [gatedTasksData]);
+    }, [orgTasksData]);
 
     const healthSummary = useMemo(
         () => computeTaskHealthSummary(orgTasksData?.tasks || []),
@@ -509,9 +528,10 @@ export const Dashboard = () => {
                         projectId={mostActiveProject._id}
                         projectKey={mostActiveProject.key}
                         projectName={mostActiveProject.name}
-                        tasks={activeProjectTasks?.tasks || []}
+                        tasks={activeProjectTasks}
                         orgUsers={orgUsers}
                         compact
+                        enabled={afterFirstPaint}
                         onSelectTask={(node) =>
                             navigate(
                                 `/projects/${mostActiveProject._id}?task=${mostActiveProject.key}-${node.number}`
@@ -602,7 +622,7 @@ export const Dashboard = () => {
                             title="Decision log"
                             meta={mostActiveProject ? mostActiveProject.key : 'Pinned tasks'}
                         />
-                        {!(decisionTasksData?.tasks?.length > 0) ? (
+                        {!(decisionTasks.length > 0) ? (
                             <EmptyState
                                 variant="results"
                                 title="No pinned decisions"
@@ -610,7 +630,7 @@ export const Dashboard = () => {
                             />
                         ) : (
                             <div>
-                                {decisionTasksData.tasks.slice(0, 3).map((dec, idx) => (
+                                {decisionTasks.map((dec, idx) => (
                                     <Link
                                         key={dec._id}
                                         to={`/projects/${dec.projectId}?task=${mostActiveProject?.key || 'TF'}-${dec.number}`}

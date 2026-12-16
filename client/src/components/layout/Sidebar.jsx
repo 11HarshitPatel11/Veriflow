@@ -27,26 +27,33 @@ import { VeriflowLogo } from '../illustrations/VeriflowLogo';
 import { ProjectTile } from '../illustrations/ProjectTiles';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
 
+let lastCommBootstrapKey = null;
+
 export const Sidebar = () => {
     const location = useLocation();
     const { logout, token } = useAuthStore();
-    const { hasRole } = useActiveOrg();
+    const { hasRole, orgId } = useActiveOrg();
     const { addMessage, unreadCounts, fetchChannels, fetchConversations } = useCommunicationStore();
     const { data: realProjects = [] } = useProjectsQuery('active');
     const { data: notifications = [] } = useQuery({
-        queryKey: ['notifications'],
+        queryKey: ['notifications', orgId],
         queryFn: async () => {
             const { data } = await api.get('/notifications');
-            return data.notifications || [];
+            return Array.isArray(data) ? data : data?.notifications || [];
         },
-        enabled: Boolean(token),
+        enabled: Boolean(token && orgId),
+        staleTime: 30_000,
     });
 
     useEffect(() => {
         if (token) {
             const socket = initSocket(token);
-            fetchChannels();
-            fetchConversations();
+            const bootstrapKey = `${token}:${orgId || ''}`;
+            if (lastCommBootstrapKey !== bootstrapKey) {
+                lastCommBootstrapKey = bootstrapKey;
+                fetchChannels();
+                fetchConversations();
+            }
 
             const handleMsg = (msg) => addMessage(msg);
             socket.on('new_channel_message', handleMsg);
@@ -56,7 +63,7 @@ export const Sidebar = () => {
                 socket.off('new_direct_message', handleMsg);
             };
         }
-    }, [token, fetchChannels, fetchConversations, addMessage]);
+    }, [token, orgId, fetchChannels, fetchConversations, addMessage]);
 
     const totalUnread = Object.values(unreadCounts || {}).reduce((a, b) => a + b, 0);
     const unreadTaskNotifs = (notifications || []).filter(

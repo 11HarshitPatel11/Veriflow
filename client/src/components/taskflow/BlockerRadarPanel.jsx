@@ -37,9 +37,10 @@ export function BlockerRadarPanel({
     orgUsers = [],
     onSelectTask,
     compact = false,
+    enabled = true,
 }) {
     const navigate = useNavigate();
-    const { data: graph, isLoading } = useBlockerGraphQuery(projectId);
+    const { data: graph, isLoading } = useBlockerGraphQuery(projectId, { enabled });
     const [hoveredId, setHoveredId] = useState(null);
 
     const tasksById = useMemo(

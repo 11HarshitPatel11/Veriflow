@@ -10,9 +10,11 @@ let socket;
 export const initSocket = (token) => {
     const authToken = token || getInMemoryToken();
     if (!socket) {
-        socket = SOCKET_URL
-            ? io(SOCKET_URL, { auth: { token: authToken } })
-            : io({ auth: { token: authToken } });
+        const opts = {
+            auth: { token: authToken },
+            transports: ['websocket'],
+        };
+        socket = SOCKET_URL ? io(SOCKET_URL, opts) : io(opts);
     } else if (authToken) {
         socket.auth = { token: authToken };
     }

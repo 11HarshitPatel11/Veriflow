@@ -59,6 +59,7 @@ export const Navbar = ({ onOpenPalette }) => {
             return Array.isArray(data) ? data : data?.notifications || [];
         },
         enabled: Boolean(token && orgId),
+        staleTime: 30_000,
     });
 
     useEffect(() => {
