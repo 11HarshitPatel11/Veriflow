@@ -32,6 +32,12 @@ import useCalendarStore from '../store/calendarStore';
 import useAuthStore from '../store/authStore';
 import useActiveOrg from '../hooks/useActiveOrg';
 import {
+    INITIAL_EVENT_FORM,
+    validateCalendarEventForm,
+    buildEventPayload,
+    updateFieldAndClearError,
+} from '../utils/calendarEventForm';
+import {
     Avatar,
     Button,
     EmptyState,
@@ -93,18 +99,15 @@ export default function CalendarModule() {
     const [filterType, setFilterType] = useState('all');
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
-    const [formError, setFormError] = useState('');
+    const [fieldErrors, setFieldErrors] = useState({});
 
-    const [formData, setFormData] = useState({
-        title: '',
-        type: 'Meeting',
-        description: '',
-        startTime: '',
-        endTime: '',
-        meetingLink: '',
-        location: '',
-        visibility: 'org',
-    });
+    const [formData, setFormData] = useState(INITIAL_EVENT_FORM);
+
+    const handleFieldChange = (field, value) => {
+        const { form, errors } = updateFieldAndClearError(formData, fieldErrors, field, value);
+        setFormData(form);
+        setFieldErrors(errors);
+    };
 
     const loadWindow = useCallback(() => {
         const start = startOfMonth(subMonths(currentDate, 1));
@@ -163,29 +166,21 @@ export default function CalendarModule() {
 
     const handleCreateSubmit = async (e) => {
         e.preventDefault();
-        setFormError('');
-        if (!formData.title.trim() || !formData.startTime || !formData.endTime) {
-            setFormError('Title, start time, and end time are required.');
+        const errors = validateCalendarEventForm(formData);
+        if (Object.keys(errors).length > 0) {
+            setFieldErrors(errors);
             return;
         }
+        setFieldErrors({});
         setSaving(true);
         try {
-            await createEvent(formData);
+            await createEvent(buildEventPayload(formData));
             toast.success('Event scheduled');
             setShowNewEventModal(false);
-            setFormData({
-                title: '',
-                type: 'Meeting',
-                description: '',
-                startTime: '',
-                endTime: '',
-                meetingLink: '',
-                location: '',
-                visibility: 'org',
-            });
+            setFormData(INITIAL_EVENT_FORM);
         } catch (err) {
             const msg = err.response?.data?.message || 'Failed to schedule event';
-            setFormError(msg);
+            setFieldErrors({ submit: msg });
             toast.error(msg);
         } finally {
             setSaving(false);
@@ -226,7 +221,7 @@ export default function CalendarModule() {
                     variant="primary"
                     leftIcon={<Plus className="w-4 h-4" strokeWidth={2} />}
                     onClick={() => {
-                        setFormError('');
+                        setFieldErrors({});
                         setShowNewEventModal(true);
                     }}
                 >
@@ -692,65 +687,113 @@ export default function CalendarModule() {
                 }
             >
                 <form id="new-event-form" onSubmit={handleCreateSubmit} className="space-y-4" noValidate>
-                    {formError && (
+                    {fieldErrors.submit && (
                         <p role="alert" aria-live="polite" className="text-xs text-coral">
-                            {formError}
+                            {fieldErrors.submit}
                         </p>
                     )}
 
                     <Input
                         id="event-title"
+                        name="title"
                         label="Event title"
                         required
                         placeholder="e.g., Weekly review sync"
                         value={formData.title}
-                        onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                        error={fieldErrors.title}
+                        onChange={(e) => handleFieldChange('title', e.target.value)}
                     />
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <Select
                             id="event-type"
+                            name="type"
                             label="Type"
                             value={formData.type}
                             options={EVENT_TYPE_OPTIONS}
-                            onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+                            onChange={(e) => handleFieldChange('type', e.target.value)}
                         />
                         <Select
                             id="event-visibility"
+                            name="visibility"
                             label="Visibility"
                             value={formData.visibility}
                             options={VISIBILITY_OPTIONS}
-                            onChange={(e) => setFormData({ ...formData, visibility: e.target.value })}
+                            onChange={(e) => handleFieldChange('visibility', e.target.value)}
                         />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Input
-                            id="event-start"
-                            type="datetime-local"
-                            label="Start time"
-                            required
-                            value={formData.startTime}
-                            onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
-                        />
-                        <Input
-                            id="event-end"
-                            type="datetime-local"
-                            label="End time"
-                            required
-                            value={formData.endTime}
-                            onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
-                        />
+                    <div className="space-y-1.5">
+                        <span className="text-meta font-medium text-ink">Start time</span>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <Input
+                                id="event-start-date"
+                                name="startDate"
+                                type="date"
+                                aria-label="Start date"
+                                required
+                                value={formData.startDate}
+                                aria-invalid={Boolean(fieldErrors.start)}
+                                onChange={(e) => handleFieldChange('startDate', e.target.value)}
+                            />
+                            <Input
+                                id="event-start-time"
+                                name="startTime"
+                                type="time"
+                                aria-label="Start time"
+                                required
+                                value={formData.startClock}
+                                aria-invalid={Boolean(fieldErrors.start)}
+                                onChange={(e) => handleFieldChange('startClock', e.target.value)}
+                            />
+                        </div>
+                        {fieldErrors.start && (
+                            <p role="alert" className="text-meta text-coral">
+                                {fieldErrors.start}
+                            </p>
+                        )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <span className="text-meta font-medium text-ink">End time</span>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <Input
+                                id="event-end-date"
+                                name="endDate"
+                                type="date"
+                                aria-label="End date"
+                                required
+                                value={formData.endDate}
+                                aria-invalid={Boolean(fieldErrors.end)}
+                                onChange={(e) => handleFieldChange('endDate', e.target.value)}
+                            />
+                            <Input
+                                id="event-end-time"
+                                name="endTime"
+                                type="time"
+                                aria-label="End time"
+                                required
+                                value={formData.endClock}
+                                aria-invalid={Boolean(fieldErrors.end)}
+                                onChange={(e) => handleFieldChange('endClock', e.target.value)}
+                            />
+                        </div>
+                        {fieldErrors.end && (
+                            <p role="alert" className="text-meta text-coral">
+                                {fieldErrors.end}
+                            </p>
+                        )}
                     </div>
 
                     <Input
                         id="event-link"
+                        name="meetingLink"
                         type="url"
                         label="Meeting link (optional)"
                         leftIcon={<Video className="w-4 h-4" aria-hidden="true" />}
                         placeholder="https://meet.example.com/room"
                         value={formData.meetingLink}
-                        onChange={(e) => setFormData({ ...formData, meetingLink: e.target.value })}
+                        onChange={(e) => handleFieldChange('meetingLink', e.target.value)}
                     />
 
                     <div className="flex flex-col gap-1.5">
@@ -759,9 +802,10 @@ export default function CalendarModule() {
                         </label>
                         <textarea
                             id="event-description"
+                            name="description"
                             rows={3}
                             value={formData.description}
-                            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                            onChange={(e) => handleFieldChange('description', e.target.value)}
                             placeholder="Agenda or notes..."
                             className="w-full px-3.5 py-2.5 text-body rounded-row bg-card text-ink placeholder:text-muted border border-line focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
                         />
